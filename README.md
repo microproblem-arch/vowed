@@ -1,59 +1,58 @@
-# Vowed
+## Local Backend Development
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+### Prerequisites
 
-## Development server
+- Node.js
+- npm
+- Docker Desktop
+- Supabase CLI
 
-To start a local development server, run:
-
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+### Initialise and Start Backend
 
 ```bash
-ng generate component component-name
+npm install
+npx supabase start
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+### Check Backend Status
 
 ```bash
-ng generate --help
+npx supabase status
 ```
 
-## Building
-
-To build the project run:
+### Stop Backend
 
 ```bash
-ng build
+npx supabase stop
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+### Local Services
 
-## Running unit tests
+| Service | URL |
+|---|---|
+| Supabase API | http://127.0.0.1:54321 |
+| PostgreSQL | 127.0.0.1:54322 |
+| Supabase Studio | http://127.0.0.1:54323 |
+| Mailpit | http://127.0.0.1:54324 |
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+### Development Environment
 
-```bash
-ng test
-```
+- Backend: Local Supabase
+- Database: PostgreSQL 17.12
+- Container Runtime: Docker
+- Hosted Staging Project: vowed-staging
 
-## Running end-to-end tests
+### Security Notes
 
-For end-to-end (e2e) testing, run:
+- Do not commit privileged credentials.
+- Do not expose secret keys in Angular.
+- Database schema changes must use SQL migrations.
+- Local development must not use production customer data.
 
-```bash
-ng e2e
-```
+### Known Warnings
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+- Missing seed.sql during initial setup.
+- Windows Docker analytics configuration warning.
 
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+These warnings do not prevent core development
+when the required backend services are healthy.
