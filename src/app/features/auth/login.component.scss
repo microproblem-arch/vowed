@@ -1,0 +1,98 @@
+.auth-header {
+  align-items: center;
+  color: var(--vowed-olive);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+  padding-block: var(--space-5);
+}
+
+.home-link {
+  align-items: center;
+  color: inherit;
+  display: inline-flex;
+  font-size: 0.9rem;
+  min-block-size: 2.75rem;
+  text-underline-offset: 0.25em;
+}
+
+.login-layout {
+  display: grid;
+  max-inline-size: 69rem;
+  padding-block: clamp(1.5rem, 6vw, 5rem);
+}
+
+.login-panel {
+  background: white;
+  border: 1px solid var(--vowed-rule);
+  display: grid;
+  padding: clamp(1.25rem, 5vw, 4rem);
+  place-items: center;
+}
+
+.login-content {
+  inline-size: 100%;
+  max-inline-size: 26rem;
+}
+
+h1 {
+  color: var(--vowed-olive);
+  font: 400 clamp(2.75rem, 6vw, 4.8rem) / 1 var(--font-display);
+  letter-spacing: -0.06em;
+  margin: 0;
+}
+
+p {
+  color: var(--vowed-muted);
+  line-height: 1.55;
+  margin-block: var(--space-3) 0;
+}
+
+form {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-8);
+}
+
+label {
+  font-weight: 600;
+}
+
+input {
+  background: white;
+  border: 1px solid var(--vowed-muted);
+  color: inherit;
+  font: inherit;
+  inline-size: 100%;
+  min-block-size: 3rem;
+  padding: var(--space-2) var(--space-3);
+}
+
+input + label {
+  margin-block-start: var(--space-3);
+}
+
+button {
+  margin-block-start: var(--space-5);
+}
+
+.login-status {
+  margin-block-start: var(--space-2);
+  min-block-size: 1.6em;
+}
+
+.login-art {
+  display: none;
+}
+
+@media (min-width: 52rem) {
+  .login-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+  }
+
+  .login-art {
+    background: var(--vowed-cream) url('/images/ivory-botanical-frame.png') center / cover;
+    display: block;
+  }
+}
