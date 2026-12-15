@@ -98,6 +98,29 @@ Avoid:
 
 Comments should explain non-obvious reasoning, not restate obvious code.
 
+### 4.1. SIMPLICITY AND HUMAN MAINTAINABILITY
+
+Choose the simplest correct implementation that meets the current requirements and preserves security and data integrity. A developer unfamiliar with the feature should be able to read, trace, debug, and extend it without relying on an AI explanation.
+
+#### Readability
+
+- Use descriptive names, straightforward control flow, and conditions that state the rule being enforced.
+- Keep related logic together and make business rules visible where developers need them.
+- Prefer standard language and framework features. Use regular expressions and chained operations only when they make the behavior easier to understand.
+- Explain important decisions and constraints in comments when the code alone cannot convey them.
+
+#### Scope and complexity
+
+- Implement current requirements. Add configuration options, defensive checks, or extension points only when a current use case or meaningful risk justifies them.
+- Apply SSOT and DRY to genuine shared behavior. Extract logic when it gives that behavior a clear home or makes a meaningful rule easier to verify. Avoid wrappers and layers that only forward calls.
+- Before adding complexity, identify the requirement it satisfies, consider a simpler correct option, and be able to explain the concrete gain in correctness, security, or maintainability.
+- Judge simplicity by how easily a developer can follow and change the code. Preserve clear names, explicit steps, and necessary safeguards even when they take more lines.
+
+#### Testing
+
+- Test business behavior, security boundaries, realistic failures, and relevant edge cases with readable, deterministic fixtures.
+- Avoid tests that depend on incidental implementation details. Keep application code focused on its real behavior when adding coverage.
+
 ## 5. SCOPE DISCIPLINE
 
 Implement exactly what was requested.
