@@ -1,0 +1,101 @@
+create function public.require_customer_admin()
+returns void
+language plpgsql
+stable
+set search_path = ''
+as $$
+begin
+    if not exists (
+        select 1
+        from public.profiles as profile
+        where profile.user_id = (select auth.uid()) and profile.role = 'ADMIN'
+    ) then
+        raise insufficient_privilege using message = 'Administrator access is required.';
+    end if;
+end;
+$$;
+
+create function public.list_customers(page_limit integer default 25, page_offset integer default 0)
+returns table (user_id uuid, email text, full_name text, created_at timestamptz)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+    perform public.require_customer_admin();
+
+    if page_limit is null or page_limit not between 1 and 100 or page_offset is null or page_offset < 0 then
+        raise invalid_parameter_value using message = 'Use a limit from 1 to 100 and a nonnegative offset.';
+    end if;
+
+    return query
+    select profile.user_id, auth_user.email::text, profile.full_name, profile.created_at
+    from public.profiles as profile
+    join auth.users as auth_user on auth_user.id = profile.user_id
+    where profile.role = 'COUPLE'
+    order by profile.created_at desc, profile.user_id desc
+    limit page_limit offset page_offset;
+end;
+$$;
+
+create function public.get_customer(customer_id uuid)
+returns table (user_id uuid, email text, full_name text, created_at timestamptz)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+    perform public.require_customer_admin();
+
+    if customer_id is null then
+        raise invalid_parameter_value using message = 'A customer ID is required.';
+    end if;
+
+    return query
+    select profile.user_id, auth_user.email::text, profile.full_name, profile.created_at
+    from public.profiles as profile
+    join auth.users as auth_user on auth_user.id = profile.user_id
+    where profile.user_id = customer_id and profile.role = 'COUPLE';
+
+    if not found then
+        raise sqlstate 'PT404' using message = 'Customer not found.';
+    end if;
+end;
+$$;
+
+create function public.update_customer(customer_id uuid, new_full_name text)
+returns table (user_id uuid, email text, full_name text, created_at timestamptz)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    trimmed_name text := regexp_replace(new_full_name, '^[[:space:]]+|[[:space:]]+$', '', 'g');
+begin
+    perform public.require_customer_admin();
+
+    if customer_id is null then
+        raise invalid_parameter_value using message = 'A customer ID is required.';
+    end if;
+    if trimmed_name is null or char_length(trimmed_name) not between 1 and 120 then
+        raise invalid_parameter_value using message = 'Full name must contain 1 to 120 characters.';
+    end if;
+
+    update public.profiles as profile
+    set full_name = trimmed_name
+    where profile.user_id = customer_id and profile.role = 'COUPLE';
+
+    if not found then
+        raise sqlstate 'PT404' using message = 'Customer not found.';
+    end if;
+
+    return query select * from public.get_customer(customer_id);
+end;
+$$;
+
+revoke all on function public.require_customer_admin(), public.list_customers(integer, integer),
+    public.get_customer(uuid), public.update_customer(uuid, text) from public, anon, authenticated, service_role;
+grant execute on function public.require_customer_admin(), public.list_customers(integer, integer),
+    public.get_customer(uuid), public.update_customer(uuid, text) to authenticated;

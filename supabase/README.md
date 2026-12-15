@@ -91,3 +91,58 @@ node --test supabase/tests/profiles.integration.test.mjs
 The test reads the local CLI status in its Node process, verifies that the API URL is loopback, and uses the local secret key to provision and remove disposable test users. Its checks use the public key and actual Auth sessions to verify login, signup denial, own-profile reads, row isolation, and mutation denial. Database constraint checks use the trusted client. The temporary accounts and credentials are generated per run.
 
 Hosted projects need their own Auth configuration and the same migration before enabling portal access. Password recovery and production account provisioning are outside this workflow.
+
+## Customer management
+
+A customer is a `COUPLE` profile linked to a Supabase Auth identity. The profile owns the name and application role. Auth owns the email. Customer responses join those values at read time. A database role check reads the caller's own profile, and the customer RPCs expose only the customer fields listed below. Existing own-profile access stays on the `profiles` table.
+
+### API contract
+
+Each operation requires an Admin's signed-in Supabase access token. Set `apikey` to the project's publishable key, `Authorization` to `Bearer <admin-access-token>`, and `Content-Type` to `application/json`. Use `POST` with these paths and bodies in Insomnia. For the local stack, the base URL is `http://127.0.0.1:54321`.
+
+| Operation   | Path                            | Example JSON body                                                         | Success                                          |
+| ----------- | ------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------ |
+| Create      | `/functions/v1/create-customer` | `{"email":"couple@example.test","full_name":"Sample Couple"}`             | `201`, customer object plus `invitation_status`  |
+| List        | `/rest/v1/rpc/list_customers`   | `{"page_limit":25,"page_offset":0}`                                       | `200`, array of customer objects, newest first   |
+| Detail      | `/rest/v1/rpc/get_customer`     | `{"customer_id":"<customer-uuid>"}`                                       | `200`, one-element array                         |
+| Update name | `/rest/v1/rpc/update_customer`  | `{"customer_id":"<customer-uuid>","new_full_name":"Updated Couple Name"}` | `200`, one-element array with the updated record |
+
+A customer object has `user_id`, `email`, `full_name`, and `created_at`. Names are trimmed and must contain 1–120 characters. Creation accepts an email address of at most 254 characters, trims it, and normalizes case. An existing Auth identity produces `409`, even if it has no customer profile. List requests accept 1–100 rows with a nonnegative offset and default to 25 rows from the start. Updates accept only the name. Email changes require a separate Auth workflow.
+
+The Edge Function returns `code` and `message` on errors. PostgREST RPC errors also include its standard `details` and `hint` fields.
+
+| Status | Meaning                                                                                             |
+| ------ | --------------------------------------------------------------------------------------------------- |
+| `400`  | Invalid input, UUID, name, or pagination                                                            |
+| `401`  | Missing or invalid user session                                                                     |
+| `403`  | Signed-in caller lacks Admin access                                                                 |
+| `404`  | Customer unavailable or RPC arguments do not match the operation                                    |
+| `405`  | Unsupported method on the function                                                                  |
+| `409`  | Email is already attached to an Auth identity                                                       |
+| `502`  | Auth unavailable, Auth creation failed, or profile creation failed and the new identity was removed |
+| `500`  | Unexpected failure or provisioning state requiring review                                           |
+
+### Provisioning and activation
+
+The Edge Function verifies the caller's session with Auth and checks their database role before using its server-side credentials. Auth creates an unconfirmed identity, and the function writes a `COUPLE` profile. Only then does Auth send the invitation. The API returns `invitation_status: "invited"` when Auth accepts the send, or `"pending"` when the saved account needs a trusted operator to retry sending the invitation.
+
+Auth creation and profile writes are separate operations. The function uses a server-generated ID to identify this request's identity. If a profile write fails, it checks whether the expected profile was saved before attempting compensation. It removes only the new identity when it can confirm that the profile is absent. An uncertain or failed cleanup returns `PROVISIONING_REVIEW_REQUIRED` with a request ID for operator reconciliation. Treat that result as a review item before retrying. [Supabase Auth invitations](https://supabase.com/docs/guides/auth/users)
+
+An invite link confirms the recipient's email and establishes a session for account setup. Local invitations are delivered to Mailpit at `http://127.0.0.1:54324`. The browser password setup screen and hosted email configuration are follow-up work. [Supabase Admin invite API](https://supabase.com/docs/reference/javascript/auth-admin-inviteuserbyemail)
+
+### Run and test locally
+
+Apply the migrations and start the function from the repository root:
+
+```bash
+npx supabase migration up
+npx supabase functions serve
+```
+
+Keep the function server running while using Insomnia or running the integration suite. The CLI injects the function's server-side keys. In a separate terminal, run:
+
+```bash
+node --test supabase/tests/customers.integration.test.mjs
+```
+
+The integration suite uses disposable local identities and tests both the standard API and failure recovery. Keep real tokens and server keys out of Insomnia exports and Git.
