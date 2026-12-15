@@ -1,0 +1,44 @@
+<div class="vowed-surface public-layout">
+  <header class="site-header" (keydown.escape)="closeMenuWithKeyboard(menuToggle)">
+    <div class="vowed-container header-content">
+      <a class="vowed-wordmark" routerLink="/" (click)="menuOpen.set(false)">Vowed</a>
+      <button
+        #menuToggle
+        class="menu-toggle"
+        type="button"
+        aria-controls="site-navigation"
+        [attr.aria-expanded]="menuOpen()"
+        (click)="menuOpen.set(!menuOpen())"
+      >
+        {{ menuOpen() ? 'Close menu' : 'Menu' }}
+      </button>
+      <nav id="site-navigation" aria-label="Main navigation" [class.is-open]="menuOpen()">
+        <a routerLink="/" fragment="how-it-works" (click)="menuOpen.set(false)">How it works</a>
+        <a routerLink="/" fragment="features" (click)="menuOpen.set(false)">Features</a>
+        <a routerLink="/" fragment="themes" (click)="menuOpen.set(false)">Themes</a>
+        <a routerLink="/" fragment="faq" (click)="menuOpen.set(false)">FAQ</a>
+        <a routerLink="/login" (click)="menuOpen.set(false)">Log in</a>
+        <a
+          class="vowed-button vowed-button--outline"
+          routerLink="/"
+          fragment="enquire"
+          (click)="menuOpen.set(false)"
+          >Enquire <span aria-hidden="true">↗</span></a
+        >
+      </nav>
+    </div>
+  </header>
+
+  <main><router-outlet /></main>
+
+  <footer class="site-footer">
+    <div class="vowed-container footer-content">
+      <a class="vowed-wordmark" routerLink="/">Vowed</a>
+      <nav aria-label="Footer navigation">
+        <a routerLink="/" fragment="memories">Guest demo</a>
+        <a routerLink="/" fragment="enquire">Enquiries</a>
+        <a routerLink="/login">Log in</a>
+      </nav>
+    </div>
+  </footer>
+</div>

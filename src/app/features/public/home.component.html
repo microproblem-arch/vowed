@@ -1,0 +1,155 @@
+<section class="hero" aria-labelledby="home-title">
+  <div class="vowed-container hero-layout">
+    <div class="hero-copy">
+      <h1 id="home-title">Your wedding, <em>through their eyes.</em></h1>
+      <p>A wedding space for guests to share their own photos and leave you a wish.</p>
+      <div class="actions">
+        <a
+          class="vowed-button vowed-button--light"
+          [routerLink]="['/e', sampleEvent.slug, 'guest']"
+        >
+          Try the guest demo <span aria-hidden="true">↗</span>
+        </a>
+        <a class="text-link" routerLink="/" fragment="how-it-works">How it works</a>
+      </div>
+    </div>
+    <figure class="invitation-art">
+      <img src="/images/olive-silk-floral-backdrop.png" alt="" />
+      <figcaption>
+        <span>Sample wedding</span>
+        <strong>{{ sampleEvent.coupleNames }}</strong>
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<section
+  id="memories"
+  class="section vowed-container"
+  aria-labelledby="memories-title"
+  tabindex="-1"
+>
+  <div class="section-intro">
+    <h2 id="memories-title">Explore a sample wedding</h2>
+    <p>Open the invitation, add a sample photo, or see where a guest can leave a wish.</p>
+  </div>
+  <div class="memory-grid">
+    <a class="memory-link" [routerLink]="['/e', sampleEvent.slug]">
+      <img src="/images/ivory-floral-wedding-bottom.png" alt="" loading="lazy" />
+      <span>Wedding invitation <span aria-hidden="true">↗</span></span>
+    </a>
+    <a class="memory-link" [routerLink]="['/e', sampleEvent.slug, 'guest', 'album']">
+      <img src="/images/olive-silk-floral-backdrop.png" alt="" loading="lazy" />
+      <span>Guest album <span aria-hidden="true">↗</span></span>
+    </a>
+    <a class="memory-link" [routerLink]="['/e', sampleEvent.slug, 'guest', 'wishes']">
+      <img src="/images/moody-champagne-floral.png" alt="" loading="lazy" />
+      <span>Guest wishes <span aria-hidden="true">↗</span></span>
+    </a>
+  </div>
+</section>
+
+<section id="how-it-works" class="section section--cream" aria-labelledby="how-title" tabindex="-1">
+  <div class="vowed-container">
+    <h2 id="how-title">How it works</h2>
+    <ol class="details-grid">
+      <li>
+        <h3>Share the invitation</h3>
+        <p>Send guests the wedding link before the day.</p>
+      </li>
+      <li>
+        <h3>Open the guest space</h3>
+        <p>Guests follow the invitation and enter their name.</p>
+      </li>
+      <li>
+        <h3>Capture and leave a wish</h3>
+        <p>Guests can try the camera, pick a photo, or write a message.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section
+  id="features"
+  class="section vowed-container"
+  aria-labelledby="features-title"
+  tabindex="-1"
+>
+  <h2 id="features-title">What guests can do</h2>
+  <dl class="details-grid features">
+    <div>
+      <dt>Use their phone camera</dt>
+      <dd>Capture a photo in the guest experience.</dd>
+    </div>
+    <div>
+      <dt>Pick from their gallery</dt>
+      <dd>Add photos they already took to their sample album.</dd>
+    </div>
+    <div>
+      <dt>Write a wish</dt>
+      <dd>Leave a note for the couple in the guestbook preview.</dd>
+    </div>
+  </dl>
+</section>
+
+<section id="themes" class="section section--cream" aria-labelledby="themes-title" tabindex="-1">
+  <div class="vowed-container">
+    <div class="section-intro">
+      <h2 id="themes-title">Wedding themes</h2>
+      <p>Preview three floral treatments for the invitation.</p>
+    </div>
+    <div class="theme-grid">
+      @for (theme of themes; track theme.name) {
+        <figure>
+          <img [src]="theme.image" alt="" loading="lazy" />
+          <figcaption>{{ theme.name }}</figcaption>
+        </figure>
+      }
+    </div>
+  </div>
+</section>
+
+<section
+  id="enquire"
+  class="section vowed-container enquiry"
+  aria-labelledby="enquire-title"
+  tabindex="-1"
+>
+  <div>
+    <h2 id="enquire-title">Wedding enquiries</h2>
+    <p>Explore the guest demo while the enquiry channel is being prepared.</p>
+  </div>
+  <div class="enquiry-contact">
+    <h3>WhatsApp</h3>
+    <p>Business contact pending configuration.</p>
+  </div>
+</section>
+
+<section id="faq" class="section section--cream" aria-labelledby="faq-title" tabindex="-1">
+  <div class="vowed-container faq-layout">
+    <h2 id="faq-title">Frequently asked questions</h2>
+    <div>
+      <details>
+        <summary>Do guests need an account to try the demo?</summary>
+        <p>Guests can open the sample invitation and enter a name to try the guest experience.</p>
+      </details>
+      <details>
+        <summary>Can guests use photos from their phone?</summary>
+        <p>Yes. They can select photos from their gallery or use the camera with permission.</p>
+      </details>
+      <details>
+        <summary>What happens to photos and wishes in the demo?</summary>
+        <p>They stay in the current browser session and clear on refresh.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="section closing" aria-labelledby="closing-title">
+  <div class="vowed-container">
+    <h2 id="closing-title">Try it as a guest.</h2>
+    <a class="vowed-button vowed-button--light" [routerLink]="['/e', sampleEvent.slug, 'guest']">
+      Open the guest demo <span aria-hidden="true">↗</span>
+    </a>
+  </div>
+</section>

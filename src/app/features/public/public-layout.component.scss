@@ -1,0 +1,96 @@
+.public-layout {
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1;
+}
+
+.site-header {
+  --vowed-focus: var(--vowed-gold);
+  background: var(--vowed-olive);
+  border-block-end: 1px solid rgb(247 243 233 / 0.2);
+  color: var(--vowed-ivory);
+}
+
+.header-content,
+.footer-content {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  justify-content: space-between;
+  min-block-size: 4.75rem;
+  padding-block: var(--space-3);
+}
+
+nav {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+  font-size: 0.9rem;
+}
+
+nav a:not(.vowed-button) {
+  align-items: center;
+  color: inherit;
+  display: inline-flex;
+  min-block-size: 2.75rem;
+  text-decoration: none;
+}
+
+nav a:not(.vowed-button):hover {
+  text-decoration: underline;
+  text-underline-offset: 0.28em;
+}
+
+.menu-toggle {
+  background: transparent;
+  border: 1px solid currentColor;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  min-block-size: 2.75rem;
+  padding: 0.35rem 0.75rem;
+}
+
+.site-header nav {
+  align-items: stretch;
+  display: none;
+  flex-direction: column;
+  inline-size: 100%;
+}
+
+.site-header nav.is-open {
+  display: flex;
+}
+
+.site-header .vowed-button {
+  align-self: start;
+  margin-block: var(--space-2);
+}
+
+.site-footer {
+  border-block-start: 1px solid var(--vowed-rule);
+  color: var(--vowed-olive);
+  padding-block: var(--space-4);
+}
+
+@media (min-width: 52rem) {
+  .menu-toggle {
+    display: none;
+  }
+
+  .site-header nav {
+    align-items: center;
+    display: flex;
+    flex-direction: row;
+    inline-size: auto;
+  }
+
+  .site-header .vowed-button {
+    margin-block: 0;
+  }
+}

@@ -1,0 +1,106 @@
+.portal {
+  --portal-navigation: white;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.couple-portal {
+  --portal-heading-font: var(--font-display);
+  --portal-navigation: var(--vowed-cream);
+}
+
+.portal-header {
+  align-items: center;
+  background: var(--vowed-olive);
+  color: var(--vowed-ivory);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  justify-content: space-between;
+  padding: var(--space-3) var(--page-gutter);
+  --vowed-focus: var(--vowed-gold);
+}
+
+.portal-identity {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.portal-identity span {
+  border-inline-start: 1px solid var(--vowed-gold);
+  color: var(--vowed-cream);
+  font-size: 0.875rem;
+  padding-inline-start: var(--space-4);
+}
+
+.portal-return {
+  align-items: center;
+  color: inherit;
+  display: inline-flex;
+  font-size: 0.9rem;
+  gap: var(--space-2);
+  min-block-size: 2.75rem;
+  text-underline-offset: 0.24em;
+}
+
+.portal-layout {
+  align-content: start;
+  display: grid;
+}
+
+.portal-sidebar {
+  background: var(--portal-navigation);
+  border-block-end: 1px solid var(--vowed-rule);
+  padding: var(--space-3) var(--page-gutter);
+}
+
+.portal-sidebar nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.portal-sidebar a {
+  align-items: center;
+  color: var(--vowed-olive);
+  display: flex;
+  font-size: 0.9rem;
+  min-block-size: 2.75rem;
+  padding: 0.45rem 0.7rem;
+  text-decoration: none;
+}
+
+.portal-sidebar a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.portal-sidebar a.is-current {
+  background: var(--vowed-olive);
+  color: var(--vowed-ivory);
+  font-weight: 600;
+}
+
+.portal-main {
+  min-inline-size: 0;
+  padding: clamp(2rem, 5vw, 5rem) var(--page-gutter);
+}
+
+@media (min-width: 48rem) {
+  .portal-layout {
+    align-content: stretch;
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+
+  .portal-sidebar {
+    border-block-end: 0;
+    border-inline-end: 1px solid var(--vowed-rule);
+    padding: var(--space-8) var(--space-4);
+  }
+
+  .portal-sidebar nav {
+    flex-direction: column;
+  }
+}

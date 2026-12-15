@@ -1,3 +1,15 @@
+## Application routes
+
+| Area                            | Routes                                                                                                                                     |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Public website                  | `/`                                                                                                                                        |
+| Authentication layout           | `/login`                                                                                                                                   |
+| Admin portal                    | `/admin` redirects to `/admin/dashboard`. Other pages are `/admin/customers`, `/admin/events`, `/admin/storage`, and `/admin/settings`.    |
+| Couple portal                   | `/couple` redirects to `/couple/dashboard`. Other pages are `/couple/event`, `/couple/album`, `/couple/wishes`, and `/couple/downloads`.   |
+| Invitation and guest experience | `/e/:eventSlug`, `/e/:eventSlug/guest`, and the guest subpages `gallery`, `album`, and `wishes`. Try `/e/najwa-farhan/guest` for the demo. |
+
+The public homepage uses Vowed’s existing artwork and the palette in the VOW-6 brief. Its enquiry section shows WhatsApp as pending contact configuration. The admin and couple routes share a responsive shell and display layout previews. Account sign-in and role enforcement are planned for VOW-7. Unknown paths show a page-not-found view. Static hosting must serve `index.html` for Angular routes so direct navigation and refresh work.
+
 ## Local Backend Development
 
 ### Prerequisites

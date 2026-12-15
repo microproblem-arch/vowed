@@ -1,8 +1,13 @@
 import { Routes } from '@angular/router';
+import { LoginComponent } from './features/auth/login.component';
 import { GuestAlbumComponent } from './features/guest-album/guest-album.component';
 import { GuestExperienceComponent } from './features/guest-experience/guest-experience.component';
 import { GuestGalleryComponent } from './features/guest-gallery/guest-gallery.component';
 import { GuestWishesPageComponent } from './features/guest-wishes-page/guest-wishes-page.component';
+import { portalRoutes } from './features/portal/portal.routes';
+import { HomeComponent } from './features/public/home.component';
+import { NotFoundComponent } from './features/public/not-found.component';
+import { PublicLayoutComponent } from './features/public/public-layout.component';
 import { WeddingLandingComponent } from './features/wedding-landing/wedding-landing.component';
 
 export const routes: Routes = [
@@ -31,6 +36,14 @@ export const routes: Routes = [
     component: WeddingLandingComponent,
     title: 'Vowed | Wedding celebration',
   },
-  { path: '', pathMatch: 'full', redirectTo: 'e/najwa-farhan' },
-  { path: '**', redirectTo: 'e/najwa-farhan' },
+  { path: 'login', component: LoginComponent, title: 'Vowed | Log in' },
+  ...portalRoutes,
+  {
+    path: '',
+    component: PublicLayoutComponent,
+    children: [
+      { path: '', pathMatch: 'full', component: HomeComponent, title: 'Vowed | Wedding memories' },
+      { path: '**', component: NotFoundComponent, title: 'Vowed | Page not found' },
+    ],
+  },
 ];
