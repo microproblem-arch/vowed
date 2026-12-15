@@ -1,10 +1,9 @@
 import { Routes } from '@angular/router';
-import { LoginComponent } from './features/auth/login.component';
+import { PORTAL_PATH_BY_ROLE } from './core/auth/portal-role';
 import { GuestAlbumComponent } from './features/guest-album/guest-album.component';
 import { GuestExperienceComponent } from './features/guest-experience/guest-experience.component';
 import { GuestGalleryComponent } from './features/guest-gallery/guest-gallery.component';
 import { GuestWishesPageComponent } from './features/guest-wishes-page/guest-wishes-page.component';
-import { portalRoutes } from './features/portal/portal.routes';
 import { HomeComponent } from './features/public/home.component';
 import { NotFoundComponent } from './features/public/not-found.component';
 import { PublicLayoutComponent } from './features/public/public-layout.component';
@@ -36,8 +35,19 @@ export const routes: Routes = [
     component: WeddingLandingComponent,
     title: 'Vowed | Wedding celebration',
   },
-  { path: 'login', component: LoginComponent, title: 'Vowed | Log in' },
-  ...portalRoutes,
+  {
+    path: 'login',
+    title: 'Vowed | Log in',
+    loadComponent: () => import('./features/auth/login.component').then((m) => m.LoginComponent),
+  },
+  {
+    path: PORTAL_PATH_BY_ROLE.ADMIN,
+    loadChildren: () => import('./features/portal/portal.routes').then((m) => m.adminRoutes),
+  },
+  {
+    path: PORTAL_PATH_BY_ROLE.COUPLE,
+    loadChildren: () => import('./features/portal/portal.routes').then((m) => m.coupleRoutes),
+  },
   {
     path: '',
     component: PublicLayoutComponent,
