@@ -1,0 +1,61 @@
+import { validateSupabaseConfig } from './supabase-client';
+
+describe('validateSupabaseConfig', () => {
+  const localUrl = 'http://127.0.0.1:54321';
+  const hostedUrl = 'https://project.example.invalid';
+  const publishableKey = 'sb_publishable_test-fixture';
+
+  it.each([
+    [localUrl, ''],
+    [' ', publishableKey],
+  ])('rejects missing configuration', (url, key) => {
+    expect(() => validateSupabaseConfig(url, key, false)).toThrow('Supabase is not configured.');
+  });
+
+  it.each(['not a URL', 'ftp://localhost:54321'])('requires an HTTP or HTTPS URL (%s)', (url) => {
+    expect(() => validateSupabaseConfig(url, publishableKey, false)).toThrow('HTTP or HTTPS');
+  });
+
+  it.each([
+    'http://user@localhost:54321',
+    'http://localhost:54321?key=value',
+    'http://localhost:54321#fragment',
+  ])('rejects credentials, a query, or a fragment in the URL (%s)', (url) => {
+    expect(() => validateSupabaseConfig(url, publishableKey, false)).toThrow(
+      'without credentials, a query, or a fragment',
+    );
+  });
+
+  it.each([localUrl, 'https://localhost:54321', 'http://[::1]:54321'])(
+    'accepts a loopback development URL (%s)',
+    (url) => {
+      expect(validateSupabaseConfig(url, publishableKey, false).origin).toBe(url);
+    },
+  );
+
+  it.each([hostedUrl, 'https://127.0.0.1.example.invalid'])(
+    'rejects a non-loopback development URL (%s)',
+    (url) => {
+      expect(() => validateSupabaseConfig(url, publishableKey, false)).toThrow(
+        'for local development',
+      );
+    },
+  );
+
+  it('accepts an HTTPS hosted URL', () => {
+    expect(validateSupabaseConfig(hostedUrl, publishableKey, true).origin).toBe(hostedUrl);
+  });
+
+  it.each(['http://project.example.invalid', 'https://localhost:54321'])(
+    'rejects an HTTP or loopback hosted URL (%s)',
+    (url) => {
+      expect(() => validateSupabaseConfig(url, publishableKey, true)).toThrow('for hosted builds');
+    },
+  );
+
+  it('rejects a key with a privileged prefix', () => {
+    expect(() => validateSupabaseConfig(localUrl, 'sb_secret_test', false)).toThrow(
+      'Supabase requires an sb_publishable_ key',
+    );
+  });
+});
