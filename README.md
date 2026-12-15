@@ -26,7 +26,7 @@ Angular serves the app at `http://localhost:4200` by default. Use `npx supabase 
 | Supabase Studio | http://127.0.0.1:54323 |
 | Mailpit         | http://127.0.0.1:54324 |
 
-The local backend uses PostgreSQL 17.12. Backend configuration lives under [supabase/](supabase/README.md).
+The local backend uses PostgreSQL 17.12. See the [database migration workflow](supabase/README.md#sql-migrations) for schema changes and local seed data.
 
 ### Angular configuration
 
@@ -52,4 +52,4 @@ Start local Supabase before running the opt-in `supabase-local` test. The test i
 
 - Only the project URL and an `sb_publishable_` key belong in Angular. Keep Supabase secret keys, service-role JWTs, database passwords, and S3 credentials out of frontend files, commits, and shared logs. CLI status output can include privileged values. [Supabase API key guidance](https://supabase.com/docs/guides/getting-started/api-keys)
 - Enforce access using database grants and Row Level Security. Keep database schema changes in SQL migrations and production customer data out of the local stack.
-- Supabase may warn about a missing `supabase/seed.sql` or Windows Docker analytics configuration. Check the service you need, since the Angular connectivity test exercises the Storage API only.
+- Supabase may warn about Windows Docker analytics configuration. The Angular connectivity test exercises the Storage API.
