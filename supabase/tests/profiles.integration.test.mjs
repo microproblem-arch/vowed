@@ -1,45 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { promisify } from 'node:util';
-import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
-
-const localUrl = 'http://127.0.0.1:54321';
-const clientOptions = {
-  auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-};
-
-async function readLocalKeys() {
-  const cli = fileURLToPath(
-    new URL('../../node_modules/supabase/dist/supabase.js', import.meta.url),
-  );
-  try {
-    const { stdout } = await promisify(execFile)(process.execPath, [
-      cli,
-      'status',
-      '--output',
-      'json',
-    ]);
-    const status = JSON.parse(stdout);
-    if (
-      status.API_URL !== localUrl ||
-      !status.PUBLISHABLE_KEY?.startsWith('sb_publishable_') ||
-      !status.SECRET_KEY?.startsWith('sb_secret_')
-    ) {
-      throw new Error('Invalid local status');
-    }
-    return status;
-  } catch {
-    throw new Error(
-      'Start the Vowed Supabase stack on 127.0.0.1:54321 before running these tests.',
-    );
-  }
-}
+import { clientOptions, localUrl, readLocalKeys } from './local-supabase.mjs';
 
 test('local Auth and profile permissions', async (t) => {
-  const { PUBLISHABLE_KEY: publishableKey, SECRET_KEY: secretKey } = await readLocalKeys();
+  const { publishableKey, secretKey } = await readLocalKeys();
   const provisioner = createClient(localUrl, secretKey, clientOptions);
   const anonymous = createClient(localUrl, publishableKey, clientOptions);
   const createdUserIds = [];
