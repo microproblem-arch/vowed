@@ -77,6 +77,11 @@ button {
   margin-block-start: var(--space-5);
 }
 
+button:disabled {
+  cursor: wait;
+  opacity: 0.75;
+}
+
 .login-status {
   margin-block-start: var(--space-2);
   min-block-size: 1.6em;

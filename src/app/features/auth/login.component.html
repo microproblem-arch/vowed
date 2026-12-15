@@ -8,13 +8,16 @@
     <section class="login-panel" aria-labelledby="login-title">
       <div class="login-content">
         <h1 id="login-title">Log in</h1>
-        <p id="login-preview">
-          This is a preview of the sign-in form. Use sample values to try it.
-        </p>
+        <p id="login-help">Use your Vowed account to access your portal.</p>
 
-        <form (submit)="showPreviewStatus($event)" aria-describedby="login-preview">
+        <form
+          (submit)="signIn($event, emailInput, passwordInput)"
+          aria-describedby="login-help"
+          [attr.aria-busy]="submitting()"
+        >
           <label for="login-email">Email</label>
           <input
+            #emailInput
             id="login-email"
             type="email"
             autocomplete="username"
@@ -23,13 +26,19 @@
           />
 
           <label for="login-password">Password</label>
-          <input id="login-password" type="password" autocomplete="current-password" required />
+          <input
+            #passwordInput
+            id="login-password"
+            type="password"
+            autocomplete="current-password"
+            required
+          />
 
-          <button class="vowed-button" type="submit">Log in</button>
-          <p class="login-status" role="status">
-            @if (submitted()) {
-              Account sign-in is pending.
-            }
+          <button class="vowed-button" type="submit" [disabled]="submitting()">
+            {{ submitting() ? 'Logging in…' : 'Log in' }}
+          </button>
+          <p class="login-status" role="alert">
+            {{ error() }}
           </p>
         </form>
       </div>

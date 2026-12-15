@@ -1,5 +1,13 @@
-import { Component, inject } from '@angular/core';
-import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, effect, inject, signal } from '@angular/core';
+import {
+  ActivatedRoute,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
+import { portalAccessDestination } from '../../core/auth/portal-access.guard';
 
 @Component({
   imports: [RouterLink, RouterLinkActive, RouterOutlet],
@@ -8,9 +16,54 @@ import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@ang
 })
 export class PortalLayoutComponent {
   private readonly route = inject(ActivatedRoute).snapshot;
+  private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
 
   protected readonly title = this.route.title;
-  protected readonly isCouplePortal = this.route.routeConfig?.path === 'couple';
+  protected readonly isCouplePortal = this.route.data['requiredRole'] === 'COUPLE';
   protected readonly pages =
     this.route.routeConfig?.children?.filter((page) => page.path && page.title) ?? [];
+  protected readonly signingOut = signal(false);
+  protected readonly logoutError = signal('');
+
+  constructor() {
+    effect(() => {
+      const state = this.auth.state();
+      if (state.status === 'checking' || (state.status === 'signed-out' && this.signingOut())) {
+        return;
+      }
+
+      const destination = portalAccessDestination(
+        this.router,
+        state,
+        this.route.data['requiredRole'],
+      );
+      if (destination !== true) {
+        void this.router.navigateByUrl(destination, { replaceUrl: true });
+      }
+    });
+  }
+
+  protected async signOut(): Promise<void> {
+    if (this.signingOut()) {
+      return;
+    }
+    this.signingOut.set(true);
+    this.logoutError.set('');
+
+    try {
+      const revoked = await this.auth.signOut();
+      if (revoked || this.auth.state().status === 'signed-out') {
+        // The SDK can clear this browser before it receives server confirmation.
+        await this.router.navigate(['/login'], {
+          replaceUrl: true,
+          queryParams: revoked ? {} : { logout: 'unconfirmed' },
+        });
+      } else {
+        this.logoutError.set('Unable to log out. Please try again.');
+      }
+    } finally {
+      this.signingOut.set(false);
+    }
+  }
 }

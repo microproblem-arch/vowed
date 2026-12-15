@@ -1,12 +1,15 @@
 import { Routes } from '@angular/router';
+import { portalAccessGuard } from '../../core/auth/portal-access.guard';
 import { PortalLayoutComponent } from './portal-layout.component';
 import { PortalPageComponent } from './portal-page.component';
 
-export const portalRoutes: Routes = [
+export const adminRoutes: Routes = [
   {
-    path: 'admin',
+    path: '',
     title: 'Admin portal',
     component: PortalLayoutComponent,
+    canActivateChild: [portalAccessGuard],
+    data: { requiredRole: 'ADMIN' },
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       {
@@ -41,10 +44,15 @@ export const portalRoutes: Routes = [
       },
     ],
   },
+];
+
+export const coupleRoutes: Routes = [
   {
-    path: 'couple',
+    path: '',
     title: 'Couple portal',
     component: PortalLayoutComponent,
+    canActivateChild: [portalAccessGuard],
+    data: { requiredRole: 'COUPLE' },
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       {

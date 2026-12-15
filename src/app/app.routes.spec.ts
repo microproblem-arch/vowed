@@ -1,11 +1,32 @@
+import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { vi } from 'vitest';
 import { routes } from './app.routes';
+import { AuthService, type ReadyAuthState } from './core/auth/auth.service';
+import type { PortalRole } from './core/auth/portal-role';
 
 describe('Vowed application routes', () => {
+  let authState: WritableSignal<ReadyAuthState>;
+  const signOut = vi.fn<() => Promise<boolean>>();
+
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+    authState = signal<ReadyAuthState>({ status: 'signed-out' });
+    signOut.mockReset();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        {
+          provide: AuthService,
+          useValue: {
+            state: authState.asReadonly(),
+            whenReady: () => Promise.resolve(authState()),
+            signOut,
+          },
+        },
+      ],
+    });
   });
 
   it('opens the public homepage with a link to the existing guest demo', async () => {
@@ -16,21 +37,71 @@ describe('Vowed application routes', () => {
     expect(view?.querySelector('a[href="/e/najwa-farhan/guest"]')).toBeTruthy();
   });
 
-  it.each([
-    ['/admin', '/admin/dashboard', 'Admin portal', 'Dashboard'],
-    ['/admin/customers', '/admin/customers', 'Admin portal', 'Customers'],
-    ['/couple', '/couple/dashboard', 'Couple portal', 'Dashboard'],
-    ['/couple/wishes', '/couple/wishes', 'Couple portal', 'Guest wishes'],
-  ])('opens %s with the correct portal navigation', async (url, resolvedUrl, portal, title) => {
-    const harness = await RouterTestingHarness.create(url);
-    const view = harness.routeNativeElement;
+  it.each<[string, string, string, string, PortalRole]>([
+    ['/admin', '/admin/dashboard', 'Admin portal', 'Dashboard', 'ADMIN'],
+    ['/admin/customers', '/admin/customers', 'Admin portal', 'Customers', 'ADMIN'],
+    ['/couple', '/couple/dashboard', 'Couple portal', 'Dashboard', 'COUPLE'],
+    ['/couple/wishes', '/couple/wishes', 'Couple portal', 'Guest wishes', 'COUPLE'],
+  ])(
+    'opens %s with the correct portal navigation',
+    async (url, resolvedUrl, portal, title, role) => {
+      authState.set({ status: 'authorized', profile: { fullName: 'Account Fixture', role } });
+      const harness = await RouterTestingHarness.create(url);
+      const view = harness.routeNativeElement;
 
-    expect(TestBed.inject(Router).url).toBe(resolvedUrl);
-    expect(view?.querySelector('h1')?.textContent).toBe(title);
-    expect(
-      view?.querySelector(`nav[aria-label="${portal}"] [aria-current="page"]`)?.textContent?.trim(),
-    ).toBe(title);
-    expect(view?.textContent).toContain('Layout preview');
+      expect(TestBed.inject(Router).url).toBe(resolvedUrl);
+      expect(view?.querySelector('h1')?.textContent).toBe(title);
+      expect(
+        view
+          ?.querySelector(`nav[aria-label="${portal}"] [aria-current="page"]`)
+          ?.textContent?.trim(),
+      ).toBe(title);
+      expect(view?.textContent).toContain('Layout preview');
+    },
+  );
+
+  it.each(['/admin/customers', '/couple/wishes'])(
+    'sends an anonymous visitor from %s to login',
+    async (url) => {
+      await RouterTestingHarness.create(url);
+      expect(TestBed.inject(Router).url).toBe('/login');
+    },
+  );
+
+  it.each<[string, PortalRole]>([
+    ['/admin/customers', 'COUPLE'],
+    ['/couple/wishes', 'ADMIN'],
+  ])('denies cross-role access to %s', async (url, role) => {
+    authState.set({ status: 'authorized', profile: { fullName: 'Account Fixture', role } });
+    const harness = await RouterTestingHarness.create(url);
+    expect(TestBed.inject(Router).url).toBe('/login?access=denied');
+    expect(harness.routeNativeElement?.querySelector('[role="alert"]')?.textContent).toContain(
+      'denied',
+    );
+  });
+
+  it('denies portal access for a signed-in identity without a valid profile', async () => {
+    authState.set({ status: 'denied' });
+    await RouterTestingHarness.create('/couple/dashboard');
+    expect(TestBed.inject(Router).url).toBe('/login?access=denied');
+  });
+
+  it('returns to login with a status if local logout succeeds before server revocation fails', async () => {
+    authState.set({
+      status: 'authorized',
+      profile: { fullName: 'Account Fixture', role: 'ADMIN' },
+    });
+    signOut.mockImplementation(async () => {
+      authState.set({ status: 'signed-out' });
+      return false;
+    });
+    const harness = await RouterTestingHarness.create('/admin/dashboard');
+    harness.routeNativeElement?.querySelector('button')?.click();
+
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/login?logout=unconfirmed'));
+    expect(harness.routeNativeElement?.querySelector('[role="alert"]')?.textContent).toContain(
+      'Browser logout completed',
+    );
   });
 
   it('renders the login form fields with native validation', async () => {
@@ -39,7 +110,7 @@ describe('Vowed application routes', () => {
 
     expect(view?.querySelector('form input[type="email"][required]')).toBeTruthy();
     expect(view?.querySelector('form input[type="password"][required]')).toBeTruthy();
-    expect(view?.querySelector('button[type="submit"]')?.textContent).toBe('Log in');
+    expect(view?.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Log in');
   });
 
   it.each([

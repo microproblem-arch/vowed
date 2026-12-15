@@ -60,3 +60,34 @@ Seeding is disabled because the project has no fixtures to load. When a feature 
 ### Future hosted releases
 
 After the local replay and review, apply the same committed SQL files to staging first, then production through an approved release. When targeting a linked project, verify the project reference and review `npx supabase db push --remote --dry-run`. Run `npx supabase db push --remote` only after approval and verify the result with `npx supabase migration list --remote`. Keep development seed data out of hosted releases. [Supabase migration guide](https://supabase.com/docs/guides/local-development/database-migrations)
+
+## Auth and portal roles
+
+Supabase Auth owns email/password identities. Local configuration enables email sign-in and disables public signup. The first migration creates `public.profiles` with a `user_id` primary key referencing `auth.users.id`, a required non-blank `full_name`, a role constrained to `ADMIN` or `COUPLE`, and a `created_at` timestamp. One row per user is sufficient for portal access. The profile is removed when its Auth identity is deleted. Profile editing is outside the current workflow, so the table has no update timestamp.
+
+Authenticated users have `SELECT` on `profiles`, and the RLS policy limits it to their own row. The anonymous role has no table access. Only trusted operators and server-side provisioning can write profiles. The database profile is the sole role source. Keep Supabase secret keys and service-role credentials outside Angular and shared logs. [Supabase RLS guide](https://supabase.com/docs/guides/database/postgres/row-level-security)
+
+### Provision local accounts
+
+1. Start the local stack. If it was running before Auth configuration changed, use `npx supabase stop` followed by `npx supabase start` to load the settings while preserving local data. From the repository root, run `npx supabase migration up` and check `npx supabase migration list`.
+2. In local Studio at `http://127.0.0.1:54323`, open **Authentication → Users** and create two users with distinct test emails and strong test passwords. Confirm both accounts and copy their user IDs. Trusted tooling can also use `auth.admin.createUser` with `email_confirm: true` and a server-side key. [Supabase Admin API](https://supabase.com/docs/reference/javascript/auth-admin-createuser)
+3. In the local Studio SQL editor, replace the UUID placeholders and assign each user a profile. Use the email and password from step 2 at `/login`, and keep those passwords outside Git.
+
+```sql
+insert into public.profiles (user_id, full_name, role)
+values
+    ('<admin-user-uuid>', 'Local Admin', 'ADMIN'),
+    ('<couple-user-uuid>', 'Local Couple', 'COUPLE');
+```
+
+### Test Auth and profile permissions
+
+With the migrated local stack running, run from the repository root:
+
+```bash
+node --test supabase/tests/profiles.integration.test.mjs
+```
+
+The test reads the local CLI status in its Node process, verifies that the API URL is loopback, and uses the local secret key to provision and remove disposable test users. Its checks use the public key and actual Auth sessions to verify login, signup denial, own-profile reads, row isolation, and mutation denial. Database constraint checks use the trusted client. The temporary accounts and credentials are generated per run.
+
+Hosted projects need their own Auth configuration and the same migration before enabling portal access. Password recovery and production account provisioning are outside this workflow.
