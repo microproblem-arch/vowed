@@ -169,29 +169,49 @@ test('local customer management', async (t) => {
     mailIds.push(mailId);
     const response = await fetch(`${mailpitUrl}/api/v1/message/${encodeURIComponent(mailId)}`);
     assert.ok(response.ok);
-    const { HTML: html } = await response.json();
+    const { HTML: html, Subject: subject } = await response.json();
+    assert.equal(subject, 'Set up your Vowed account');
     const inviteHref = [...html.matchAll(/href="([^"]+)"/g)].find(([, href]) =>
-      href.includes('/auth/v1/verify'),
+      href.includes('/activate-account'),
     )?.[1];
-    assert.ok(inviteHref, 'Invitation verification link is missing');
+    assert.ok(inviteHref, 'Invitation activation link is missing');
+    // The link opens the app, not Auth, so opening it does not use up the invitation.
     const invite = new URL(inviteHref.replaceAll('&amp;', '&'));
-    assert.ok(
-      invite.origin === localUrl && invite.pathname === '/auth/v1/verify',
-      'Invitation must verify on the local Auth server',
-    );
-    assert.equal(invite.searchParams.get('redirect_to'), 'http://localhost:4200/login');
-    const tokenHash = invite.searchParams.get('token');
+    assert.equal(invite.origin, 'http://localhost:4200');
+    assert.equal(invite.pathname, '/activate-account');
+    assert.equal(invite.searchParams.get('type'), 'invite');
+    const tokenHash = invite.searchParams.get('token_hash');
     assert.ok(tokenHash, 'Invitation token is missing');
 
     const customer = createClient(localUrl, publishableKey, clientOptions);
+    const password = randomBytes(24).toString('base64url');
+    const beforeActivation = await customer.auth.signInWithPassword({
+      email: customerEmail,
+      password,
+    });
+    assert.ok(beforeActivation.error, 'An invited customer must not sign in before activation');
+
+    const unknownLink = await customer.auth.verifyOtp({
+      token_hash: 'unknown-token-hash',
+      type: 'invite',
+    });
+    assert.equal(unknownLink.error?.status, 403);
+    assert.equal(unknownLink.error?.code, 'otp_expired');
+
     const activated = await customer.auth.verifyOtp({ token_hash: tokenHash, type: 'invite' });
     assert.ok(
       !activated.error && activated.data.user?.id === customerId,
       'Auth could not activate the invitation',
     );
-    const password = randomBytes(24).toString('base64url');
     assert.equal((await customer.auth.updateUser({ password })).error, null);
     await customer.auth.signOut({ scope: 'local' });
+
+    const reused = await createClient(localUrl, publishableKey, clientOptions).auth.verifyOtp({
+      token_hash: tokenHash,
+      type: 'invite',
+    });
+    assert.equal(reused.error?.code, 'otp_expired', 'A used invitation must be rejected');
+
     const signedIn = await customer.auth.signInWithPassword({ email: customerEmail, password });
     assert.ok(
       !signedIn.error && signedIn.data.user?.id === customerId,

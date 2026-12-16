@@ -54,9 +54,9 @@ A customer account is reused across all of that customer's events. Admin and Cou
 10. Guests upload photographs and wishes.
 11. The customer retrieves their wedding memories.
 
-**Implemented:** step 4. An Admin creates a customer with an email and name. Vowed creates the account with the Couple role and emails an invitation. A failed invitation leaves a saved account whose invitation needs follow-up.
+**Implemented:** steps 4 and 5. An Admin creates a customer with an email and name. Vowed creates the account with the Couple role and emails an invitation. A failed invitation leaves a saved account whose invitation needs follow-up. The customer opens the invitation link, sets a password and lands in the Couple portal.
 
-**Not yet built:** account activation and first-password setup (next ticket after VOW-9), invitation resend, entitlement and storage allocation, and everything from event creation onward.
+**Not yet built:** invitation resend, password recovery, entitlement and storage allocation, and everything from event creation onward.
 
 **Open decisions:** quotation, booking verification and payment procedures, package pricing and entitlement rules.
 
@@ -64,23 +64,23 @@ A customer account is reused across all of that customer's events. Admin and Cou
 
 These form the current MVP planning baseline. Commercial constraints such as limits and pricing remain subject to confirmation.
 
-| ID    | Requirement                                                  | Status                                                                                   |
-| ----- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| FR-01 | Public website, product introduction, demo and enquiries     | Partly implemented: homepage and guest demo; WhatsApp enquiry awaits the business number |
-| FR-02 | Admin and Couple authentication and authorisation            | Implemented: sign-in, logout, role-based access. Activation and recovery not yet built   |
-| FR-03 | Customer account creation and management                     | Implemented: backend (VOW-8) and Admin interface (VOW-9)                                 |
-| FR-04 | Event creation, configuration and lifecycle management       | MVP baseline                                                                             |
-| FR-05 | Approved themes, typography and event-level language         | MVP baseline                                                                             |
-| FR-06 | Event storage allocation and monitoring                      | MVP baseline                                                                             |
-| FR-07 | Event invitation links and QR codes                          | MVP baseline: per-event links exist in the prototype; QR codes not built                 |
-| FR-08 | Event-scoped guest identity and access                       | MVP baseline: prototype holds the guest name in the browser only                         |
-| FR-09 | Browser camera, gallery selection and photo filters          | Prototype implemented                                                                    |
-| FR-10 | Media uploads and guest personal album                       | MVP baseline: prototype album is browser memory only                                     |
-| FR-11 | Written guest wishes                                         | MVP baseline: prototype wishes are browser memory only                                   |
-| FR-12 | Couple access to wedding photographs and wishes              | MVP baseline                                                                             |
-| FR-13 | Wedding photograph downloads                                 | MVP baseline                                                                             |
-| FR-14 | Persistent backend storage replacing prototype data          | MVP baseline                                                                             |
-| FR-15 | Enforcement of ownership, event status, limits and retention | MVP baseline                                                                             |
+| ID    | Requirement                                                  | Status                                                                                                  |
+| ----- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| FR-01 | Public website, product introduction, demo and enquiries     | Partly implemented: homepage and guest demo; WhatsApp enquiry awaits the business number                |
+| FR-02 | Admin and Couple authentication and authorisation            | Implemented: sign-in, logout, role-based access, invitation activation (VOW-10). Recovery not yet built |
+| FR-03 | Customer account creation and management                     | Implemented: backend (VOW-8) and Admin interface (VOW-9)                                                |
+| FR-04 | Event creation, configuration and lifecycle management       | MVP baseline                                                                                            |
+| FR-05 | Approved themes, typography and event-level language         | MVP baseline                                                                                            |
+| FR-06 | Event storage allocation and monitoring                      | MVP baseline                                                                                            |
+| FR-07 | Event invitation links and QR codes                          | MVP baseline: per-event links exist in the prototype; QR codes not built                                |
+| FR-08 | Event-scoped guest identity and access                       | MVP baseline: prototype holds the guest name in the browser only                                        |
+| FR-09 | Browser camera, gallery selection and photo filters          | Prototype implemented                                                                                   |
+| FR-10 | Media uploads and guest personal album                       | MVP baseline: prototype album is browser memory only                                                    |
+| FR-11 | Written guest wishes                                         | MVP baseline: prototype wishes are browser memory only                                                  |
+| FR-12 | Couple access to wedding photographs and wishes              | MVP baseline                                                                                            |
+| FR-13 | Wedding photograph downloads                                 | MVP baseline                                                                                            |
+| FR-14 | Persistent backend storage replacing prototype data          | MVP baseline                                                                                            |
+| FR-15 | Enforcement of ownership, event status, limits and retention | MVP baseline                                                                                            |
 
 The guest experience currently runs on bundled sample event data. Guest photos and wishes are lost on refresh and are not shared between devices until FR-10, FR-11 and FR-14 are delivered.
 
@@ -209,9 +209,23 @@ Do not build these without explicit scope approval:
 - VOW-6: basic application layouts.
 - VOW-7: authentication and application roles.
 - VOW-8: customer management backend.
+- VOW-9: customer management frontend.
 
-**In progress:** VOW-9, the customer management frontend.
-
-**Next:** customer account activation and first-password setup.
+**Finalising:** VOW-10, customer account activation and first-password setup. Implementation is complete, and manual acceptance checks are outstanding.
 
 **Later, to be sequenced in Kaneo:** event data model and lifecycle, entitlements and storage allocation, themes and event language, invitation links and QR codes, guest identity, persistent uploads and wishes with private storage, couple access and downloads, limits and retention enforcement, hosted staging deployment with mobile verification.
+
+**Agreed sequencing constraints:**
+
+- Select the hosted email provider before staging. Compare cost, delivery reliability and support for Auth emails. Hosted invitations and password recovery depend on it.
+- Deploy an initial HTTPS staging environment straight after camera and gallery integration. The browser camera needs a secure context, and guests use phones, so mobile testing cannot wait for final deployment.
+- Complete a dedicated guest identity and security design before implementing guest access.
+- Design the event schema and entitlement model together, so creating an event and consuming entitlement happen in one transaction.
+- Complete invitation resend and password recovery before client acceptance testing.
+
+**Production hardening before launch:**
+
+- Invitation URL exposure: the activation token stays in the address bar and browser history until activation succeeds. Keep it out of logs and analytics.
+- `secure_password_change`: currently off, so any session holder can change the password without signing in again. Review it together with password recovery.
+- PKCE: consider moving the Auth client from the implicit flow to PKCE once invitations sent before VOW-10 are no longer in use.
+- Partial activation failures: an account whose invitation was accepted but whose password was not saved has no way back in once its session ends. Invitation resend or password recovery must cover this case.

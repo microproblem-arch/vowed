@@ -128,7 +128,21 @@ The Edge Function verifies the caller's session with Auth and checks their datab
 
 Auth creation and profile writes are separate operations. The function uses a server-generated ID to identify this request's identity. If a profile write fails, it checks whether the expected profile was saved before attempting compensation. It removes only the new identity when it can confirm that the profile is absent. An uncertain or failed cleanup returns `PROVISIONING_REVIEW_REQUIRED` with a request ID for operator reconciliation. Treat that result as a review item before retrying. [Supabase Auth invitations](https://supabase.com/docs/guides/auth/users)
 
-An invite link confirms the recipient's email and establishes a session for account setup. Local invitations are delivered to Mailpit at `http://127.0.0.1:54324`. The browser password setup screen and hosted email configuration are follow-up work. [Supabase Admin invite API](https://supabase.com/docs/reference/javascript/auth-admin-inviteuserbyemail)
+Local invitations are delivered to Mailpit at `http://127.0.0.1:54324`. [Supabase Admin invite API](https://supabase.com/docs/reference/javascript/auth-admin-inviteuserbyemail)
+
+### Account activation
+
+The invite template in [`templates/invite.html`](templates/invite.html) links to the app's `/activate-account?token_hash=…&type=invite` page, built from the Auth Site URL. Opening the link does not use up the invitation. The page exchanges the token with `verifyOtp` only when the customer submits a new password, so email scanners that open links cannot consume it. It then sets the password with `updateUser` and opens the Couple portal. [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
+
+- Auth rejects an unknown, expired or already-used token with `otp_expired`. Each invitation works once, until `auth.email.otp_expiry` passes.
+- Password rules come from `auth.minimum_password_length` and `auth.password_requirements`. Auth also rejects passwords longer than 72 bytes. The page mirrors the local minimum, and Auth remains the authority.
+- Only a `COUPLE` profile is activated. Any other account's session is discarded before a password is set. A browser that already has a session must log out before activating an invitation.
+- The invitation session stays in memory on the activation page, so a login in another tab cannot redirect the password change to another account. The browser is signed in only after the password is saved.
+- Before activation, an invited identity has no password and cannot sign in. Whoever holds the invitation link can open a session for that account, which is the same trust Auth's invite links already rely on.
+
+Template and Site URL changes take effect after `npx supabase stop` and `npx supabase start`, which keep local data. Invitations sent before the change still use Auth's default link, which signs the customer in without setting a password. Send those customers a new invitation once a resend workflow exists.
+
+A hosted project needs the same template and a Site URL set to its app origin before invitations work. Hosted projects on the built-in email service may not allow template changes, so production email needs custom SMTP or a plan that permits custom templates.
 
 ### Run and test locally
 

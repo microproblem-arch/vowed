@@ -134,6 +134,16 @@ describe('Vowed application routes', () => {
     );
   });
 
+  it('opens account activation publicly from an invitation link', async () => {
+    const url = '/activate-account?token_hash=token-fixture&type=invite';
+    const harness = await RouterTestingHarness.create(url);
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe(url);
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Set your password');
+    expect(harness.routeNativeElement?.querySelector('.public-layout')).toBeNull();
+  });
+
   it('renders the login form fields with native validation', async () => {
     const harness = await RouterTestingHarness.create('/login');
     const view = harness.routeNativeElement;

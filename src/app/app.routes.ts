@@ -41,6 +41,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/login.component').then((m) => m.LoginComponent),
   },
   {
+    path: 'activate-account',
+    title: 'Vowed | Activate account',
+    loadComponent: () =>
+      import('./features/auth/activate-account.component').then((m) => m.ActivateAccountComponent),
+  },
+  {
     path: PORTAL_PATH_BY_ROLE.ADMIN,
     loadChildren: () => import('./features/portal/portal.routes').then((m) => m.adminRoutes),
   },
