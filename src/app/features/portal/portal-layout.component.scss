@@ -1,123 +1,309 @@
 .portal {
-  --portal-navigation: white;
+  --portal-tint: color-mix(in srgb, var(--vowed-olive) 9%, white);
   display: grid;
-  grid-template-rows: auto 1fr;
 }
 
 .couple-portal {
   --portal-heading-font: var(--font-display);
-  --portal-navigation: var(--vowed-cream);
+  background: var(--vowed-ivory) url('/images/ivory-floral-wedding-bottom.png') center / cover
+    no-repeat fixed;
 }
 
-.portal-header {
-  align-items: center;
-  background: var(--vowed-olive);
-  color: var(--vowed-ivory);
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
-  justify-content: space-between;
-  padding: var(--space-3) var(--page-gutter);
-  --vowed-focus: var(--vowed-gold);
+// The Couple portal frosts its frame over the floral backdrop; the Admin portal stays solid.
+.couple-portal :is(.portal-sidebar, .portal-topbar) {
+  -webkit-backdrop-filter: var(--vowed-glass-blur);
+  backdrop-filter: var(--vowed-glass-blur);
+  background: var(--vowed-glass);
+  border-color: var(--vowed-glass-border);
 }
 
-.portal-identity {
-  align-items: baseline;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
+@media (prefers-reduced-transparency: reduce) {
+  .couple-portal :is(.portal-sidebar, .portal-topbar) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: white;
+  }
 }
 
-.portal-identity span {
-  border-inline-start: 1px solid var(--vowed-gold);
-  color: var(--vowed-cream);
-  font-size: 0.875rem;
-  padding-inline-start: var(--space-4);
-}
-
-.portal-actions {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-}
-
-.portal-error {
-  flex-basis: 100%;
-  margin: 0;
-}
-
-.portal-actions button:disabled {
-  cursor: wait;
-  opacity: 0.75;
-}
-
-.portal-return {
-  align-items: center;
-  color: inherit;
-  display: inline-flex;
-  font-size: 0.9rem;
-  gap: var(--space-2);
-  min-block-size: 2.75rem;
-  text-underline-offset: 0.24em;
-}
-
-.portal-layout {
-  align-content: start;
-  display: grid;
-}
+// Sidebar: logo and account on one row above scrolling navigation on phones, and a full-height
+// column from tablet width.
 
 .portal-sidebar {
-  background: var(--portal-navigation);
+  align-items: center;
+  background: white;
   border-block-end: 1px solid var(--vowed-rule);
+  display: grid;
+  gap: var(--space-3) var(--space-4);
+  grid-template-areas:
+    'logo account'
+    'nav nav'
+    'error error';
+  grid-template-columns: 1fr auto;
   padding: var(--space-3) var(--page-gutter);
+}
+
+.portal-logo {
+  color: var(--vowed-charcoal);
+  font-size: 1.75rem;
+  grid-area: logo;
 }
 
 .portal-sidebar nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 0.25rem;
+  grid-area: nav;
+  overflow-x: auto;
 }
 
-.portal-sidebar a {
+.portal-sidebar nav a {
   align-items: center;
-  color: var(--vowed-olive);
+  border-radius: 0.6rem;
+  color: var(--vowed-charcoal);
   display: flex;
-  font-size: 0.9rem;
+  flex: none;
+  font-size: 0.9375rem;
+  gap: var(--space-3);
   min-block-size: 2.75rem;
-  padding: 0.45rem 0.7rem;
+  padding: 0.5rem 0.85rem;
   text-decoration: none;
 }
 
-.portal-sidebar a:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
+.portal-sidebar nav a app-portal-icon {
+  color: var(--vowed-muted);
 }
 
-.portal-sidebar a.is-current {
+.portal-sidebar nav a:hover {
+  background: var(--portal-tint);
+}
+
+.portal-sidebar nav a.is-current {
   background: var(--vowed-olive);
   color: var(--vowed-ivory);
   font-weight: 600;
 }
 
+.portal-sidebar nav a.is-current app-portal-icon {
+  color: var(--vowed-ivory);
+}
+
+.portal-account {
+  align-items: center;
+  display: flex;
+  gap: var(--space-3);
+  grid-area: account;
+  min-inline-size: 0;
+}
+
+.portal-avatar {
+  align-items: center;
+  background: var(--vowed-olive);
+  border-radius: 50%;
+  color: var(--vowed-ivory);
+  display: inline-flex;
+  flex: none;
+  font-weight: 700;
+  block-size: 2.5rem;
+  inline-size: 2.5rem;
+  justify-content: center;
+}
+
+.portal-account-text {
+  display: none;
+  min-inline-size: 0;
+}
+
+.portal-account-text strong,
+.portal-account-text span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portal-account-text strong {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.portal-account-text span {
+  color: var(--vowed-muted);
+  font-size: 0.75rem;
+}
+
+.portal-icon-button {
+  align-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.6rem;
+  color: var(--vowed-muted);
+  cursor: pointer;
+  display: inline-flex;
+  flex: none;
+  block-size: 2.75rem;
+  inline-size: 2.75rem;
+  justify-content: center;
+  margin-inline-start: auto;
+}
+
+.portal-icon-button:hover {
+  background: var(--portal-tint);
+  color: var(--vowed-olive);
+}
+
+.portal-icon-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.portal-error {
+  color: var(--vowed-error);
+  font-size: 0.875rem;
+  grid-area: error;
+  margin: 0;
+}
+
+// Top bar and content
+
+.portal-body {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-inline-size: 0;
+}
+
+.portal-topbar {
+  align-items: center;
+  background: white;
+  border-block-end: 1px solid var(--vowed-rule);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  justify-content: space-between;
+  // Stays in view while the page scrolls underneath it.
+  inset-block-start: 0;
+  padding: var(--space-3) var(--page-gutter);
+  position: sticky;
+  z-index: 1;
+}
+
+.portal-topbar-title strong {
+  display: block;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.portal-topbar-title span {
+  color: var(--vowed-muted);
+  font-size: 0.8125rem;
+}
+
+.portal-topbar-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.portal-pill {
+  --icon-size: 0.95rem;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  gap: 0.4rem;
+  min-block-size: 2.25rem;
+  padding: 0.35rem 0.9rem;
+  text-decoration: none;
+}
+
+.portal-pill--primary {
+  background: var(--vowed-olive);
+  color: var(--vowed-ivory);
+}
+
+.portal-pill--primary:hover {
+  background: var(--vowed-charcoal);
+}
+
+.portal-pill--ghost {
+  border-color: var(--vowed-rule);
+  color: var(--vowed-charcoal);
+}
+
+.portal-pill--ghost:hover {
+  background: var(--portal-tint);
+}
+
+.portal-pill--status {
+  background: var(--vowed-cream);
+  color: var(--vowed-charcoal);
+}
+
+.portal-status-dot {
+  background: var(--vowed-gold);
+  block-size: 0.5rem;
+  border-radius: 50%;
+  inline-size: 0.5rem;
+}
+
 .portal-main {
   min-inline-size: 0;
-  padding: clamp(2rem, 5vw, 5rem) var(--page-gutter);
+  padding: clamp(1.5rem, 4vw, 3.5rem) var(--page-gutter);
 }
 
 @media (min-width: 48rem) {
-  .portal-layout {
-    align-content: stretch;
-    grid-template-columns: 15rem minmax(0, 1fr);
+  .portal {
+    grid-template-columns: 15.5rem minmax(0, 1fr);
   }
 
   .portal-sidebar {
+    align-content: start;
+    align-items: stretch;
+    block-size: 100dvh;
     border-block-end: 0;
     border-inline-end: 1px solid var(--vowed-rule);
-    padding: var(--space-8) var(--space-4);
+    grid-template-areas:
+      'logo'
+      'nav'
+      'account'
+      'error';
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto auto;
+    inset-block-start: 0;
+    padding: var(--space-5) var(--space-3);
+    position: sticky;
+  }
+
+  .portal-logo {
+    padding: 0 var(--space-3) var(--space-4);
   }
 
   .portal-sidebar nav {
-    flex-direction: column;
+    align-content: start;
+    display: grid;
+    overflow: visible;
+  }
+
+  .portal-account {
+    border-block-start: 1px solid var(--vowed-rule);
+    padding: var(--space-4) var(--space-2) 0;
+  }
+
+  .portal-account-text {
+    display: block;
+  }
+
+  .portal-error {
+    padding: var(--space-2) var(--space-2) 0;
+  }
+
+  .portal-topbar {
+    min-block-size: 4.5rem;
+    padding-inline: clamp(1.5rem, 3vw, 2.5rem);
+  }
+
+  .portal-main {
+    padding-inline: clamp(1.5rem, 3vw, 2.5rem);
   }
 }
