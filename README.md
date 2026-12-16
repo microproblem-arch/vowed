@@ -1,14 +1,14 @@
 ## Application routes
 
-| Area                            | Routes                                                                                                                                     |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Public website                  | `/`                                                                                                                                        |
-| Authentication                  | `/login`                                                                                                                                   |
-| Admin portal                    | `/admin` redirects to `/admin/dashboard`. Other pages are `/admin/customers`, `/admin/events`, `/admin/storage`, and `/admin/settings`.    |
-| Couple portal                   | `/couple` redirects to `/couple/dashboard`. Other pages are `/couple/event`, `/couple/album`, `/couple/wishes`, and `/couple/downloads`.   |
-| Invitation and guest experience | `/e/:eventSlug`, `/e/:eventSlug/guest`, and the guest subpages `gallery`, `album`, and `wishes`. Try `/e/najwa-farhan/guest` for the demo. |
+| Area                            | Routes                                                                                                                                                                                    |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public website                  | `/`                                                                                                                                                                                       |
+| Authentication                  | `/login`                                                                                                                                                                                  |
+| Admin portal                    | `/admin` redirects to `/admin/dashboard`. Other pages are `/admin/customers` (with `/admin/customers/:customerId` for details), `/admin/events`, `/admin/storage`, and `/admin/settings`. |
+| Couple portal                   | `/couple` redirects to `/couple/dashboard`. Other pages are `/couple/event`, `/couple/album`, `/couple/wishes`, and `/couple/downloads`.                                                  |
+| Invitation and guest experience | `/e/:eventSlug`, `/e/:eventSlug/guest`, and the guest subpages `gallery`, `album`, and `wishes`. Try `/e/najwa-farhan/guest` for the demo.                                                |
 
-The public homepage uses Vowed’s existing artwork and the palette in the VOW-6 brief. Its enquiry section shows WhatsApp as pending contact configuration. The public homepage and guest demo are available without an account. The admin and couple portals share a responsive shell and require their matching account roles. Portal pages still contain layout previews. Unknown paths show a page-not-found view. Static hosting must serve `index.html` for Angular routes so direct navigation and refresh work.
+The public homepage uses Vowed’s existing artwork and the palette in the VOW-6 brief. Its enquiry section shows WhatsApp as pending contact configuration. The public homepage and guest demo are available without an account. The admin and couple portals share a responsive shell and require their matching account roles. The Admin customer pages use the [customer API](supabase/README.md#customer-management). Other portal pages still contain layout previews. Unknown paths show a page-not-found view. Static hosting must serve `index.html` for Angular routes so direct navigation and refresh work.
 
 ### Login and portal access
 
