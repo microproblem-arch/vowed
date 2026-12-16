@@ -1,35 +1,66 @@
 <div class="vowed-surface portal" [class.couple-portal]="isCouplePortal">
-  <header class="portal-header">
-    <div class="portal-identity">
-      <a class="vowed-wordmark" routerLink="/">Vowed</a>
-      <span>{{ title }}</span>
-    </div>
-    <div class="portal-actions">
-      <a class="portal-return" routerLink="/">View website <span aria-hidden="true">↗</span></a>
+  <aside class="portal-sidebar">
+    <a class="vowed-wordmark portal-logo" routerLink="/">Vowed</a>
+
+    <nav [attr.aria-label]="title">
+      @for (page of pages; track page.path) {
+        <a [routerLink]="page.path" routerLinkActive="is-current" ariaCurrentWhenActive="page">
+          <app-portal-icon [name]="page.data?.['icon'] ?? 'dashboard'" />
+          {{ page.title }}
+        </a>
+      }
+    </nav>
+
+    <div class="portal-account">
+      <span class="portal-avatar" aria-hidden="true">{{ accountInitial() }}</span>
+      <span class="portal-account-text">
+        <strong>{{ accountName() }}</strong>
+        <span>{{ isCouplePortal ? 'Couple account' : 'Admin account' }}</span>
+      </span>
       <button
-        class="vowed-button vowed-button--outline"
+        class="portal-icon-button"
         type="button"
+        [attr.aria-label]="signingOut() ? 'Logging out' : 'Log out'"
+        title="Log out"
         [disabled]="signingOut()"
         (click)="signOut()"
       >
-        {{ signingOut() ? 'Logging out…' : 'Log out' }}
+        <app-portal-icon name="logout" />
       </button>
     </div>
     @if (logoutError()) {
       <p class="portal-error" role="alert">{{ logoutError() }}</p>
     }
-  </header>
+  </aside>
 
-  <div class="portal-layout">
-    <aside class="portal-sidebar">
-      <nav [attr.aria-label]="title">
-        @for (page of pages; track page.path) {
-          <a [routerLink]="page.path" routerLinkActive="is-current" ariaCurrentWhenActive="page">
-            {{ page.title }}
+  <div class="portal-body">
+    <header class="portal-topbar">
+      <div class="portal-topbar-title">
+        @if (isCouplePortal) {
+          <strong>{{ event.coupleNames }}</strong>
+          <span>{{ event.weddingDate | date: 'EEEE, d MMMM y' }}</span>
+        } @else {
+          <strong>{{ title }}</strong>
+          <span>Vowed by Dua Dara</span>
+        }
+      </div>
+      <div class="portal-topbar-actions">
+        <a class="portal-pill portal-pill--ghost" routerLink="/">
+          View website
+          <app-portal-icon name="external" />
+        </a>
+        @if (isCouplePortal) {
+          <span class="portal-pill portal-pill--status">
+            <span class="portal-status-dot" aria-hidden="true"></span>
+            {{ event.status }}
+          </span>
+          <a class="portal-pill portal-pill--primary" routerLink="event">
+            <app-portal-icon name="share" />
+            Share invitation
           </a>
         }
-      </nav>
-    </aside>
+      </div>
+    </header>
     <main class="portal-main"><router-outlet /></main>
   </div>
 </div>

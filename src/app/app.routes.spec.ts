@@ -49,7 +49,6 @@ describe('Vowed application routes', () => {
   it.each<[string, string, string, string, PortalRole]>([
     ['/admin', '/admin/dashboard', 'Admin portal', 'Dashboard', 'ADMIN'],
     ['/admin/events', '/admin/events', 'Admin portal', 'Events', 'ADMIN'],
-    ['/couple', '/couple/dashboard', 'Couple portal', 'Dashboard', 'COUPLE'],
     ['/couple/wishes', '/couple/wishes', 'Couple portal', 'Guest wishes', 'COUPLE'],
   ])(
     'opens %s with the correct portal navigation',
@@ -68,6 +67,25 @@ describe('Vowed application routes', () => {
       expect(view?.textContent).toContain('Layout preview');
     },
   );
+
+  it('opens the Couple dashboard, labelled as sample figures, for a Couple account', async () => {
+    authState.set({
+      status: 'authorized',
+      profile: { fullName: 'Couple Fixture', role: 'COUPLE' },
+    });
+    const harness = await RouterTestingHarness.create('/couple');
+    const view = harness.routeNativeElement;
+
+    expect(TestBed.inject(Router).url).toBe('/couple/dashboard');
+    expect(view?.querySelector('h1')?.textContent).toBe('Dashboard');
+    expect(
+      view
+        ?.querySelector('nav[aria-label="Couple portal"] [aria-current="page"]')
+        ?.textContent?.trim(),
+    ).toBe('Dashboard');
+    expect(view?.textContent).toContain('Sample figures');
+    expect(view?.textContent).toContain('Couple Fixture');
+  });
 
   it.each(['/admin/customers', '/admin/customers/fixture-id'])(
     'opens %s for an Admin under the Customers navigation item',

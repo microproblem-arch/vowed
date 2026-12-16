@@ -100,9 +100,37 @@ a:focus-visible {
   --vowed-muted: #585d53;
   --vowed-error: #8f2d20;
   --vowed-rule: rgb(48 59 45 / 0.2);
+  --vowed-glass: color-mix(in srgb, white 68%, transparent);
+  --vowed-glass-border: color-mix(in srgb, white 80%, transparent);
+  --vowed-glass-shadow: 0 10px 30px color-mix(in srgb, var(--vowed-olive) 8%, transparent);
+  --vowed-glass-blur: blur(18px) saturate(1.15);
   background: var(--vowed-ivory);
   color: var(--vowed-charcoal);
   min-block-size: 100dvh;
+}
+
+// Frosted panel for surfaces placed over imagery. Falls back to near-opaque white where blur is
+// unavailable or the person asks for less transparency, to keep text readable.
+.vowed-glass {
+  -webkit-backdrop-filter: var(--vowed-glass-blur);
+  backdrop-filter: var(--vowed-glass-blur);
+  background: var(--vowed-glass);
+  border: 1px solid var(--vowed-glass-border);
+  box-shadow: var(--vowed-glass-shadow);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .vowed-glass {
+    background: color-mix(in srgb, white 94%, transparent);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .vowed-glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: white;
+  }
 }
 
 .vowed-surface :is(a, button, input, summary):focus-visible {

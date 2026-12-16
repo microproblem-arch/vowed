@@ -1,4 +1,5 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import {
   ActivatedRoute,
   Router,
@@ -8,9 +9,11 @@ import {
 } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { portalAccessDestination } from '../../core/auth/portal-access.guard';
+import { SAMPLE_EVENT } from '../couple/couple-dashboard.sample';
+import { PortalIconComponent } from './portal-icon.component';
 
 @Component({
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [DatePipe, PortalIconComponent, RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './portal-layout.component.html',
   styleUrl: './portal-layout.component.scss',
 })
@@ -27,6 +30,13 @@ export class PortalLayoutComponent {
     this.route.routeConfig?.children?.filter(
       (page) => page.path && page.title && !page.path.includes('/'),
     ) ?? [];
+  // Placeholder until the Couple portal reads the customer's event.
+  protected readonly event = SAMPLE_EVENT;
+  protected readonly accountName = computed(() => {
+    const state = this.auth.state();
+    return state.status === 'authorized' ? state.profile.fullName : '';
+  });
+  protected readonly accountInitial = computed(() => this.accountName().trim().charAt(0) || '·');
   protected readonly signingOut = signal(false);
   protected readonly logoutError = signal('');
 
