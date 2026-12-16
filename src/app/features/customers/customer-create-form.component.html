@@ -1,0 +1,70 @@
+<form
+  class="panel"
+  aria-labelledby="create-customer-title"
+  novalidate
+  [formGroup]="form"
+  [attr.aria-busy]="submitting()"
+  (ngSubmit)="submit()"
+>
+  <div class="form-intro">
+    <h2 id="create-customer-title">Create customer</h2>
+    <p class="muted">Vowed emails the customer an invitation to set up their account.</p>
+  </div>
+
+  <fieldset [disabled]="submitting()">
+    <div class="field">
+      <label for="customer-full-name">Full name</label>
+      <input
+        #nameInput
+        id="customer-full-name"
+        formControlName="fullName"
+        autocomplete="off"
+        [attr.aria-invalid]="nameError() ? true : null"
+        [attr.aria-describedby]="nameError() ? 'customer-full-name-error' : null"
+      />
+      @if (nameError()) {
+        <p id="customer-full-name-error" class="field-error">{{ nameError() }}</p>
+      }
+    </div>
+
+    <div class="field">
+      <label for="customer-email">Email address</label>
+      <input
+        id="customer-email"
+        type="email"
+        formControlName="email"
+        autocomplete="off"
+        spellcheck="false"
+        [attr.aria-invalid]="emailError() ? true : null"
+        [attr.aria-describedby]="emailError() ? 'customer-email-error' : null"
+      />
+      @if (emailError()) {
+        <p id="customer-email-error" class="field-error">{{ emailError() }}</p>
+      }
+    </div>
+
+    <div class="form-actions">
+      <button class="vowed-button" type="submit">
+        {{ submitting() ? 'Creating customer…' : 'Create customer' }}
+      </button>
+      <button class="vowed-button vowed-button--outline" type="button" (click)="cancelled.emit()">
+        Cancel
+      </button>
+    </div>
+  </fieldset>
+
+  @if (error(); as failure) {
+    <div class="notice notice--error" role="alert">
+      <h2>Customer not created</h2>
+      <p>{{ errorMessages[failure.kind] }}</p>
+      @if (failure.requestId) {
+        <p>
+          Request ID for the operator: <code>{{ failure.requestId }}</code>
+        </p>
+      }
+      @if (failure.kind === 'signed-out') {
+        <a class="text-link" routerLink="/login">Log in again</a>
+      }
+    </div>
+  }
+</form>

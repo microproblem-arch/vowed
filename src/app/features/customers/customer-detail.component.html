@@ -1,0 +1,117 @@
+<section class="customer-detail" aria-labelledby="customer-title">
+  <a class="text-link" routerLink="/admin/customers">All customers</a>
+
+  @let current = state();
+  @if (current.status === 'loading') {
+    <h1 id="customer-title">Customer details</h1>
+    <p class="muted" role="status">Loading customer…</p>
+  } @else if (current.status === 'error') {
+    <h1 id="customer-title">Customer details</h1>
+    <div class="notice notice--error" role="alert">
+      <h2>Customer could not be loaded</h2>
+      <p>{{ errorMessages[current.error.kind] }}</p>
+      <div class="notice-actions">
+        @if (current.error.kind === 'signed-out') {
+          <a class="text-link" routerLink="/login">Log in again</a>
+        } @else if (current.error.kind === 'unavailable') {
+          <button class="text-link" type="button" (click)="load()">Try again</button>
+        }
+      </div>
+    </div>
+  } @else {
+    @let customer = current.customer;
+    <h1 id="customer-title">{{ customer.fullName }}</h1>
+
+    @if (saved()) {
+      <div class="notice" role="status">
+        <h2>Name updated</h2>
+        <p>The customer’s name is now {{ customer.fullName }}.</p>
+      </div>
+    }
+
+    <div class="panel">
+      <h2>Account</h2>
+      <dl>
+        <div>
+          <dt>Full name</dt>
+          <dd>{{ customer.fullName }}</dd>
+        </div>
+        <div>
+          <dt>Email address</dt>
+          <dd>{{ customer.email }}</dd>
+        </div>
+        <div>
+          <dt>Created</dt>
+          <dd>
+            <time [attr.datetime]="customer.createdAt">{{
+              customer.createdAt | date: 'd MMM y, h:mm a'
+            }}</time>
+          </dd>
+        </div>
+        <div>
+          <dt>Customer ID</dt>
+          <dd>
+            <code>{{ customer.userId }}</code>
+          </dd>
+        </div>
+      </dl>
+
+      @if (editing()) {
+        <form
+          class="edit-name"
+          aria-labelledby="edit-name-title"
+          novalidate
+          [attr.aria-busy]="saving()"
+          (submit)="saveName($event, customer)"
+        >
+          <h2 id="edit-name-title">Edit name</h2>
+          <fieldset [disabled]="saving()">
+            <div class="field">
+              <label for="customer-edit-name">Full name</label>
+              <input
+                #nameInput
+                id="customer-edit-name"
+                autocomplete="off"
+                [formControl]="nameControl"
+                [attr.aria-invalid]="nameError() ? true : null"
+                [attr.aria-describedby]="nameError() ? 'customer-edit-name-error' : null"
+              />
+              @if (nameError()) {
+                <p id="customer-edit-name-error" class="field-error">{{ nameError() }}</p>
+              }
+            </div>
+            <div class="form-actions">
+              <button class="vowed-button" type="submit">
+                {{ saving() ? 'Saving name…' : 'Save name' }}
+              </button>
+              <button
+                class="vowed-button vowed-button--outline"
+                type="button"
+                (click)="cancelEditing()"
+              >
+                Cancel
+              </button>
+            </div>
+          </fieldset>
+          @if (saveError(); as failure) {
+            <div class="notice notice--error" role="alert">
+              <h2>Name not updated</h2>
+              <p>{{ errorMessages[failure.kind] }}</p>
+              @if (failure.kind === 'signed-out') {
+                <a class="text-link" routerLink="/login">Log in again</a>
+              }
+            </div>
+          }
+        </form>
+      } @else {
+        <button
+          class="vowed-button vowed-button--outline"
+          type="button"
+          (click)="startEditing(customer)"
+        >
+          Edit name
+        </button>
+      }
+    </div>
+  }
+</section>

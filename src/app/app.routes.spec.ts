@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { routes } from './app.routes';
 import { AuthService, type ReadyAuthState } from './core/auth/auth.service';
 import type { PortalRole } from './core/auth/portal-role';
+import { CustomerService } from './features/customers/customer.service';
 
 describe('Vowed application routes', () => {
   let authState: WritableSignal<ReadyAuthState>;
@@ -25,6 +26,14 @@ describe('Vowed application routes', () => {
             signOut,
           },
         },
+        {
+          provide: CustomerService,
+          useValue: {
+            listCustomers: () =>
+              Promise.resolve({ ok: true, value: { customers: [], hasNextPage: false } }),
+            getCustomer: () => Promise.resolve({ ok: false, error: { kind: 'not-found' } }),
+          },
+        },
       ],
     });
   });
@@ -39,7 +48,7 @@ describe('Vowed application routes', () => {
 
   it.each<[string, string, string, string, PortalRole]>([
     ['/admin', '/admin/dashboard', 'Admin portal', 'Dashboard', 'ADMIN'],
-    ['/admin/customers', '/admin/customers', 'Admin portal', 'Customers', 'ADMIN'],
+    ['/admin/events', '/admin/events', 'Admin portal', 'Events', 'ADMIN'],
     ['/couple', '/couple/dashboard', 'Couple portal', 'Dashboard', 'COUPLE'],
     ['/couple/wishes', '/couple/wishes', 'Couple portal', 'Guest wishes', 'COUPLE'],
   ])(
@@ -60,7 +69,27 @@ describe('Vowed application routes', () => {
     },
   );
 
-  it.each(['/admin/customers', '/couple/wishes'])(
+  it.each(['/admin/customers', '/admin/customers/fixture-id'])(
+    'opens %s for an Admin under the Customers navigation item',
+    async (url) => {
+      authState.set({
+        status: 'authorized',
+        profile: { fullName: 'Admin Fixture', role: 'ADMIN' },
+      });
+      const harness = await RouterTestingHarness.create(url);
+      const navigation = harness.routeNativeElement?.querySelector(
+        'nav[aria-label="Admin portal"]',
+      );
+
+      expect(TestBed.inject(Router).url).toBe(url);
+      expect(navigation?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe(
+        'Customers',
+      );
+      expect(navigation?.textContent).not.toContain('Customer details');
+    },
+  );
+
+  it.each(['/admin/customers', '/admin/customers/fixture-id', '/couple/wishes'])(
     'sends an anonymous visitor from %s to login',
     async (url) => {
       await RouterTestingHarness.create(url);
@@ -70,6 +99,7 @@ describe('Vowed application routes', () => {
 
   it.each<[string, PortalRole]>([
     ['/admin/customers', 'COUPLE'],
+    ['/admin/customers/fixture-id', 'COUPLE'],
     ['/couple/wishes', 'ADMIN'],
   ])('denies cross-role access to %s', async (url, role) => {
     authState.set({ status: 'authorized', profile: { fullName: 'Account Fixture', role } });

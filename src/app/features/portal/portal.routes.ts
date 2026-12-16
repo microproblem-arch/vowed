@@ -18,11 +18,21 @@ export const adminRoutes: Routes = [
         component: PortalPageComponent,
         data: { description: 'The admin overview will appear here when reporting is available.' },
       },
+      // Customer pages stay direct children of the layout because portalAccessGuard reads
+      // the required role from the activated route's parent.
       {
         path: 'customers',
         title: 'Customers',
-        component: PortalPageComponent,
-        data: { description: 'Customer management will sit in this workspace.' },
+        loadComponent: () =>
+          import('../customers/customer-directory.component').then(
+            (m) => m.CustomerDirectoryComponent,
+          ),
+      },
+      {
+        path: 'customers/:customerId',
+        title: 'Customer details',
+        loadComponent: () =>
+          import('../customers/customer-detail.component').then((m) => m.CustomerDetailComponent),
       },
       {
         path: 'events',

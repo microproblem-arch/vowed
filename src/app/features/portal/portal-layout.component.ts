@@ -21,8 +21,12 @@ export class PortalLayoutComponent {
 
   protected readonly title = this.route.title;
   protected readonly isCouplePortal = this.route.data['requiredRole'] === 'COUPLE';
+  // Only top-level sections appear in the navigation. Nested pages such as
+  // `customers/:customerId` stay under their section's link.
   protected readonly pages =
-    this.route.routeConfig?.children?.filter((page) => page.path && page.title) ?? [];
+    this.route.routeConfig?.children?.filter(
+      (page) => page.path && page.title && !page.path.includes('/'),
+    ) ?? [];
   protected readonly signingOut = signal(false);
   protected readonly logoutError = signal('');
 
