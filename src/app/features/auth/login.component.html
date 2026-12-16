@@ -1,0 +1,48 @@
+<div class="vowed-surface auth-layout">
+  <header class="vowed-container auth-header">
+    <a class="vowed-wordmark" routerLink="/">Vowed</a>
+    <a class="home-link" routerLink="/">Back to website</a>
+  </header>
+
+  <main class="vowed-container login-layout">
+    <section class="login-panel" aria-labelledby="login-title">
+      <div class="login-content">
+        <h1 id="login-title">Log in</h1>
+        <p id="login-help">Use your Vowed account to access your portal.</p>
+
+        <form
+          (submit)="signIn($event, emailInput, passwordInput)"
+          aria-describedby="login-help"
+          [attr.aria-busy]="submitting()"
+        >
+          <label for="login-email">Email</label>
+          <input
+            #emailInput
+            id="login-email"
+            type="email"
+            autocomplete="username"
+            placeholder="name@example.com"
+            required
+          />
+
+          <label for="login-password">Password</label>
+          <input
+            #passwordInput
+            id="login-password"
+            type="password"
+            autocomplete="current-password"
+            required
+          />
+
+          <button class="vowed-button" type="submit" [disabled]="submitting()">
+            {{ submitting() ? 'Logging in…' : 'Log in' }}
+          </button>
+          <p class="login-status" role="alert">
+            {{ error() }}
+          </p>
+        </form>
+      </div>
+    </section>
+    <div class="login-art" aria-hidden="true"></div>
+  </main>
+</div>

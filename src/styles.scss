@@ -91,6 +91,79 @@ a:focus-visible {
   border: 1px solid var(--color-feature-border);
   border-radius: 1rem;
 }
+.vowed-surface {
+  --vowed-olive: #303b2d;
+  --vowed-ivory: #f7f3e9;
+  --vowed-gold: #c7a66d;
+  --vowed-cream: #e9dfcc;
+  --vowed-charcoal: #222320;
+  --vowed-muted: #585d53;
+  --vowed-error: #8f2d20;
+  --vowed-rule: rgb(48 59 45 / 0.2);
+  background: var(--vowed-ivory);
+  color: var(--vowed-charcoal);
+  min-block-size: 100dvh;
+}
+
+.vowed-surface :is(a, button, input, summary):focus-visible {
+  outline: 2px solid var(--vowed-focus, var(--vowed-olive));
+  outline-offset: 4px;
+}
+
+.vowed-container {
+  inline-size: min(var(--content-max), calc(100% - var(--page-gutter) * 2));
+  margin-inline: auto;
+}
+
+.vowed-wordmark {
+  color: inherit;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  letter-spacing: -0.075em;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.vowed-button {
+  align-items: center;
+  background: var(--vowed-olive);
+  border: 1px solid transparent;
+  color: var(--vowed-ivory);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-weight: 600;
+  gap: var(--space-3);
+  justify-content: center;
+  min-block-size: 2.875rem;
+  padding: 0.6rem 1.15rem;
+  text-decoration: none;
+}
+
+.vowed-button:hover {
+  background: var(--vowed-charcoal);
+}
+
+.vowed-button--light {
+  background: var(--vowed-ivory);
+  color: var(--vowed-olive);
+}
+
+.vowed-button--light:hover {
+  background: var(--vowed-cream);
+}
+
+.vowed-button--outline {
+  background: transparent;
+  border-color: currentColor;
+  color: inherit;
+}
+
+.vowed-button--outline:hover {
+  background: var(--vowed-cream);
+  color: var(--vowed-olive);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

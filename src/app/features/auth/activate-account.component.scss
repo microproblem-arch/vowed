@@ -1,0 +1,50 @@
+@use 'auth-page';
+
+fieldset {
+  border: 0;
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  min-inline-size: 0;
+  padding: 0;
+}
+
+.field-hint,
+.field-error {
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.field-error {
+  color: var(--vowed-error);
+}
+
+input[aria-invalid='true'] {
+  border-color: var(--vowed-error);
+  box-shadow: inset 0 0 0 1px var(--vowed-error);
+}
+
+input + label,
+.field-error + label {
+  margin-block-start: var(--space-3);
+}
+
+.show-passwords {
+  align-items: center;
+  display: flex;
+  font-weight: 400;
+  gap: var(--space-2);
+  min-block-size: 2.75rem;
+}
+
+.show-passwords input {
+  accent-color: var(--vowed-olive);
+  block-size: 1.25rem;
+  inline-size: 1.25rem;
+  min-block-size: 0;
+}
+
+a {
+  color: var(--vowed-olive);
+  text-underline-offset: 0.2em;
+}

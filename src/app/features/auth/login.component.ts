@@ -1,0 +1,68 @@
+import { Component, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
+import { PORTAL_PATH_BY_ROLE } from '../../core/auth/portal-role';
+
+@Component({
+  imports: [RouterLink],
+  templateUrl: './login.component.html',
+  styleUrl: './login.component.scss',
+})
+export class LoginComponent {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
+
+  protected readonly submitting = signal(false);
+  protected readonly error = signal(this.initialMessage());
+
+  protected async signIn(
+    event: SubmitEvent,
+    emailInput: HTMLInputElement,
+    passwordInput: HTMLInputElement,
+  ): Promise<void> {
+    event.preventDefault();
+    if (this.submitting() || !emailInput.validity.valid || !passwordInput.validity.valid) {
+      return;
+    }
+
+    this.submitting.set(true);
+    this.error.set('');
+
+    try {
+      const result = await this.auth.signIn(emailInput.value.trim(), passwordInput.value);
+      switch (result.status) {
+        case 'authorized':
+          await this.router.navigate(['/', PORTAL_PATH_BY_ROLE[result.profile.role]], {
+            replaceUrl: true,
+          });
+          break;
+        case 'invalid-credentials':
+          this.error.set('Check your email and password and try again.');
+          break;
+        case 'denied':
+          this.error.set('This account does not have portal access.');
+          break;
+        default:
+          this.error.set('Unable to sign in. Please try again.');
+      }
+    } finally {
+      passwordInput.value = '';
+      this.submitting.set(false);
+    }
+  }
+
+  private initialMessage(): string {
+    if (this.query.get('logout') === 'unconfirmed') {
+      return 'Browser logout completed. Server confirmation is unavailable.';
+    }
+    switch (this.query.get('access')) {
+      case 'denied':
+        return 'Access to that portal was denied. Sign in with an authorized account.';
+      case 'unavailable':
+        return 'Unable to verify your account access. Please try again.';
+      default:
+        return '';
+    }
+  }
+}

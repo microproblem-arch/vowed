@@ -1,3 +1,23 @@
+## Application routes
+
+| Area                            | Routes                                                                                                                                                                                    |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public website                  | `/`                                                                                                                                                                                       |
+| Authentication                  | `/login` and `/activate-account` for customer invitations                                                                                                                                 |
+| Admin portal                    | `/admin` redirects to `/admin/dashboard`. Other pages are `/admin/customers` (with `/admin/customers/:customerId` for details), `/admin/events`, `/admin/storage`, and `/admin/settings`. |
+| Couple portal                   | `/couple` redirects to `/couple/dashboard`. Other pages are `/couple/event`, `/couple/album`, `/couple/wishes`, and `/couple/downloads`.                                                  |
+| Invitation and guest experience | `/e/:eventSlug`, `/e/:eventSlug/guest`, and the guest subpages `gallery`, `album`, and `wishes`. Try `/e/najwa-farhan/guest` for the demo.                                                |
+
+The public homepage uses Vowed’s existing artwork and the palette in the VOW-6 brief. Its enquiry section shows WhatsApp as pending contact configuration. The public homepage and guest demo are available without an account. The admin and couple portals share a responsive shell and require their matching account roles. The Admin customer pages use the [customer API](supabase/README.md#customer-management). Other portal pages still contain layout previews. Unknown paths show a page-not-found view. Static hosting must serve `index.html` for Angular routes so direct navigation and refresh work.
+
+### Login and portal access
+
+Follow the [local account provisioning guide](supabase/README.md#auth-and-portal-roles), then sign in at `/login` with a provisioned test account. Admin accounts land at `/admin/dashboard` and couple accounts at `/couple/dashboard`.
+
+The shared Supabase client handles session storage and refresh. Angular waits for the SDK's initial session event and checks the matching profile before opening a protected page. The current profile's database role determines the portal. Missing or invalid profiles and cross-role navigation are denied. PostgreSQL grants and Row Level Security enforce access to profile data. **Log out** clears the browser session, requests revocation of its refresh token, and returns to `/login`. Other devices keep their sessions. An issued access token remains valid until it expires. [Supabase logout behavior](https://supabase.com/docs/reference/javascript/auth-signout)
+
+Run `npm test -- --watch=false` for the offline Auth and routing tests. Use the [local backend Auth test](supabase/README.md#test-auth-and-profile-permissions) for real credentials, signup restrictions, grants, and row isolation.
+
 ## Local Backend Development
 
 ### Prerequisites

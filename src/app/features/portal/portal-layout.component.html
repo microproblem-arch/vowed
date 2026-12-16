@@ -1,0 +1,35 @@
+<div class="vowed-surface portal" [class.couple-portal]="isCouplePortal">
+  <header class="portal-header">
+    <div class="portal-identity">
+      <a class="vowed-wordmark" routerLink="/">Vowed</a>
+      <span>{{ title }}</span>
+    </div>
+    <div class="portal-actions">
+      <a class="portal-return" routerLink="/">View website <span aria-hidden="true">↗</span></a>
+      <button
+        class="vowed-button vowed-button--outline"
+        type="button"
+        [disabled]="signingOut()"
+        (click)="signOut()"
+      >
+        {{ signingOut() ? 'Logging out…' : 'Log out' }}
+      </button>
+    </div>
+    @if (logoutError()) {
+      <p class="portal-error" role="alert">{{ logoutError() }}</p>
+    }
+  </header>
+
+  <div class="portal-layout">
+    <aside class="portal-sidebar">
+      <nav [attr.aria-label]="title">
+        @for (page of pages; track page.path) {
+          <a [routerLink]="page.path" routerLinkActive="is-current" ariaCurrentWhenActive="page">
+            {{ page.title }}
+          </a>
+        }
+      </nav>
+    </aside>
+    <main class="portal-main"><router-outlet /></main>
+  </div>
+</div>

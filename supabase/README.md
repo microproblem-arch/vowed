@@ -60,3 +60,103 @@ Seeding is disabled because the project has no fixtures to load. When a feature 
 ### Future hosted releases
 
 After the local replay and review, apply the same committed SQL files to staging first, then production through an approved release. When targeting a linked project, verify the project reference and review `npx supabase db push --remote --dry-run`. Run `npx supabase db push --remote` only after approval and verify the result with `npx supabase migration list --remote`. Keep development seed data out of hosted releases. [Supabase migration guide](https://supabase.com/docs/guides/local-development/database-migrations)
+
+## Auth and portal roles
+
+Supabase Auth owns email/password identities. Local configuration enables email sign-in and disables public signup. The first migration creates `public.profiles` with a `user_id` primary key referencing `auth.users.id`, a required non-blank `full_name`, a role constrained to `ADMIN` or `COUPLE`, and a `created_at` timestamp. One row per user is sufficient for portal access. The profile is removed when its Auth identity is deleted. Profile editing is outside the current workflow, so the table has no update timestamp.
+
+Authenticated users have `SELECT` on `profiles`, and the RLS policy limits it to their own row. The anonymous role has no table access. Only trusted operators and server-side provisioning can write profiles. The database profile is the sole role source. Keep Supabase secret keys and service-role credentials outside Angular and shared logs. [Supabase RLS guide](https://supabase.com/docs/guides/database/postgres/row-level-security)
+
+### Provision local accounts
+
+1. Start the local stack. If it was running before Auth configuration changed, use `npx supabase stop` followed by `npx supabase start` to load the settings while preserving local data. From the repository root, run `npx supabase migration up` and check `npx supabase migration list`.
+2. In local Studio at `http://127.0.0.1:54323`, open **Authentication → Users** and create two users with distinct test emails and strong test passwords. Confirm both accounts and copy their user IDs. Trusted tooling can also use `auth.admin.createUser` with `email_confirm: true` and a server-side key. [Supabase Admin API](https://supabase.com/docs/reference/javascript/auth-admin-createuser)
+3. In the local Studio SQL editor, replace the UUID placeholders and assign each user a profile. Use the email and password from step 2 at `/login`, and keep those passwords outside Git.
+
+```sql
+insert into public.profiles (user_id, full_name, role)
+values
+    ('<admin-user-uuid>', 'Local Admin', 'ADMIN'),
+    ('<couple-user-uuid>', 'Local Couple', 'COUPLE');
+```
+
+### Test Auth and profile permissions
+
+With the migrated local stack running, run from the repository root:
+
+```bash
+node --test supabase/tests/profiles.integration.test.mjs
+```
+
+The test reads the local CLI status in its Node process, verifies that the API URL is loopback, and uses the local secret key to provision and remove disposable test users. Its checks use the public key and actual Auth sessions to verify login, signup denial, own-profile reads, row isolation, and mutation denial. Database constraint checks use the trusted client. The temporary accounts and credentials are generated per run.
+
+Hosted projects need their own Auth configuration and the same migration before enabling portal access. Password recovery and production account provisioning are outside this workflow.
+
+## Customer management
+
+A customer is a `COUPLE` profile linked to a Supabase Auth identity. The profile owns the name and application role. Auth owns the email. Customer responses join those values at read time. A database role check reads the caller's own profile, and the customer RPCs expose only the customer fields listed below. Existing own-profile access stays on the `profiles` table.
+
+### API contract
+
+Each operation requires an Admin's signed-in Supabase access token. Set `apikey` to the project's publishable key, `Authorization` to `Bearer <admin-access-token>`, and `Content-Type` to `application/json`. Use `POST` with these paths and bodies in Insomnia. For the local stack, the base URL is `http://127.0.0.1:54321`.
+
+| Operation   | Path                            | Example JSON body                                                         | Success                                          |
+| ----------- | ------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------ |
+| Create      | `/functions/v1/create-customer` | `{"email":"couple@example.test","full_name":"Sample Couple"}`             | `201`, customer object plus `invitation_status`  |
+| List        | `/rest/v1/rpc/list_customers`   | `{"page_limit":25,"page_offset":0}`                                       | `200`, array of customer objects, newest first   |
+| Detail      | `/rest/v1/rpc/get_customer`     | `{"customer_id":"<customer-uuid>"}`                                       | `200`, one-element array                         |
+| Update name | `/rest/v1/rpc/update_customer`  | `{"customer_id":"<customer-uuid>","new_full_name":"Updated Couple Name"}` | `200`, one-element array with the updated record |
+
+A customer object has `user_id`, `email`, `full_name`, and `created_at`. Names are trimmed and must contain 1–120 characters. Creation accepts an email address of at most 254 characters, trims it, and normalizes case. An existing Auth identity produces `409`, even if it has no customer profile. List requests accept 1–100 rows with a nonnegative offset and default to 25 rows from the start. Updates accept only the name. Email changes require a separate Auth workflow.
+
+The Edge Function returns `code` and `message` on errors. PostgREST RPC errors also include its standard `details` and `hint` fields.
+
+| Status | Meaning                                                                                             |
+| ------ | --------------------------------------------------------------------------------------------------- |
+| `400`  | Invalid input, UUID, name, or pagination                                                            |
+| `401`  | Missing or invalid user session                                                                     |
+| `403`  | Signed-in caller lacks Admin access                                                                 |
+| `404`  | Customer unavailable or RPC arguments do not match the operation                                    |
+| `405`  | Unsupported method on the function                                                                  |
+| `409`  | Email is already attached to an Auth identity                                                       |
+| `502`  | Auth unavailable, Auth creation failed, or profile creation failed and the new identity was removed |
+| `500`  | Unexpected failure or provisioning state requiring review                                           |
+
+### Provisioning and activation
+
+The Edge Function verifies the caller's session with Auth and checks their database role before using its server-side credentials. Auth creates an unconfirmed identity, and the function writes a `COUPLE` profile. Only then does Auth send the invitation. The API returns `invitation_status: "invited"` when Auth accepts the send, or `"pending"` when the saved account needs a trusted operator to retry sending the invitation.
+
+Auth creation and profile writes are separate operations. The function uses a server-generated ID to identify this request's identity. If a profile write fails, it checks whether the expected profile was saved before attempting compensation. It removes only the new identity when it can confirm that the profile is absent. An uncertain or failed cleanup returns `PROVISIONING_REVIEW_REQUIRED` with a request ID for operator reconciliation. Treat that result as a review item before retrying. [Supabase Auth invitations](https://supabase.com/docs/guides/auth/users)
+
+Local invitations are delivered to Mailpit at `http://127.0.0.1:54324`. [Supabase Admin invite API](https://supabase.com/docs/reference/javascript/auth-admin-inviteuserbyemail)
+
+### Account activation
+
+The invite template in [`templates/invite.html`](templates/invite.html) links to the app's `/activate-account?token_hash=…&type=invite` page, built from the Auth Site URL. Opening the link does not use up the invitation. The page exchanges the token with `verifyOtp` only when the customer submits a new password, so email scanners that open links cannot consume it. It then sets the password with `updateUser` and opens the Couple portal. [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
+
+- Auth rejects an unknown, expired or already-used token with `otp_expired`. Each invitation works once, until `auth.email.otp_expiry` passes.
+- Password rules come from `auth.minimum_password_length` and `auth.password_requirements`. Auth also rejects passwords longer than 72 bytes. The page mirrors the local minimum, and Auth remains the authority.
+- Only a `COUPLE` profile is activated. Any other account's session is discarded before a password is set. A browser that already has a session must log out before activating an invitation.
+- The invitation session stays in memory on the activation page, so a login in another tab cannot redirect the password change to another account. The browser is signed in only after the password is saved.
+- Before activation, an invited identity has no password and cannot sign in. Whoever holds the invitation link can open a session for that account, which is the same trust Auth's invite links already rely on.
+
+Template and Site URL changes take effect after `npx supabase stop` and `npx supabase start`, which keep local data. Invitations sent before the change still use Auth's default link, which signs the customer in without setting a password. Send those customers a new invitation once a resend workflow exists.
+
+A hosted project needs the same template and a Site URL set to its app origin before invitations work. Hosted projects on the built-in email service may not allow template changes, so production email needs custom SMTP or a plan that permits custom templates.
+
+### Run and test locally
+
+Apply the migrations and start the function from the repository root:
+
+```bash
+npx supabase migration up
+npx supabase functions serve
+```
+
+Keep the function server running while using Insomnia or running the integration suite. The CLI injects the function's server-side keys. In a separate terminal, run:
+
+```bash
+node --test supabase/tests/customers.integration.test.mjs
+```
+
+The integration suite uses disposable local identities and tests both the standard API and failure recovery. Keep real tokens and server keys out of Insomnia exports and Git.

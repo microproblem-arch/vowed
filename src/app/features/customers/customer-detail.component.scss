@@ -1,0 +1,45 @@
+@use 'customer-ui';
+
+.customer-detail {
+  display: grid;
+  gap: var(--space-5);
+  justify-items: start;
+  max-inline-size: 43rem;
+}
+
+.customer-detail > .panel,
+.customer-detail > .notice {
+  inline-size: 100%;
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-5);
+  justify-items: start;
+}
+
+dl {
+  display: grid;
+  gap: var(--space-4);
+  inline-size: 100%;
+  margin: 0;
+}
+
+dt {
+  color: var(--vowed-muted);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+dd {
+  margin: var(--space-2) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.edit-name {
+  border-block-start: 1px solid var(--vowed-rule);
+  display: grid;
+  gap: var(--space-4);
+  inline-size: 100%;
+  padding-block-start: var(--space-5);
+}

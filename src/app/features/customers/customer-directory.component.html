@@ -1,0 +1,132 @@
+<section class="customers" aria-labelledby="customers-title">
+  <div class="page-heading">
+    <h1 id="customers-title">Customers</h1>
+    @if (!creating()) {
+      <button class="vowed-button" type="button" (click)="openCreateForm()">Create customer</button>
+    }
+  </div>
+
+  @if (creating()) {
+    <app-customer-create-form
+      (created)="onCustomerCreated($event)"
+      (cancelled)="creating.set(false)"
+    />
+  }
+
+  @if (creationOutcome(); as outcome) {
+    <div
+      #outcomeNotice
+      class="notice"
+      [class.notice--attention]="outcome.invitationStatus === 'pending'"
+      role="status"
+      tabindex="-1"
+    >
+      @if (outcome.invitationStatus === 'invited') {
+        <h2>Customer created</h2>
+        <p>
+          {{ outcome.customer.fullName }} was added and an invitation was requested for
+          {{ outcome.customer.email }}. Delivery is not tracked here, so check with the customer if
+          it does not arrive.
+        </p>
+      } @else {
+        <h2>Customer created. Invitation needs follow-up</h2>
+        <p>
+          The account for {{ outcome.customer.fullName }} ({{ outcome.customer.email }}) was saved,
+          but sending the invitation could not be confirmed. Do not create this customer again. Ask
+          a technical operator to resend the invitation.
+        </p>
+      }
+      <div class="notice-actions">
+        <a class="text-link" [routerLink]="[outcome.customer.userId]">View customer</a>
+        <button class="text-link" type="button" (click)="creationOutcome.set(null)">Dismiss</button>
+      </div>
+    </div>
+  }
+
+  @let current = state();
+  @if (current.status === 'loading') {
+    <p class="muted" role="status">Loading customers…</p>
+  } @else if (current.status === 'error') {
+    <div class="notice notice--error" role="alert">
+      <h2>Customers could not be loaded</h2>
+      <p>{{ errorMessages[current.error.kind] }}</p>
+      <div class="notice-actions">
+        @if (current.error.kind === 'signed-out') {
+          <a class="text-link" routerLink="/login">Log in again</a>
+        } @else if (current.error.kind !== 'forbidden') {
+          <button class="text-link" type="button" (click)="loadPage(pageIndex())">Try again</button>
+        }
+      </div>
+    </div>
+  } @else if (current.page.customers.length === 0 && pageIndex() === 0) {
+    <div class="panel empty-state">
+      <h2>No customers yet</h2>
+      <p class="muted">Create a customer to send them an invitation to their Vowed portal.</p>
+    </div>
+  } @else {
+    @if (current.page.customers.length === 0) {
+      <p class="muted">No customers on this page.</p>
+    } @else {
+      <div class="table-scroll" role="region" aria-labelledby="customers-title" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Customer</th>
+              <th scope="col">Created</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (customer of current.page.customers; track customer.userId) {
+              <tr>
+                <td>
+                  <span class="customer-name">{{ customer.fullName }}</span>
+                  <span class="customer-email muted">{{ customer.email }}</span>
+                </td>
+                <td class="created">
+                  <time [attr.datetime]="customer.createdAt">{{
+                    customer.createdAt | date: 'd MMM y'
+                  }}</time>
+                </td>
+                <td>
+                  <div class="row-actions">
+                    <a class="text-link" [routerLink]="[customer.userId]">
+                      View details<span class="visually-hidden"> for {{ customer.fullName }}</span>
+                    </a>
+                    <a
+                      class="text-link"
+                      [routerLink]="[customer.userId]"
+                      [queryParams]="{ edit: 'name' }"
+                    >
+                      Edit name<span class="visually-hidden"> for {{ customer.fullName }}</span>
+                    </a>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <nav class="pagination" aria-label="Customer pages">
+      <button
+        class="vowed-button vowed-button--outline"
+        type="button"
+        [disabled]="pageIndex() === 0"
+        (click)="loadPage(pageIndex() - 1)"
+      >
+        Previous
+      </button>
+      <span>Page {{ pageIndex() + 1 }}</span>
+      <button
+        class="vowed-button vowed-button--outline"
+        type="button"
+        [disabled]="!current.page.hasNextPage"
+        (click)="loadPage(pageIndex() + 1)"
+      >
+        Next
+      </button>
+    </nav>
+  }
+</section>

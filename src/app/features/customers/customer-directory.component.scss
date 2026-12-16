@@ -1,0 +1,105 @@
+@use 'customer-ui';
+
+.customers {
+  display: grid;
+  gap: var(--space-5);
+  max-inline-size: 60rem;
+}
+
+.page-heading {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  justify-content: space-between;
+  margin-block-end: var(--space-3);
+}
+
+.notice:focus {
+  outline: 2px solid var(--vowed-olive);
+  outline-offset: 2px;
+}
+
+.empty-state {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.table-scroll {
+  background: white;
+  border: 1px solid var(--vowed-rule);
+  overflow-x: auto;
+}
+
+.table-scroll:focus-visible {
+  outline: 2px solid var(--vowed-olive);
+  outline-offset: 2px;
+}
+
+table {
+  border-collapse: collapse;
+  inline-size: 100%;
+}
+
+th,
+td {
+  border-block-end: 1px solid var(--vowed-rule);
+  padding: var(--space-3) var(--space-4);
+  text-align: start;
+  vertical-align: middle;
+}
+
+tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+th {
+  color: var(--vowed-muted);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.customer-name {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.customer-email {
+  display: block;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.created {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+}
+
+.pagination {
+  align-items: center;
+  display: flex;
+  gap: var(--space-4);
+}
+
+.pagination button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+@media (max-width: 40rem) {
+  th,
+  td {
+    padding: var(--space-3);
+  }
+
+  .row-actions {
+    flex-direction: column;
+  }
+}

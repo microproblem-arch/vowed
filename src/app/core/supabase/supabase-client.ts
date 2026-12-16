@@ -1,15 +1,42 @@
 import { InjectionToken } from '@angular/core';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import {
+  createClient,
+  type SupabaseClient,
+  type SupabaseClientOptions,
+} from '@supabase/supabase-js';
 import { environment } from '../../../environments/environment';
 
 export const SUPABASE_CLIENT = new InjectionToken<SupabaseClient>('Supabase client', {
   providedIn: 'root',
-  factory: () => {
-    const { url, publishableKey } = environment.supabase;
-    const projectUrl = validateSupabaseConfig(url, publishableKey, environment.production);
-    return createClient(projectUrl.href, publishableKey);
-  },
+  factory: () => connectToSupabase(),
 });
+
+/**
+ * Creates a client whose session lives only in memory, for invitation activation. Other tabs
+ * share the app client's stored session, so a login in another tab could otherwise redirect the
+ * activation's password change to a different account.
+ */
+export const CREATE_ACTIVATION_CLIENT = new InjectionToken<() => SupabaseClient>(
+  'Supabase activation client factory',
+  {
+    providedIn: 'root',
+    factory: () => () =>
+      connectToSupabase({
+        auth: {
+          storageKey: 'vowed-activation',
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+      }),
+  },
+);
+
+function connectToSupabase(options?: SupabaseClientOptions<'public'>): SupabaseClient {
+  const { url, publishableKey } = environment.supabase;
+  const projectUrl = validateSupabaseConfig(url, publishableKey, environment.production);
+  return createClient(projectUrl.href, publishableKey, options);
+}
 
 export function validateSupabaseConfig(
   url: string,
