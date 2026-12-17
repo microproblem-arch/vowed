@@ -116,7 +116,7 @@ import { SELECTED_EVENT } from './couple-sample';
         margin: 0;
       }
 
-      a {
+      a:not(.vw-btn) {
         color: var(--v-primary);
         font-size: 13px;
         font-weight: 600;
