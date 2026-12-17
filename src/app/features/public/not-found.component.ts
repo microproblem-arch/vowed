@@ -1,28 +1,61 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { IconComponent } from '../../shared/ui/icon.component';
+import { injectPublicText } from './public-text';
 
 @Component({
-  imports: [RouterLink],
+  imports: [IconComponent, RouterLink],
   template: `
-    <section class="vowed-container">
-      <h1>Page not found</h1>
-      <p>Check the address or return to the Vowed homepage.</p>
-      <a class="vowed-button" routerLink="/">Back to home</a>
+    <section class="vw-pane card">
+      <span class="well"><app-icon name="info" [size]="26" /></span>
+      <h1>{{ text().notFound.title }}</h1>
+      <p>{{ text().notFound.body }}</p>
+      <a class="vw-btn vw-btn--primary vw-btn--lg" routerLink="/">{{ text().notFound.home }}</a>
     </section>
   `,
   styles: `
-    section {
-      padding-block: clamp(4rem, 12vw, 9rem);
+    :host {
+      display: flex;
+      justify-content: center;
+      padding: clamp(3rem, 10vw, 7rem) var(--page-gutter);
+    }
+
+    .card {
+      align-items: center;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-inline-size: 480px;
+      padding: 36px 28px;
+      text-align: center;
+    }
+
+    .well {
+      align-items: center;
+      background: var(--v-secondary);
+      border-radius: 32px;
+      color: var(--v-primary);
+      display: flex;
+      height: 64px;
+      justify-content: center;
+      width: 64px;
     }
 
     h1 {
-      font: 400 clamp(2.75rem, 6vw, 5rem) / 1 var(--font-display);
+      font-family: var(--v-font-serif);
+      font-size: clamp(2.25rem, 6vw, 3rem);
+      font-weight: 500;
+      line-height: 1.05;
       margin: 0;
     }
 
     p {
-      margin-block: var(--space-4) var(--space-8);
+      color: var(--v-text-muted);
+      line-height: 1.55;
+      margin: 0 0 8px;
     }
   `,
 })
-export class NotFoundComponent {}
+export class NotFoundComponent {
+  protected readonly text = injectPublicText();
+}

@@ -1,18 +1,49 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { WeddingTheme, coupleNames } from '../../core/models/wedding-event.model';
 import { EventCatalogService } from '../../core/services/event-catalog.service';
+import { IconComponent, IconName } from '../../shared/ui/icon.component';
+import { SampleBadgeComponent } from '../../shared/ui/sample-badge.component';
+import { injectPublicText } from './public-text';
+
+const SAMPLE_PHOTOS = [
+  '/images/vowed/sample-photo-a.webp',
+  '/images/vowed/sample-photo-b.webp',
+  '/images/vowed/sample-photo-d.webp',
+  '/images/vowed/sample-photo-c.webp',
+  '/images/vowed/sample-photo-b.webp',
+];
+
+/** Icons for the eight feature cards, in the order of the feature text. */
+const FEATURE_ICONS: readonly IconName[] = [
+  'mail',
+  'share',
+  'camera',
+  'flip',
+  'album',
+  'wishes',
+  'downloads',
+  'check',
+];
 
 @Component({
-  imports: [RouterLink],
+  imports: [IconComponent, RouterLink, SampleBadgeComponent],
   templateUrl: './home.component.html',
-  styleUrl: './home.component.scss',
+  styleUrls: ['./home-hero.scss', './home.component.scss'],
 })
 export class HomeComponent {
-  protected readonly sampleEvent = inject(EventCatalogService).events[0];
-
-  protected readonly themes = [
-    { name: 'Ivory Botanical', image: '/images/ivory-botanical-frame.png' },
-    { name: 'Olive & Silk', image: '/images/olive-silk-floral-backdrop.png' },
-    { name: 'Champagne Floral', image: '/images/moody-champagne-floral.png' },
-  ];
+  protected readonly text = injectPublicText();
+  private readonly events = inject(EventCatalogService).events;
+  protected readonly sampleEvent = this.events[0];
+  protected readonly sampleCoupleNames = coupleNames(this.sampleEvent);
+  protected readonly albumPhotos = SAMPLE_PHOTOS;
+  protected readonly phonePhotos = [...SAMPLE_PHOTOS, ...SAMPLE_PHOTOS].slice(0, 9);
+  protected readonly featureIcons = FEATURE_ICONS;
+  /** One sample invitation per theme, so each theme card opens a real demo. */
+  protected readonly themes = (['glasshouse', 'rose', 'ivory'] as const).map(
+    (theme: WeddingTheme) => ({
+      theme,
+      event: this.events.find((event) => event.theme === theme),
+    }),
+  );
 }

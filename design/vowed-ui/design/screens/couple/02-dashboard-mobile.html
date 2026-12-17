@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Couple dashboard mobile</title>
+<link rel="stylesheet" href="../../vowed-tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--v-text)}
+a{color:var(--v-text)}a:hover{color:var(--v-accent-ink)}
+button,input,textarea,select{font-family:inherit}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--v-accent);outline-offset:1px}
+.pane{background:var(--v-glass);border:1px solid var(--v-glass-border);border-radius:20px;box-shadow:var(--v-shadow)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 18px;border-radius:22px;font-size:14px;font-weight:600;text-decoration:none;border:0;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.dark{background:var(--v-primary);color:var(--v-on-primary)}.green{background:var(--v-primary);color:var(--v-on-primary)}.line{background:var(--v-surface);color:var(--v-text);border:1px solid rgba(48,59,45,.16)}
+.eb{font-size:12px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--v-accent-ink)}
+.serif{font-family:'Cormorant Garamond',Georgia,serif}
+.nav{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:12px;font-size:14px;text-decoration:none;color:var(--v-text)}
+.on{background:var(--v-primary);color:var(--v-on-primary);font-weight:600}
+.sample{display:inline-block;padding:3px 8px;border-radius:6px;background:var(--v-accent-soft);color:var(--v-accent-ink);font-size:11px;font-weight:600;letter-spacing:.04em}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: var(--v-bg); color: var(--v-text)">
+  <img src="../../assets/venue-blur.webp" alt="" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: var(--v-veil)"></div>
+  <div style="position: relative; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <button type="button" aria-label="Open menu" style="width: 44px; height: 44px; border-radius: 12px; border: 0; background: var(--v-glass); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"></path></svg></button>
+      <button type="button" style="flex: 1; display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(48,59,45,0.14); background: var(--v-surface); font-size: 14px; font-weight: 600">[Bride] &amp; [Groom]<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button>
+    </div>
+    <div class="pane" style="padding: 18px; display: flex; gap: 14px; align-items: center">
+      <div style="flex: none; width: 70px; height: 84px; border-radius: 35px 35px 8px 8px; overflow: hidden; border: 3px solid var(--v-primary)"><img src="../../assets/sample-photo-d.webp" alt="Groom seated in white baju Melayu with smiling friends around him" style="width: 100%; height: 100%; font-size: 11px; display: block; object-fit: cover; object-position: 50% 35%"></div>
+      <div><div style="display: flex; gap: 6px; align-items: center"><span class="chip" style="background: var(--v-secondary); color: var(--v-primary)">● Published</span><span class="sample">Sample</span></div><div class="serif" style="margin-top: 6px; font-size: 26px; font-weight: 500; line-height: 1.1">[128] days to go</div><div style="font-size: 12px; color: var(--v-text-subtle)">[Saturday, Date]</div></div>
+    </div>
+    <a href="#" class="btn dark" style="height: 52px; font-size: 15px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14v2"></path></svg>Share link &amp; QR</a>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <div class="pane" style="padding: 14px 16px"><div style="font-size: 12px; color: var(--v-text-muted)">Guest photos</div><div class="serif" style="font-size: 32px; font-weight: 600">[342]</div></div>
+      <div class="pane" style="padding: 14px 16px"><div style="font-size: 12px; color: var(--v-text-muted)">Guest wishes</div><div class="serif" style="font-size: 32px; font-weight: 600">[86]</div></div>
+      <div class="pane" style="padding: 14px 16px; grid-column: span 2"><div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--v-text-muted)"><span>Guests joined</span><span>[190] of up to [500]</span></div><div style="height: 8px; border-radius: 4px; background: rgba(48,59,45,0.1); margin-top: 8px"><div style="width: 38%; height: 8px; border-radius: 4px; background: var(--v-primary)"></div></div></div>
+    </div>
+    <div class="pane" style="padding: 14px 16px; display: flex; flex-direction: column">
+      <div style="display: flex; justify-content: space-between; align-items: center"><div class="serif" style="font-size: 22px; font-weight: 600">Event setup</div><span style="font-size: 13px; font-weight: 600; color: var(--v-primary)">4 of 5</span></div>
+      <div style="display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(48,59,45,0.08)"><span style="width: 24px; height: 24px; border-radius: 12px; border: 2px solid var(--v-border-strong); box-sizing: border-box; flex: none"></span><div style="flex: 1; font-size: 14px; font-weight: 600">Print the QR card for each table</div><div style="font-size: 12px; color: var(--v-text-subtle)"></div></div>
+      <a href="#" style="font-size: 14px; font-weight: 600; color: var(--v-primary); padding: 12px 0 2px">Resume setup →</a>
+    </div>
+  </div>
+  <nav style="position: absolute; left: 12px; right: 12px; bottom: 12px; height: 64px; border-radius: 32px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; background: var(--v-glass-live); border: 1px solid rgba(255,255,255,0.8); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: 0 8px 24px rgba(48,59,45,0.14)">
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; text-decoration: none; color: var(--v-primary)"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Overview</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; text-decoration: none; color: var(--v-text-muted)"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="9" cy="9" r="2"></circle><path d="M21 15l-5-5L5 21"></path></svg>Album</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; text-decoration: none; color: var(--v-text-muted)"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l8.8 8.8 8.8-8.8a5.5 5.5 0 0 0 0-7.8z"></path></svg>Wishes</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; text-decoration: none; color: var(--v-text-muted)"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"></path></svg>More</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

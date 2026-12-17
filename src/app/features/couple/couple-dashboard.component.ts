@@ -1,72 +1,49 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { PortalIconComponent } from '../portal/portal-icon.component';
-import { SAMPLE_DASHBOARD, SAMPLE_EVENT } from './couple-dashboard.sample';
+import { AuthService } from '../../core/auth/auth.service';
+import { eventDate } from '../../core/models/wedding-event.model';
+import { MeterComponent } from '../../shared/ui/meter.component';
+import { SampleBadgeComponent } from '../../shared/ui/sample-badge.component';
+import { StatCardComponent } from '../../shared/ui/stat-card.component';
+import { SAMPLE_COUPLE_DASHBOARD, SELECTED_EVENT } from './couple-sample';
 
-type Tab = 'overview' | 'checklist';
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-const DAY_IN_MS = 24 * 60 * 60 * 1000;
-
-function percent(part: number, whole: number): number {
-  return whole > 0 ? Math.round((part / whole) * 100) : 0;
+/** Whole calendar days from today until `date`; negative once the date has passed. */
+export function daysUntil(date: Date, today = new Date()): number {
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((date.getTime() - start.getTime()) / DAY_MS);
 }
 
 @Component({
-  imports: [DatePipe, PortalIconComponent, RouterLink],
+  selector: 'app-couple-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DatePipe, MeterComponent, RouterLink, SampleBadgeComponent, StatCardComponent],
   templateUrl: './couple-dashboard.component.html',
   styleUrl: './couple-dashboard.component.scss',
 })
 export class CoupleDashboardComponent {
-  protected readonly event = SAMPLE_EVENT;
-  protected readonly dashboard = SAMPLE_DASHBOARD;
-  protected readonly tab = signal<Tab>('overview');
-  protected readonly showAbout = signal(false);
+  private readonly auth = inject(AuthService);
 
-  protected readonly daysUntilWedding = Math.max(
-    0,
-    Math.ceil((this.event.weddingDate.getTime() - new Date().setHours(0, 0, 0, 0)) / DAY_IN_MS),
-  );
-  protected readonly stepsDone = this.dashboard.checklist.filter((item) => item.done).length;
-  protected readonly participation = percent(
-    this.dashboard.photos.sharingGuests,
-    this.dashboard.photos.openedGuests,
-  );
-  protected readonly storageUsed = percent(
-    this.dashboard.storage.usedGb,
-    this.dashboard.storage.totalGb,
-  );
-  protected readonly progress = [
-    {
-      label: 'Event setup',
-      value: percent(this.stepsDone, this.dashboard.checklist.length),
-      note: `${this.stepsDone} of ${this.dashboard.checklist.length} steps done`,
-    },
-    {
-      label: 'Guest participation',
-      value: this.participation,
-      note: `${this.dashboard.photos.sharingGuests} of ${this.dashboard.photos.openedGuests} guests shared photos`,
-    },
-    {
-      label: 'Wishes read',
-      value: percent(this.dashboard.wishes.read, this.dashboard.wishes.count),
-      note: `${this.dashboard.wishes.read} of ${this.dashboard.wishes.count} read`,
-    },
-  ];
+  protected readonly accountName = computed(() => {
+    const state = this.auth.state();
+    return state.status === 'authorized' ? state.profile.fullName : '';
+  });
 
-  protected selectTab(tab: Tab, focus = false): void {
-    this.tab.set(tab);
-    if (focus) {
-      document.getElementById(`tab-${tab}`)?.focus();
-    }
-  }
+  // SAMPLE: the selected event and its figures come from couple-sample.ts.
+  protected readonly event = SELECTED_EVENT.event;
+  protected readonly booking = SELECTED_EVENT.booking;
+  protected readonly weddingDate = eventDate(this.event);
+  protected readonly daysLeft = daysUntil(this.weddingDate);
+  protected readonly stats = SAMPLE_COUPLE_DASHBOARD.stats;
+  protected readonly setup = SAMPLE_COUPLE_DASHBOARD.setup;
+  protected readonly setupDone = this.setup.filter((step) => step.done).length;
+  protected readonly milestones = SAMPLE_COUPLE_DASHBOARD.milestones;
+  protected readonly latestPhotos = SAMPLE_COUPLE_DASHBOARD.latestPhotos;
+  protected readonly activity = SAMPLE_COUPLE_DASHBOARD.activity;
 
-  // Arrow keys move between the two tabs, following the ARIA tabs pattern.
-  protected onTabKeydown(event: KeyboardEvent): void {
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-      event.preventDefault();
-      this.selectTab(this.tab() === 'overview' ? 'checklist' : 'overview', true);
-    }
+  protected percent(part: number, whole: number): number {
+    return (part / whole) * 100;
   }
 }

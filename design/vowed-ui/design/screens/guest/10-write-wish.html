@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Write a wish</title>
+<link rel="stylesheet" href="../../vowed-tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--v-text)}
+a{color:var(--v-text)}a:hover{color:var(--v-accent-ink)}
+button,input,textarea{font-family:inherit}
+input:focus,textarea:focus{outline:2px solid var(--v-accent);outline-offset:1px}
+.pane{background:var(--v-glass);border:1px solid var(--v-glass-border);border-radius:24px;box-shadow:var(--v-shadow)}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;height:56px;border-radius:28px;font-size:16px;font-weight:600;text-decoration:none;border:0;cursor:pointer;box-sizing:border-box}
+.dark{background:var(--v-primary);color:var(--v-on-primary)}.line{background:var(--v-glass);color:var(--v-text);border:1px solid rgba(48,59,45,.16)}
+.eb{font-size:12px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--v-accent-ink)}
+.serif{font-family:'Cormorant Garamond',Georgia,serif}
+.sample{display:inline-block;padding:3px 8px;border-radius:6px;background:var(--v-accent-soft);color:var(--v-accent-ink);font-size:11px;font-weight:600;letter-spacing:.04em}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: var(--v-bg); color: var(--v-text)">
+  <img src="../../assets/venue-blur.webp" alt="" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: var(--v-veil)"></div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background-image: repeating-linear-gradient(90deg, rgba(48,59,45,0.09) 0 1px, transparent 1px 78px), repeating-linear-gradient(0deg, rgba(48,59,45,0.06) 0 1px, transparent 1px 132px)"></div>
+
+  <div style="position: relative; padding: 20px; display: flex; flex-direction: column; gap: 16px; height: 844px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 12px; height: 44px">
+      <a href="#" aria-label="Back" style="width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; background: var(--v-glass); border: 1px solid rgba(255,255,255,0.8)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg></a>
+      <div style="padding: 6px 12px; border-radius: 999px; background: var(--v-glass); font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--v-accent-ink)">Guest wishes</div>
+    </div>
+    <h1 class="serif" style="margin: 4px 0 0; font-weight: 500; font-size: 38px; line-height: 1.1">A wish for<br><span style="font-style: italic; color: var(--v-primary)">[Bride] &amp; [Groom]</span></h1>
+    <div class="pane" style="padding: 20px 18px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 12px 32px rgba(48,59,45,0.12)">
+      <div style="display: flex; justify-content: space-between; align-items: center; font-size: 14px"><span>Signed as <b>[Guest name]</b></span><a href="#" style="font-weight: 600; color: var(--v-primary); padding: 10px 0">Change</a></div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="g-wish" style="font-size: 14px; font-weight: 600">Your wish</label>
+        <textarea id="g-wish" rows="7" placeholder="Semoga berbahagia hingga ke Jannah…" style="border-radius: 14px; padding: 14px 16px; font-size: 17px; line-height: 1.45; color: var(--v-text); background: var(--v-surface); border: 1px solid rgba(48,59,45,0.18); resize: none; box-sizing: border-box"></textarea>
+        <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--v-text-subtle)"><span>Only the couple can read this.</span><span>0 / [limit]</span></div>
+      </div>
+      <a href="#" class="btn dark">Send wish</a>
+    </div>
+    <div style="font-size: 13px; color: var(--v-text); padding: 10px 14px; border-radius: 14px; background: var(--v-glass)">Character limit shown once it is approved.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

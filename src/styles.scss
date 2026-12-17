@@ -24,25 +24,66 @@
   src: url('/fonts/instrument-sans-latin.woff2') format('woff2');
 }
 
+// Camera preset faces. They are only requested when a preset overlay uses them.
+@font-face {
+  font-display: swap;
+  font-family: 'Bodoni Moda';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/bodoni-moda-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-display: swap;
+  font-family: 'Bodoni Moda';
+  font-style: italic;
+  font-weight: 400;
+  src: url('/fonts/bodoni-moda-italic-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-display: swap;
+  font-family: 'Pinyon Script';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/pinyon-script-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-display: swap;
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/jetbrains-mono-latin.woff2') format('woff2');
+}
+
+// Design tokens: the single source of truth for colour, type and spacing.
+// The `--v-*` names come from the approved design handoff (design/vowed-ui). Where a value already
+// existed under a `--vowed-*` or `--font-*` name, the `--v-*` name is an alias of it.
 :root {
-  --color-ink: #10100f;
-  --color-surface: #191916;
-  --color-cream: #f7f1e4;
-  --color-cream-soft: #ded6c7;
-  --color-gold: #bd9860;
-  --color-gold-light: #e3c68f;
-  --color-primary: #cba56c;
-  --color-primary-hover: #d8b87f;
-  --color-primary-text: #19140e;
-  --color-feature-card: #25211b;
-  --color-feature-card-hover: #302a22;
-  --color-feature-card-disabled: #1d1b18;
-  --color-feature-border: rgb(203 165 108 / 0.45);
-  --color-muted: #aaa396;
-  --color-border: rgb(247 241 228 / 0.14);
+  // Brand palette
+  --vowed-olive: #303b2d;
+  --vowed-ivory: #f7f3e9;
+  --vowed-gold: #c7a66d;
+  --vowed-cream: #e9dfcc;
+  --vowed-charcoal: #222320;
+  --vowed-muted: #585d53;
+  --vowed-error: #8f2d20;
+  --vowed-rule: rgb(48 59 45 / 0.2);
+
+  // Glass: semi-opaque panes over the pre-blurred backdrop. No backdrop-filter, which is costly on
+  // phones; only fixed chrome (.vw-chrome) uses real blur.
+  --vowed-glass: rgb(247 243 233 / 0.86);
+  --vowed-glass-live: rgb(247 243 233 / 0.66);
+  --vowed-glass-border: rgb(255 255 255 / 0.78);
+  --vowed-glass-shadow: 0 14px 36px rgb(48 59 45 / 0.1);
+  --vowed-glass-blur: blur(8px);
+  --vowed-veil: rgb(247 243 233 / 0.68);
+
   --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
   --font-body: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
   --font-size-small: 0.8125rem;
+
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
@@ -52,123 +93,125 @@
   --space-16: 4rem;
   --page-gutter: clamp(1.25rem, 5vw, 4rem);
   --content-max: 80rem;
-  --motion-fast: 160ms ease;
+
+  // Design-handoff names
+  --v-primary: var(--vowed-olive);
+  --v-primary-hover: #3e4b3a;
+  --v-bg: var(--vowed-ivory);
+  --v-accent: var(--vowed-gold); // hairlines and decoration only, never small text on ivory
+  --v-secondary: var(--vowed-cream);
+  --v-text: var(--vowed-charcoal);
+  --v-text-muted: #4e4f49; // 7.6:1 on ivory
+  --v-text-subtle: #5f6058; // 5.9:1 on ivory
+  --v-accent-deep: #9a7b42; // large decorative text and icons
+  --v-accent-ink: #6e5222; // small gold text such as eyebrows and badges (6.1:1)
+  --v-accent-soft: #efe3c8;
+  --v-on-primary: var(--vowed-ivory);
+  --v-on-primary-muted: #d8d1bf;
+  --v-surface: #fffdf8;
+  --v-border-strong: #9c9686;
+  --v-glass: var(--vowed-glass);
+  --v-glass-live: var(--vowed-glass-live);
+  --v-glass-border: var(--vowed-glass-border);
+  --v-hairline: rgb(199 166 109 / 0.45);
+  --v-veil: var(--vowed-veil);
+  --v-shadow: var(--vowed-glass-shadow);
+  --v-danger: #9e3b26;
+  --v-danger-soft: #f4ddd5;
+  --v-warning: #8e6214;
+  --v-warning-soft: #f7edda;
+  --v-success: var(--vowed-olive);
+  --v-success-soft: #e3e4d6;
+  --v-font-serif: var(--font-display);
+  --v-font-sans: var(--font-body);
+  --v-radius-sm: 12px;
+  --v-radius-md: 16px;
+  --v-radius-lg: 20px;
+  --v-radius-pill: 999px;
 }
+
+// Wedding themes colour a couple's invitation only. They are not brand palettes.
+[data-wedding-theme='glasshouse'] {
+  --w-bg: #dce5d6;
+  --w-accent: #2e4a2b;
+}
+
+[data-wedding-theme='rose'] {
+  --w-bg: #f4e3e7;
+  --w-accent: #7a3e5b;
+}
+
+[data-wedding-theme='ivory'] {
+  --w-bg: #efe6d3;
+  --w-accent: #303b2d;
+}
+
 * {
   box-sizing: border-box;
 }
+
 html,
 body {
-  background-color: #21180f;
-  color: var(--color-cream);
   margin: 0;
   min-block-size: 100%;
 }
+
 body {
-  background-image: url('/images/moody-champagne-floral.png');
-  background-position: center top;
-  background-repeat: repeat-y;
-  background-size: 100% auto;
+  -webkit-font-smoothing: antialiased;
+  background: var(--v-bg);
+  color: var(--v-text);
   font-family: var(--font-body);
 }
-a:focus-visible {
-  outline: 2px solid var(--color-gold-light);
-  outline-offset: 4px;
+
+:where(button, input, select, textarea) {
+  font-family: inherit;
 }
-.guest-feature-page {
-  color: var(--color-cream);
-  margin-inline: auto;
-  max-inline-size: 38rem;
-  min-block-size: 100dvh;
-  padding: var(--space-8) var(--page-gutter) var(--space-16);
+
+:where(input, select, textarea, button, a, summary):focus-visible {
+  outline: 2px solid var(--vowed-focus, var(--v-primary));
+  outline-offset: 2px;
 }
-.guest-feature-back {
-  color: var(--color-muted);
-  font-size: var(--font-size-small);
-  text-decoration: none;
-}
-.guest-feature-header {
-  margin: var(--space-8) auto var(--space-5);
-  text-align: center;
-}
-.guest-feature-label {
-  color: var(--color-gold-light);
-  font-size: var(--font-size-small);
-  letter-spacing: 0.17em;
-  margin: 0;
-  text-transform: uppercase;
-}
-.guest-feature-title {
-  color: var(--color-cream);
-  font-family: var(--font-display);
-  font-size: clamp(2.7rem, 7vw, 4.4rem);
-  font-weight: 400;
-  line-height: 1;
-  margin: var(--space-3) 0;
-}
-.guest-feature-description {
-  color: var(--color-cream-soft);
-  line-height: 1.65;
-  margin: 0 auto;
-  max-inline-size: 35rem;
-}
-.guest-feature-card {
-  background: var(--color-feature-card);
-  border: 1px solid var(--color-feature-border);
-  border-radius: 1rem;
-}
+
 .vowed-surface {
-  --vowed-olive: #303b2d;
-  --vowed-ivory: #f7f3e9;
-  --vowed-gold: #c7a66d;
-  --vowed-cream: #e9dfcc;
-  --vowed-charcoal: #222320;
-  --vowed-muted: #585d53;
-  --vowed-error: #8f2d20;
-  --vowed-rule: rgb(48 59 45 / 0.2);
-  --vowed-glass: color-mix(in srgb, white 68%, transparent);
-  --vowed-glass-border: color-mix(in srgb, white 80%, transparent);
-  --vowed-glass-shadow: 0 10px 30px color-mix(in srgb, var(--vowed-olive) 8%, transparent);
-  --vowed-glass-blur: blur(18px) saturate(1.15);
   background: var(--vowed-ivory);
   color: var(--vowed-charcoal);
   min-block-size: 100dvh;
 }
 
-// Soft floral backdrop behind glass layouts. Safari on iOS ignores the fixed attachment and scrolls
-// it with the page.
-.vowed-backdrop {
-  background: var(--vowed-ivory) url('/images/ivory-floral-wedding-bottom.png') center / cover
-    no-repeat fixed;
+.vowed-surface :is(a, button, input, summary):focus-visible {
+  outline-offset: 4px;
 }
 
-// Frosted panel for surfaces placed over imagery. Falls back to near-opaque white where blur is
-// unavailable or the person asks for less transparency, to keep text readable.
+// Pre-blurred venue photo under an ivory veil, behind glass layouts. Safari on iOS ignores the
+// fixed attachment and scrolls it with the page.
+.vowed-backdrop {
+  background:
+    linear-gradient(var(--vowed-veil), var(--vowed-veil)),
+    var(--vowed-ivory) url('/images/vowed/venue-blur.webp') center / cover no-repeat fixed;
+}
+
+// Frosted pane for surfaces over the backdrop. It relies on opacity, not blur.
 .vowed-glass {
-  -webkit-backdrop-filter: var(--vowed-glass-blur);
-  backdrop-filter: var(--vowed-glass-blur);
   background: var(--vowed-glass);
   border: 1px solid var(--vowed-glass-border);
   box-shadow: var(--vowed-glass-shadow);
 }
 
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .vowed-glass {
-    background: color-mix(in srgb, white 94%, transparent);
-  }
+// Real blur, for fixed or sticky chrome only (top bars, bottom navigation, camera controls).
+.vw-chrome {
+  -webkit-backdrop-filter: var(--vowed-glass-blur);
+  backdrop-filter: var(--vowed-glass-blur);
+  background: var(--vowed-glass-live);
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .vowed-glass {
+  .vowed-glass,
+  .vw-chrome,
+  .vw-pane {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    background: white;
+    background: var(--v-surface);
   }
-}
-
-.vowed-surface :is(a, button, input, summary):focus-visible {
-  outline: 2px solid var(--vowed-focus, var(--vowed-olive));
-  outline-offset: 4px;
 }
 
 .vowed-container {
@@ -226,10 +269,201 @@ a:focus-visible {
   color: var(--vowed-olive);
 }
 
+// Building blocks from the design handoff, used by the guest, Couple and Admin screens.
+
+.vw-serif {
+  font-family: var(--v-font-serif);
+}
+
+.vw-eyebrow {
+  color: var(--v-accent-ink);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.vw-hint {
+  color: var(--v-text-subtle);
+  font-size: 12px;
+}
+
+.vw-pane {
+  background: var(--v-glass);
+  border: 1px solid var(--v-glass-border);
+  border-radius: var(--v-radius-lg);
+  box-shadow: var(--v-shadow);
+}
+
+.vw-card {
+  background: var(--v-surface);
+  border: 1px solid rgb(48 59 45 / 0.1);
+  border-radius: var(--v-radius-md);
+}
+
+.vw-tile {
+  background: var(--v-secondary);
+  border-radius: var(--v-radius-sm);
+  padding: 14px;
+}
+
+// Pre-blurred photo backdrop (image plus ivory veil) for layouts that position it themselves.
+.vw-backdrop {
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+
+  img {
+    block-size: 100%;
+    inline-size: 100%;
+    object-fit: cover;
+  }
+
+  &::after {
+    background: var(--v-veil);
+    content: '';
+    inset: 0;
+    position: absolute;
+  }
+}
+
+// Buttons keep a 44px minimum touch target.
+.vw-btn {
+  align-items: center;
+  border: 0;
+  border-radius: 22px;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 8px;
+  justify-content: center;
+  min-block-size: 44px;
+  padding: 0 18px;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+  white-space: nowrap;
+
+  &--primary {
+    background: var(--v-primary);
+    color: var(--v-on-primary);
+
+    &:hover {
+      background: var(--v-primary-hover);
+      color: var(--v-on-primary);
+    }
+  }
+
+  &--line {
+    background: var(--v-surface);
+    border: 1px solid var(--v-border-strong);
+    color: var(--v-text);
+  }
+
+  &--lg {
+    border-radius: 26px;
+    font-size: 15px;
+    min-block-size: 52px;
+  }
+
+  &--block {
+    inline-size: 100%;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+}
+
+.vw-field {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 6px;
+}
+
+.vw-input {
+  background: var(--v-surface);
+  block-size: 44px;
+  border: 1px solid rgb(48 59 45 / 0.2);
+  border-radius: var(--v-radius-sm);
+  color: var(--v-text);
+  font-size: 15px;
+  font-weight: 400;
+  inline-size: 100%;
+  padding: 0 14px;
+
+  &:disabled {
+    background: var(--v-secondary);
+    color: var(--v-text-muted);
+  }
+}
+
+textarea.vw-input {
+  block-size: auto;
+  padding: 12px 14px;
+  resize: vertical;
+}
+
+.vw-table {
+  border-collapse: collapse;
+  inline-size: 100%;
+
+  th {
+    border-block-end: 1px solid rgb(48 59 45 / 0.14);
+    color: var(--v-text-subtle);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    padding: 10px 12px;
+    text-align: start;
+    text-transform: uppercase;
+  }
+
+  td {
+    border-block-end: 1px solid rgb(48 59 45 / 0.08);
+    font-size: 14px;
+    padding: 12px;
+  }
+}
+
+// Chips used as filter tabs and quick picks.
+.vw-tab {
+  align-items: center;
+  background: var(--v-secondary);
+  border: 0;
+  border-radius: var(--v-radius-pill);
+  color: var(--v-text);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: 600;
+  min-block-size: 36px;
+  padding: 0 14px;
+
+  &[aria-pressed='true'] {
+    background: var(--v-primary);
+    color: var(--v-on-primary);
+  }
+}
+
+.vw-visually-hidden {
+  block-size: 1px;
+  clip-path: inset(50%);
+  inline-size: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
+    animation: none !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }

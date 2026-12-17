@@ -1,267 +1,145 @@
-<section class="dashboard" aria-labelledby="dashboard-title">
-  <header class="dashboard-header">
-    <div>
-      <p class="eyebrow">
-        Overview
-        <span class="sample-badge">Sample figures</span>
-      </p>
-      <h1 id="dashboard-title">Dashboard</h1>
-      <p class="lede">Everything for the {{ event.coupleNames }} wedding, in one place.</p>
-    </div>
-    <div class="header-actions">
-      <a class="text-link" routerLink="../event">Resume setup</a>
-      <button
-        class="icon-button vowed-glass"
-        type="button"
-        aria-label="About this dashboard"
-        aria-controls="dashboard-about"
-        [attr.aria-expanded]="showAbout()"
-        (click)="showAbout.set(!showAbout())"
-      >
-        <app-portal-icon name="info" />
-      </button>
-    </div>
-  </header>
-
-  @if (showAbout()) {
-    <p class="about vowed-glass" id="dashboard-about">
-      This dashboard shows sample figures for now. Your own photos, wishes and storage will appear
-      here once your event is connected.
-    </p>
-  }
-
-  <div class="tabs vowed-glass" role="tablist" aria-label="Dashboard views">
-    <button
-      id="tab-overview"
-      type="button"
-      role="tab"
-      aria-controls="panel-overview"
-      [attr.aria-selected]="tab() === 'overview'"
-      [attr.tabindex]="tab() === 'overview' ? 0 : -1"
-      (click)="selectTab('overview')"
-      (keydown)="onTabKeydown($event)"
-    >
-      <app-portal-icon name="dashboard" />
-      Overview
-    </button>
-    <button
-      id="tab-checklist"
-      type="button"
-      role="tab"
-      aria-controls="panel-checklist"
-      [attr.aria-selected]="tab() === 'checklist'"
-      [attr.tabindex]="tab() === 'checklist' ? 0 : -1"
-      (click)="selectTab('checklist')"
-      (keydown)="onTabKeydown($event)"
-    >
-      <app-portal-icon name="list" />
-      Checklist
-    </button>
+<section class="vw-pane hero" aria-labelledby="dashboard-title">
+  <div class="hero-photo">
+    <img [src]="latestPhotos[1].src" [alt]="latestPhotos[1].alt" />
   </div>
+  <div class="hero-copy">
+    <div class="vw-eyebrow">Assalamualaikum, {{ accountName() }}</div>
+    <h1 id="dashboard-title" class="vw-serif">
+      @if (daysLeft > 0) {
+        {{ daysLeft }} {{ daysLeft === 1 ? 'day' : 'days' }} until
+        <em>your walimatulurus</em>
+      } @else if (daysLeft === 0) {
+        Today is <em>your walimatulurus</em>
+      } @else {
+        Thank you for <em>celebrating with Vowed</em>
+      }
+    </h1>
+    <p>
+      {{ weddingDate | date: 'EEEE, d MMMM y' }} · {{ event.venueName }}. Your invitation is live.
+      Share it so guests can start sending memories.
+    </p>
+  </div>
+  <a class="vw-btn vw-btn--primary vw-btn--lg" routerLink="../invitation">Share link &amp; QR</a>
+</section>
 
-  @if (tab() === 'overview') {
-    <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
-      <ul class="notices">
-        @for (notice of dashboard.notices; track notice) {
-          <li class="notice vowed-glass">
-            <app-portal-icon name="info" />
-            {{ notice }}
-          </li>
-        }
-      </ul>
+<div class="stats">
+  <app-stat-card
+    label="Guest photos"
+    [value]="stats.photos"
+    [sub]="'from ' + stats.contributingGuests + ' guests'"
+  />
+  <app-stat-card
+    label="Days until wedding"
+    [value]="daysLeft > 0 ? daysLeft : 0"
+    [sub]="(weddingDate | date: 'EEEE, d MMM y') ?? ''"
+  />
+  <app-stat-card label="Guest wishes" [value]="stats.wishes" sub="newest 2 hours ago" />
+  <app-stat-card
+    label="Guests joined"
+    [value]="stats.guestsJoined"
+    [sub]="'of up to ' + booking.guestCapacity + ' · ' + booking.packageName + ' package'"
+  >
+    <app-meter
+      [value]="percent(stats.guestsJoined, booking.guestCapacity)"
+      tone="neutral"
+      ariaLabel="Guests joined"
+    />
+  </app-stat-card>
+</div>
 
-      <div class="stats">
-        <article class="card vowed-glass stat">
-          <header class="stat-header">
-            <h2 class="card-label">Guest photos</h2>
-            <span class="badge badge--olive"><app-portal-icon name="album" /></span>
-          </header>
-          <p class="figure">
-            <strong>{{ dashboard.photos.count }}</strong>
-            <span>photos</span>
-          </p>
-          <p class="stat-note">From {{ dashboard.photos.sharingGuests }} guests</p>
-          <div class="bar" role="presentation">
-            <span [style.inline-size.%]="participation"></span>
-          </div>
-          <p class="stat-footnote">
-            {{ dashboard.photos.sharingGuests }} shared · {{ dashboard.photos.openedGuests }} opened
-            the invitation
-          </p>
-          <span class="chip">{{ dashboard.photos.today }} today</span>
-        </article>
-
-        <article class="card vowed-glass stat stat--hero">
-          <header class="stat-header">
-            <h2 class="card-label">Days until wedding</h2>
-            <span class="badge badge--gold"><app-portal-icon name="calendar" /></span>
-          </header>
-          <p class="figure figure--accent">
-            <strong>{{ daysUntilWedding }}</strong>
-            <span>days</span>
-          </p>
-          <p class="stat-note">{{ event.weddingDate | date: 'd MMMM y' }}</p>
-          <div class="stat-bottom">
-            <p class="stat-footnote">until your wedding day</p>
-            <a class="round-link vowed-glass" routerLink="../event" aria-label="Edit event details">
-              <app-portal-icon name="event" />
-            </a>
-          </div>
-        </article>
-
-        <article class="card vowed-glass stat">
-          <header class="stat-header">
-            <h2 class="card-label">Guest wishes</h2>
-            <span class="badge badge--gold"><app-portal-icon name="wishes" /></span>
-          </header>
-          <p class="figure">
-            <strong>{{ dashboard.wishes.count }}</strong>
-            <span>wishes</span>
-          </p>
-          <div class="stat-bottom stat-bottom--stacked">
-            <div class="bar" role="presentation">
-              <span [style.inline-size.%]="progress[2].value"></span>
-            </div>
-            <p class="stat-footnote">
-              {{ dashboard.wishes.count - dashboard.wishes.read }} unread ·
-              {{ dashboard.wishes.read }} read
-            </p>
-          </div>
-        </article>
-
-        <article class="card vowed-glass stat">
-          <header class="stat-header">
-            <h2 class="card-label">Storage</h2>
-            <span class="badge badge--olive"><app-portal-icon name="storage" /></span>
-          </header>
-          <div class="ring-row">
-            <svg
-              class="ring"
-              viewBox="0 0 36 36"
-              role="img"
-              [attr.aria-label]="storageUsed + '% used'"
-            >
-              <circle class="ring-track" cx="18" cy="18" r="15.5" pathLength="100" />
-              <circle
-                class="ring-value"
-                cx="18"
-                cy="18"
-                r="15.5"
-                pathLength="100"
-                [attr.stroke-dasharray]="storageUsed + ' 100'"
-              />
-              <text x="18" y="18">{{ storageUsed }}%</text>
-            </svg>
-            <p class="stat-note">
-              {{ dashboard.storage.usedGb }} GB of {{ dashboard.storage.totalGb }} GB used
-            </p>
-          </div>
-          <p class="stat-footnote">{{ dashboard.photos.count }} photos stored</p>
-          <a class="text-link arrow-link" routerLink="../album">
-            Open album
-            <app-portal-icon name="arrow-right" />
-          </a>
-        </article>
-      </div>
-
-      <section class="card vowed-glass progress-strip" aria-label="Progress">
-        @for (item of progress; track item.label) {
-          <div class="progress-item">
-            <p class="progress-head">
-              <span>{{ item.label }}</span>
-              <span>{{ item.value }}%</span>
-            </p>
-            <div class="bar bar--thick" role="presentation">
-              <span [style.inline-size.%]="item.value"></span>
-            </div>
-            <p class="stat-footnote">{{ item.note }}</p>
-          </div>
-        }
-      </section>
-
-      <div class="panels">
-        <section class="card vowed-glass panel" aria-labelledby="coming-up-title">
-          <header class="panel-header">
-            <h2 id="coming-up-title">
-              <app-portal-icon name="calendar" />
-              Coming up
-            </h2>
-            <a class="text-link arrow-link" routerLink="../event">
-              Event details
-              <app-portal-icon name="arrow-right" />
-            </a>
-          </header>
-          <ul class="timeline">
-            @for (item of dashboard.upcoming; track item.title) {
-              <li>
-                <span class="date-tile">
-                  @if (item.date) {
-                    <strong>{{ item.date | date: 'd' }}</strong>
-                    {{ item.date | date: 'MMM' }}
-                  } @else {
-                    <strong>—</strong>
-                    Later
-                  }
-                </span>
-                <span>
-                  <strong class="item-title">{{ item.title }}</strong>
-                  <span class="item-detail">{{ item.detail }}</span>
-                </span>
-              </li>
-            }
-          </ul>
-        </section>
-
-        <section class="card vowed-glass panel" aria-labelledby="activity-title">
-          <header class="panel-header">
-            <h2 id="activity-title">
-              <app-portal-icon name="activity" />
-              Recent activity
-            </h2>
-            <a class="text-link arrow-link" routerLink="../wishes">
-              View wishes
-              <app-portal-icon name="arrow-right" />
-            </a>
-          </header>
-          <ul class="activity">
-            @for (item of dashboard.activity; track $index) {
-              <li>
-                <span class="avatar" aria-hidden="true">{{ item.guestName.charAt(0) }}</span>
-                <span>
-                  <span class="item-title">
-                    <strong>{{ item.guestName }}</strong> {{ item.action }}
-                  </span>
-                  <span class="item-detail">{{ item.section }} · {{ item.time }}</span>
-                </span>
-              </li>
-            }
-          </ul>
-        </section>
-      </div>
+<div class="cols">
+  <section class="vw-pane box wide" aria-labelledby="setup-title">
+    <div class="row">
+      <h2 id="setup-title" class="vw-serif">Event setup</h2>
+      <span class="vw-hint">{{ setupDone }} of {{ setup.length }} done</span>
     </div>
-  } @else {
-    <div
-      id="panel-checklist"
-      class="card vowed-glass checklist"
-      role="tabpanel"
-      aria-labelledby="tab-checklist"
-    >
-      <h2>Set up your event</h2>
-      <p class="stat-footnote">{{ stepsDone }} of {{ dashboard.checklist.length }} steps done</p>
-      <ul>
-        @for (item of dashboard.checklist; track item.label) {
-          <li [class.is-done]="item.done">
-            <span class="check" aria-hidden="true">
-              @if (item.done) {
-                <app-portal-icon name="check" />
+    <app-meter
+      [value]="percent(setupDone, setup.length)"
+      tone="neutral"
+      ariaLabel="Event setup progress"
+    />
+    <ul class="checklist">
+      @for (step of setup; track step.label) {
+        <li [class.done]="step.done">
+          <span class="tick" aria-hidden="true"></span>
+          <span class="step-label">
+            {{ step.label }}
+            <span class="vw-visually-hidden">{{ step.done ? '(done)' : '(to do)' }}</span>
+          </span>
+          @if (step.done) {
+            <span class="vw-hint">{{ step.detail }}</span>
+          } @else {
+            <a routerLink="../invitation">{{ step.detail }}</a>
+          }
+        </li>
+      }
+    </ul>
+  </section>
+
+  <section class="vw-pane box narrow" aria-labelledby="milestones-title">
+    <h2 id="milestones-title" class="vw-serif">Milestones</h2>
+    <ol class="milestones">
+      @for (milestone of milestones; track milestone.title) {
+        <li [class.done]="milestone.done">
+          <span class="dot" aria-hidden="true"></span>
+          <div>
+            <b>{{ milestone.title }}</b>
+            <div class="vw-hint">
+              @if (milestone.title === 'Wedding day') {
+                {{ weddingDate | date: 'EEEE, d MMM y' }}
+                @if (daysLeft > 0) {
+                  · in {{ daysLeft }} days
+                }
+              } @else {
+                {{ milestone.detail }}
               }
-            </span>
-            {{ item.label }}
-            <span class="visually-hidden">{{ item.done ? '(done)' : '(to do)' }}</span>
-          </li>
+            </div>
+          </div>
+        </li>
+      }
+    </ol>
+  </section>
+</div>
+
+<section class="vw-pane box" aria-labelledby="latest-title">
+  <div class="row">
+    <h2 id="latest-title" class="vw-serif">Latest from your guests</h2>
+    <app-sample-badge label="Sample data" />
+  </div>
+  <div class="photo-strip">
+    @for (photo of latestPhotos; track $index) {
+      <img [src]="photo.src" [alt]="photo.alt" loading="lazy" />
+    }
+  </div>
+</section>
+
+<section class="vw-pane box" aria-labelledby="activity-title">
+  <div class="row">
+    <h2 id="activity-title" class="vw-serif">Recent activity</h2>
+    <a routerLink="../album">Open guest album</a>
+  </div>
+  <ul class="activity">
+    @for (item of activity; track $index) {
+      <li>
+        @if (item.photos.length) {
+          <span class="thumbs" aria-hidden="true">
+            @for (photo of item.photos; track $index) {
+              <img [src]="photo" alt="" />
+            }
+          </span>
+        } @else {
+          <span class="wish-mark" aria-hidden="true">“</span>
         }
-      </ul>
-      <a class="vowed-button pill" routerLink="../event">Continue setup</a>
-    </div>
-  }
+        <span class="activity-text">
+          @if (item.kind === 'photos') {
+            <b>{{ item.guestName }}</b> shared {{ item.detail }} photos
+          } @else {
+            <b>{{ item.guestName }}</b> wrote a wish:
+            <span class="vw-serif">“{{ item.detail }}”</span>
+          }
+        </span>
+        <span class="vw-hint">{{ item.time }}</span>
+      </li>
+    }
+  </ul>
 </section>

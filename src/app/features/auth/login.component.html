@@ -1,48 +1,103 @@
 <div class="vowed-surface auth-layout">
-  <header class="vowed-container auth-header">
-    <a class="vowed-wordmark" routerLink="/">Vowed</a>
-    <a class="home-link" routerLink="/">Back to website</a>
-  </header>
+  <img class="auth-photo" src="/images/vowed/venue.webp" alt="" />
+  <a class="home-link" routerLink="/"><app-icon name="back" />Back to Vowed website</a>
 
-  <main class="vowed-container login-layout">
-    <section class="login-panel" aria-labelledby="login-title">
-      <div class="login-content">
-        <h1 id="login-title">Log in</h1>
-        <p id="login-help">Use your Vowed account to access your portal.</p>
+  <main class="auth-card" aria-labelledby="login-title">
+    <div class="auth-head">
+      <a class="vowed-wordmark" routerLink="/">Vowed</a>
+      <svg
+        class="flourish"
+        aria-hidden="true"
+        width="120"
+        height="12"
+        viewBox="0 0 140 14"
+        fill="none"
+        stroke="#C7A66D"
+        stroke-width="1"
+      >
+        <path d="M0 7h56M84 7h56" />
+        <path d="M70 1l6 6-6 6-6-6z" />
+      </svg>
+      <h1 id="login-title">Welcome back</h1>
+      <p id="login-help">Log in to manage your wedding events.</p>
+    </div>
 
-        <form
-          (submit)="signIn($event, emailInput, passwordInput)"
-          aria-describedby="login-help"
-          [attr.aria-busy]="submitting()"
+    @if (demoAccess) {
+      <div class="demo-choices">
+        <p class="demo-note" id="demo-help">
+          This is a design demo with sample data. Choose a portal to look around. Nothing you do
+          here is saved.
+        </p>
+        <button
+          class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block"
+          type="button"
+          aria-describedby="demo-help"
+          (click)="enterDemo('COUPLE')"
         >
-          <label for="login-email">Email</label>
+          View Couple demo
+        </button>
+        <button
+          class="vw-btn vw-btn--line vw-btn--lg vw-btn--block"
+          type="button"
+          aria-describedby="demo-help"
+          (click)="enterDemo('ADMIN')"
+        >
+          View Admin demo
+        </button>
+      </div>
+    } @else {
+      <form
+        (submit)="signIn($event, emailInput, passwordInput)"
+        aria-describedby="login-help"
+        [attr.aria-busy]="submitting()"
+      >
+        <label class="vw-field" for="login-email">
+          Email
           <input
             #emailInput
             id="login-email"
+            class="vw-input"
             type="email"
             autocomplete="username"
             placeholder="name@example.com"
             required
           />
+        </label>
 
+        <div class="vw-field">
           <label for="login-password">Password</label>
-          <input
-            #passwordInput
-            id="login-password"
-            type="password"
-            autocomplete="current-password"
-            required
-          />
+          <div class="password-box">
+            <input
+              #passwordInput
+              id="login-password"
+              class="vw-input"
+              autocomplete="current-password"
+              required
+              [type]="showPassword() ? 'text' : 'password'"
+            />
+            <button
+              class="reveal"
+              type="button"
+              aria-label="Show password"
+              [attr.aria-pressed]="showPassword()"
+              (click)="showPassword.set(!showPassword())"
+            >
+              <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" />
+            </button>
+          </div>
+        </div>
 
-          <button class="vowed-button" type="submit" [disabled]="submitting()">
-            {{ submitting() ? 'Logging in…' : 'Log in' }}
-          </button>
-          <p class="login-status" role="alert">
-            {{ error() }}
-          </p>
-        </form>
-      </div>
-    </section>
-    <div class="login-art" aria-hidden="true"></div>
+        <button
+          class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block"
+          type="submit"
+          [disabled]="submitting()"
+        >
+          {{ submitting() ? 'Logging in…' : 'Log in' }}
+        </button>
+        <p class="auth-status" role="alert">{{ error() }}</p>
+      </form>
+    }
+
+    <p class="auth-note">No public sign-up. Couple accounts are created by Dua Dara.</p>
   </main>
 </div>

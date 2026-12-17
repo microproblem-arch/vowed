@@ -9,6 +9,7 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { PORTAL_PATH_BY_ROLE } from '../../core/auth/portal-role';
+import { IconComponent } from '../../shared/ui/icon.component';
 
 // Mirrors auth.minimum_password_length in supabase/config.jsonc. Auth stays the authority and
 // reports a weak password if a hosted project is configured more strictly.
@@ -37,7 +38,7 @@ const matchingPasswordsValidator: ValidatorFn = (group) => {
 };
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [IconComponent, ReactiveFormsModule, RouterLink],
   templateUrl: './activate-account.component.html',
   styleUrl: './activate-account.component.scss',
 })

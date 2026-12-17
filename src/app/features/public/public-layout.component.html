@@ -1,6 +1,6 @@
-<div class="vowed-surface vowed-backdrop public-layout">
-  <header class="site-header vowed-glass" (keydown.escape)="closeMenuWithKeyboard(menuToggle)">
-    <div class="vowed-container header-content">
+<div class="vowed-surface public-layout">
+  <header class="site-header" (keydown.escape)="closeMenuWithKeyboard(menuToggle)">
+    <div class="header-bar vw-chrome">
       <a class="vowed-wordmark" routerLink="/" (click)="menuOpen.set(false)">Vowed</a>
       <button
         #menuToggle
@@ -10,35 +10,64 @@
         [attr.aria-expanded]="menuOpen()"
         (click)="menuOpen.set(!menuOpen())"
       >
-        {{ menuOpen() ? 'Close menu' : 'Menu' }}
+        {{ menuOpen() ? text().nav.closeMenu : text().nav.menu }}
       </button>
-      <nav id="site-navigation" aria-label="Main navigation" [class.is-open]="menuOpen()">
-        <a routerLink="/" fragment="how-it-works" (click)="menuOpen.set(false)">How it works</a>
-        <a routerLink="/" fragment="features" (click)="menuOpen.set(false)">Features</a>
-        <a routerLink="/" fragment="themes" (click)="menuOpen.set(false)">Themes</a>
-        <a routerLink="/" fragment="faq" (click)="menuOpen.set(false)">FAQ</a>
-        <a routerLink="/login" (click)="menuOpen.set(false)">Log in</a>
-        <a
-          class="vowed-button vowed-button--outline"
-          routerLink="/"
-          fragment="enquire"
-          (click)="menuOpen.set(false)"
-          >Enquire <span aria-hidden="true">↗</span></a
-        >
-      </nav>
+      <div class="header-menu" id="site-navigation" [class.is-open]="menuOpen()">
+        <nav [attr.aria-label]="text().nav.label">
+          <a routerLink="/" fragment="how-it-works" (click)="menuOpen.set(false)">
+            {{ text().nav.howItWorks }}
+          </a>
+          <a routerLink="/" fragment="features" (click)="menuOpen.set(false)">
+            {{ text().nav.features }}
+          </a>
+          <a routerLink="/" fragment="themes" (click)="menuOpen.set(false)">
+            {{ text().nav.themes }}
+          </a>
+          <a routerLink="/" fragment="packages" (click)="menuOpen.set(false)">
+            {{ text().nav.packages }}
+          </a>
+          <a routerLink="/" fragment="faq" (click)="menuOpen.set(false)">{{ text().nav.faq }}</a>
+        </nav>
+        <div class="header-actions">
+          <app-language-switch />
+          <a class="vw-btn vw-btn--line" routerLink="/login" (click)="menuOpen.set(false)">
+            {{ text().nav.logIn }}
+          </a>
+          <a
+            class="vw-btn vw-btn--primary"
+            routerLink="/"
+            fragment="packages"
+            (click)="menuOpen.set(false)"
+          >
+            {{ text().nav.enquire }}
+          </a>
+        </div>
+      </div>
     </div>
   </header>
 
   <main><router-outlet /></main>
 
-  <footer class="site-footer vowed-glass">
-    <div class="vowed-container footer-content">
-      <a class="vowed-wordmark" routerLink="/">Vowed</a>
-      <nav aria-label="Footer navigation">
-        <a routerLink="/" fragment="memories">Guest demo</a>
-        <a routerLink="/" fragment="enquire">Enquiries</a>
-        <a routerLink="/login">Log in</a>
+  <footer class="site-footer">
+    <div class="footer-columns">
+      <div class="footer-brand">
+        <a class="vowed-wordmark" routerLink="/">Vowed</a>
+        <p>{{ text().footer.tagline }}</p>
+      </div>
+      <nav class="footer-column" [attr.aria-label]="text().footer.navLabel">
+        <b>{{ text().footer.explore }}</b>
+        <a routerLink="/" fragment="how-it-works">{{ text().nav.howItWorks }}</a>
+        <a routerLink="/" fragment="themes">{{ text().nav.themes }}</a>
+        <a routerLink="/" fragment="packages">{{ text().nav.packages }}</a>
+        <a routerLink="/" fragment="faq">{{ text().nav.faq }}</a>
+        <a [routerLink]="['/e', demoEvent.slug]">{{ text().footer.demo }} · {{ demoNames }}</a>
       </nav>
+      <div class="footer-column">
+        <b>{{ text().footer.contact }}</b>
+        <span>{{ text().footer.contactPending }}</span>
+        <a routerLink="/login">{{ text().nav.logIn }}</a>
+      </div>
     </div>
+    <div class="footer-legal">© {{ year }} Dua Dara · Vowed</div>
   </footer>
 </div>
