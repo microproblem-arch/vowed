@@ -1,0 +1,97 @@
+<div class="camera" [class.is-preview]="state() === 'preview'">
+  <!-- Capture area: live video, or the captured frame in preview. Same filter + overlay for both. -->
+  <div class="stage" #stage>
+    <!-- The video stays mounted so the stream survives preview/retake. -->
+    <video #video class="media" playsinline muted autoplay
+      [style.filter]="preset().filter" [style.transform]="videoTransform()"
+      aria-label="Live camera view"></video>
+    @if (state() === 'preview' && rawUrl()) {
+      <img class="media" [src]="rawUrl()" [style.filter]="preset().filter" alt="Your photo with the {{ preset().name }} preset" />
+    }
+
+    @if (state() !== 'error') {
+      <vw-preset-overlay [preset]="presetIndex()" [style.transform]="'scale(' + overlayScale() + ')'" />
+    }
+
+    @if (state() === 'starting') {
+      <p class="status">Opening camera…</p>
+    }
+    @if (state() === 'error') {
+      <div class="error">
+        <vw-icon name="cam" [size]="32" />
+        <p>{{ errorText() }}</p>
+        <button type="button" class="vw-btn vw-btn--line" (click)="start()">Try again</button>
+      </div>
+    }
+  </div>
+
+  <!-- Top bar -->
+  <div class="topbar">
+    @if (state() === 'preview') {
+      <button type="button" class="pill-btn vw-chrome-dark" (click)="retake()">
+        <vw-icon name="back" />Retake
+      </button>
+      <span class="pill vw-chrome-dark">Preview</span>
+    } @else {
+      <a routerLink="../home" class="round vw-chrome-dark" aria-label="Close camera"><vw-icon name="x" /></a>
+      <span class="pill vw-chrome-dark" aria-live="polite">{{ session.photosLeft() }} photos left</span>
+    }
+  </div>
+
+  <!-- Zoom (live only) -->
+  @if (state() === 'live') {
+    <div class="zoom vw-chrome-dark" role="group" aria-label="Zoom">
+      @for (z of zooms; track z) {
+        <button type="button" [attr.aria-pressed]="zoom() === z" (click)="setZoom(z)">{{ z }}×</button>
+      }
+    </div>
+  }
+
+  <!-- Bottom: preset rail + controls -->
+  <div class="bottom">
+    @if (state() === 'preview') {
+      <div class="preview-head">
+        <span class="title">Preset · {{ preset().name }}</span>
+        <span class="note">{{ preset().note }}</span>
+      </div>
+    }
+
+    <div class="rail" role="radiogroup" aria-label="Photo style">
+      @for (p of presets; track p.id) {
+        <button type="button" class="preset" role="radio" [attr.aria-checked]="p.id === presetIndex()"
+          (click)="selectPreset(p.id)">
+          <span class="thumb" [style.outline-color]="p.id === presetIndex() ? 'var(--v-accent)' : null">
+            @if (thumbUrl()) {
+              <img [src]="thumbUrl()" alt="" [style.filter]="p.filter" />
+            } @else {
+              <span class="swatch" [style.background]="'linear-gradient(135deg,' + p.palette.join(',') + ')'"></span>
+            }
+            <span class="deco" [style.box-shadow]="p.thumbShadow"></span>
+          </span>
+          <span class="label">{{ p.name }}</span>
+        </button>
+      }
+    </div>
+
+    @if (state() === 'preview') {
+      <div class="actions">
+        <button type="button" class="vw-btn vw-btn--line vw-btn--lg" (click)="retake()">Retake</button>
+        <button type="button" class="vw-btn vw-btn--primary vw-btn--lg grow" (click)="usePhoto()">
+          <vw-icon name="up" [size]="18" />Upload photo
+        </button>
+      </div>
+    } @else {
+      <div class="controls">
+        <label class="side">
+          <input type="file" accept="image/*" multiple aria-label="Upload from gallery" (change)="onGalleryPick($event)" />
+          <span class="gallery"><vw-icon name="img" [size]="22" /></span>GALLERY
+        </label>
+        <button type="button" class="shutter" [disabled]="state() !== 'live'" (click)="capture()"
+          [attr.aria-label]="'Take photo with ' + preset().name + ' preset'"><span></span></button>
+        <button type="button" class="side" (click)="flip()" aria-label="Switch camera">
+          <span class="gallery"><vw-icon name="flip" [size]="22" /></span>FLIP
+        </button>
+      </div>
+    }
+  </div>
+</div>

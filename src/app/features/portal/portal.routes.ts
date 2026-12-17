@@ -1,7 +1,10 @@
 import { Routes } from '@angular/router';
 import { portalAccessGuard } from '../../core/auth/portal-access.guard';
 import { PortalLayoutComponent } from './portal-layout.component';
-import { PortalPageComponent } from './portal-page.component';
+
+// Portal pages stay direct children of their layout because portalAccessGuard reads the required
+// role from the activated route's parent. Only children with a title and no `/` in their path
+// appear in the navigation; nested pages stay under their section's link.
 
 export const adminRoutes: Routes = [
   {
@@ -15,14 +18,14 @@ export const adminRoutes: Routes = [
       {
         path: 'dashboard',
         title: 'Dashboard',
-        component: PortalPageComponent,
-        data: { description: 'The admin overview will appear here when reporting is available.' },
+        data: { icon: 'dashboard' },
+        loadComponent: () =>
+          import('../admin/admin-dashboard.component').then((m) => m.AdminDashboardComponent),
       },
-      // Customer pages stay direct children of the layout because portalAccessGuard reads
-      // the required role from the activated route's parent.
       {
         path: 'customers',
         title: 'Customers',
+        data: { icon: 'customers' },
         loadComponent: () =>
           import('../customers/customer-directory.component').then(
             (m) => m.CustomerDirectoryComponent,
@@ -35,27 +38,68 @@ export const adminRoutes: Routes = [
           import('../customers/customer-detail.component').then((m) => m.CustomerDetailComponent),
       },
       {
+        path: 'customers/:customerId/bookings',
+        title: 'Event bookings',
+        loadComponent: () =>
+          import('../bookings/customer-bookings.component').then(
+            (m) => m.CustomerBookingsComponent,
+          ),
+      },
+      {
+        path: 'customers/:customerId/bookings/new',
+        title: 'New event booking',
+        loadComponent: () =>
+          import('../bookings/new-booking.component').then((m) => m.NewBookingComponent),
+      },
+      {
         path: 'events',
         title: 'Events',
-        component: PortalPageComponent,
-        data: { description: 'Event management will sit in this workspace.' },
+        data: { icon: 'event' },
+        loadComponent: () =>
+          import('../admin/admin-events.component').then((m) => m.AdminEventsComponent),
+      },
+      {
+        path: 'packages',
+        title: 'Packages',
+        data: { icon: 'package' },
+        loadComponent: () =>
+          import('../packages/package-directory.component').then(
+            (m) => m.PackageDirectoryComponent,
+          ),
+      },
+      {
+        path: 'packages/:packageId',
+        title: 'Edit package',
+        loadComponent: () =>
+          import('../packages/package-edit.component').then((m) => m.PackageEditComponent),
       },
       {
         path: 'storage',
-        title: 'Storage usage',
-        component: PortalPageComponent,
-        data: { description: 'Storage reporting will appear here when connected.' },
+        title: 'Storage monitoring',
+        data: { icon: 'storage' },
+        loadComponent: () =>
+          import('../storage/storage-monitoring.component').then(
+            (m) => m.StorageMonitoringComponent,
+          ),
+      },
+      {
+        path: 'storage/:bookingId',
+        title: 'Event storage',
+        loadComponent: () =>
+          import('../storage/event-storage.component').then((m) => m.EventStorageComponent),
       },
       {
         path: 'settings',
         title: 'Settings',
-        component: PortalPageComponent,
-        data: { description: 'Admin settings will appear here as they become available.' },
+        data: { icon: 'settings' },
+        loadComponent: () =>
+          import('../admin/admin-settings.component').then((m) => m.AdminSettingsComponent),
       },
     ],
   },
 ];
 
+// `navGroup` splits the Couple navigation into account pages and pages about the selected event.
 export const coupleRoutes: Routes = [
   {
     path: '',
@@ -68,36 +112,91 @@ export const coupleRoutes: Routes = [
       {
         path: 'dashboard',
         title: 'Dashboard',
-        component: PortalPageComponent,
-        data: {
-          description: 'Your wedding overview will appear here once event access is available.',
-        },
+        data: { icon: 'dashboard', navGroup: 'account' },
+        loadComponent: () =>
+          import('../couple/couple-dashboard.component').then((m) => m.CoupleDashboardComponent),
+      },
+      {
+        path: 'events',
+        title: 'My events',
+        data: { icon: 'calendar', navGroup: 'account' },
+        loadComponent: () =>
+          import('../couple/couple-events.component').then((m) => m.CoupleEventsComponent),
+      },
+      {
+        path: 'account',
+        title: 'Account settings',
+        data: { icon: 'customers', navGroup: 'account' },
+        loadComponent: () =>
+          import('../couple/couple-account.component').then((m) => m.CoupleAccountComponent),
       },
       {
         path: 'event',
         title: 'Event details',
-        component: PortalPageComponent,
-        data: { description: 'Your wedding details will appear here when connected.' },
+        data: { icon: 'event', navGroup: 'event' },
+        loadComponent: () =>
+          import('../couple/couple-event-details.component').then(
+            (m) => m.CoupleEventDetailsComponent,
+          ),
+      },
+      {
+        path: 'invitation',
+        title: 'Invitation',
+        data: { icon: 'mail', navGroup: 'event' },
+        loadComponent: () =>
+          import('../couple/couple-invitation.component').then((m) => m.CoupleInvitationComponent),
       },
       {
         path: 'album',
         title: 'Guest album',
-        component: PortalPageComponent,
-        data: {
-          description: 'Your guests’ photos will appear here when album storage is available.',
-        },
+        data: { icon: 'album', navGroup: 'event' },
+        loadComponent: () =>
+          import('../couple/couple-album.component').then((m) => m.CoupleAlbumComponent),
       },
       {
         path: 'wishes',
         title: 'Guest wishes',
-        component: PortalPageComponent,
-        data: { description: 'Your guests’ written wishes will appear here when connected.' },
+        data: { icon: 'wishes', navGroup: 'event' },
+        loadComponent: () =>
+          import('../couple/couple-wishes.component').then((m) => m.CoupleWishesComponent),
+      },
+      {
+        path: 'package',
+        title: 'Package',
+        data: { icon: 'package', navGroup: 'event' },
+        loadComponent: () =>
+          import('../couple/couple-package.component').then((m) => m.CouplePackageComponent),
+      },
+      {
+        path: 'package/request',
+        title: 'New booking request',
+        loadComponent: () =>
+          import('../couple/couple-booking-request.component').then(
+            (m) => m.CoupleBookingRequestComponent,
+          ),
+      },
+      {
+        path: 'uploads',
+        title: 'Guest uploads',
+        data: { icon: 'upload', navGroup: 'event' },
+        loadComponent: () =>
+          import('../couple/couple-uploads.component').then((m) => m.CoupleUploadsComponent),
       },
       {
         path: 'downloads',
         title: 'Downloads',
-        component: PortalPageComponent,
-        data: { description: 'Wedding downloads will appear here when exports are available.' },
+        data: { icon: 'downloads', navGroup: 'event' },
+        loadComponent: () =>
+          import('../couple/couple-downloads.component').then((m) => m.CoupleDownloadsComponent),
+      },
+      {
+        path: 'settings',
+        title: 'Event settings',
+        data: { icon: 'settings', navGroup: 'event' },
+        loadComponent: () =>
+          import('../couple/couple-event-settings.component').then(
+            (m) => m.CoupleEventSettingsComponent,
+          ),
       },
     ],
   },

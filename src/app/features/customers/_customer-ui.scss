@@ -1,19 +1,16 @@
-// Shared presentation for the customer management screens.
+// Shared presentation for the customer management screens, in the Admin portal style.
 
 h1 {
-  color: var(--vowed-olive);
-  font-family: var(--portal-heading-font, var(--font-body));
-  font-size: clamp(2rem, 5vw, 3.25rem);
-  font-weight: 400;
-  letter-spacing: -0.05em;
-  line-height: 1.06;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
   margin: 0;
   overflow-wrap: anywhere;
 }
 
 h2 {
-  color: var(--vowed-charcoal);
-  font-size: 1.125rem;
+  font-size: 16px;
   font-weight: 600;
   margin: 0;
 }
@@ -24,47 +21,52 @@ p {
 }
 
 .panel {
-  background: white;
-  border: 1px solid var(--vowed-rule);
-  padding: clamp(1.25rem, 4vw, 2rem);
+  background: var(--v-surface);
+  border: 1px solid rgb(48 59 45 / 0.1);
+  border-radius: var(--v-radius-md);
+  padding: clamp(18px, 4vw, 26px);
 }
 
 .muted {
-  color: var(--vowed-muted);
+  color: var(--v-text-muted);
 }
 
 .notice {
-  background: white;
-  border: 1px solid var(--vowed-rule);
-  border-inline-start: 4px solid var(--vowed-olive);
+  background: var(--v-surface);
+  border: 1px solid rgb(48 59 45 / 0.1);
+  border-inline-start: 4px solid var(--v-primary);
+  border-radius: var(--v-radius-md);
   display: grid;
-  gap: var(--space-2);
-  padding: var(--space-4) var(--space-5);
+  gap: 8px;
+  padding: 16px 20px;
 }
 
 .notice--attention {
-  border-inline-start-color: var(--vowed-gold);
+  background: var(--v-warning-soft);
+  border-inline-start-color: var(--v-accent);
 }
 
 .notice--error {
-  border-inline-start-color: var(--vowed-error);
+  background: var(--v-danger-soft);
+  border-inline-start-color: var(--v-danger);
 }
 
 .notice h2 {
-  font-size: 1rem;
+  font-size: 15px;
 }
 
 .notice-actions,
 .form-actions {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: 12px;
 }
 
 fieldset {
   border: 0;
   display: grid;
-  gap: var(--space-4);
+  gap: 16px;
   margin: 0;
   min-inline-size: 0;
   padding: 0;
@@ -72,48 +74,52 @@ fieldset {
 
 .field {
   display: grid;
-  gap: var(--space-2);
+  gap: 6px;
 }
 
 label {
+  font-size: 13px;
   font-weight: 600;
 }
 
 input {
-  background: white;
-  border: 1px solid var(--vowed-muted);
-  color: inherit;
+  background: var(--v-surface);
+  border: 1px solid rgb(48 59 45 / 0.2);
+  border-radius: var(--v-radius-sm);
+  color: var(--v-text);
   font: inherit;
+  font-size: 15px;
   inline-size: 100%;
   max-inline-size: 32rem;
-  min-block-size: 3rem;
-  padding: var(--space-2) var(--space-3);
+  min-block-size: 44px;
+  padding: 0 14px;
 }
 
 input[aria-invalid='true'] {
-  border-color: var(--vowed-error);
-  box-shadow: inset 0 0 0 1px var(--vowed-error);
+  border-color: var(--v-danger);
+  box-shadow: inset 0 0 0 1px var(--v-danger);
 }
 
 .field-error {
-  color: var(--vowed-error);
-  font-size: 0.9rem;
+  color: var(--v-danger);
+  font-size: 13px;
 }
 
 button:disabled {
   cursor: wait;
-  opacity: 0.75;
+  opacity: 0.6;
 }
 
 .text-link {
   align-items: center;
   background: none;
   border: 0;
-  color: var(--vowed-olive);
+  color: var(--v-primary);
   cursor: pointer;
   display: inline-flex;
   font: inherit;
-  min-block-size: 2.75rem;
+  font-weight: 600;
+  min-block-size: 44px;
   padding: 0;
   text-decoration: underline;
   text-underline-offset: 0.2em;

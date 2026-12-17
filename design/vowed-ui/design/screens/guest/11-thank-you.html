@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Thank you</title>
+<link rel="stylesheet" href="../../vowed-tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--v-text)}
+a{color:var(--v-text)}a:hover{color:var(--v-accent-ink)}
+button,input,textarea{font-family:inherit}
+input:focus,textarea:focus{outline:2px solid var(--v-accent);outline-offset:1px}
+.pane{background:var(--v-glass);border:1px solid var(--v-glass-border);border-radius:24px;box-shadow:var(--v-shadow)}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;height:56px;border-radius:28px;font-size:16px;font-weight:600;text-decoration:none;border:0;cursor:pointer;box-sizing:border-box}
+.dark{background:var(--v-primary);color:var(--v-on-primary)}.line{background:var(--v-glass);color:var(--v-text);border:1px solid rgba(48,59,45,.16)}
+.eb{font-size:12px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--v-accent-ink)}
+.serif{font-family:'Cormorant Garamond',Georgia,serif}
+.sample{display:inline-block;padding:3px 8px;border-radius:6px;background:var(--v-accent-soft);color:var(--v-accent-ink);font-size:11px;font-weight:600;letter-spacing:.04em}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: var(--v-bg); color: var(--v-text)">
+  <img src="../../assets/venue-blur.webp" alt="" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: var(--v-veil)"></div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background-image: repeating-linear-gradient(90deg, rgba(48,59,45,0.09) 0 1px, transparent 1px 78px), repeating-linear-gradient(0deg, rgba(48,59,45,0.06) 0 1px, transparent 1px 132px)"></div>
+
+  <div style="position: relative; padding: 20px; display: flex; flex-direction: column; gap: 18px; height: 844px; box-sizing: border-box; justify-content: center">
+    <div class="pane" style="padding: 36px 24px 28px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; box-shadow: 0 12px 32px rgba(48,59,45,0.12)">
+      <div style="width: 84px; height: 84px; border-radius: 42px; background: var(--v-primary); color: var(--v-on-primary); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"></path></svg></div>
+      <div class="eb">Terima kasih</div>
+      <h1 class="serif" style="margin: 0; font-weight: 500; font-size: 36px; line-height: 1.1">Your wish is on its way to <span style="font-style: italic; color: var(--v-primary)">[Bride] &amp; [Groom]</span></h1>
+      <svg aria-hidden="true" width="140" height="14" viewBox="0 0 140 14" fill="none" stroke="#C7A66D" stroke-width="1"><path d="M0 7h56M84 7h56"></path><path d="M70 1l6 6-6 6-6-6z"></path></svg>
+      <div style="display: flex; gap: 10px"><span style="padding: 8px 14px; border-radius: 999px; background: var(--v-surface); font-size: 14px; font-weight: 600">[4] photos</span><span style="padding: 8px 14px; border-radius: 999px; background: var(--v-surface); font-size: 14px; font-weight: 600">[1] wish</span></div>
+      <div style="font-size: 13px; color: var(--v-text-subtle)">Shared today · <span class="sample">Sample</span></div>
+    </div>
+    <a href="#" class="btn dark"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>Capture more memories</a>
+    <a href="#" class="btn line">Back to guest home</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -21,6 +21,7 @@
   } @else {
     @let customer = current.customer;
     <h1 id="customer-title">{{ customer.fullName }}</h1>
+    <a class="text-link" routerLink="bookings">Event bookings (sample)</a>
 
     @if (saved()) {
       <div class="notice" role="status">
@@ -81,14 +82,10 @@
               }
             </div>
             <div class="form-actions">
-              <button class="vowed-button" type="submit">
+              <button class="vw-btn vw-btn--primary" type="submit">
                 {{ saving() ? 'Saving name…' : 'Save name' }}
               </button>
-              <button
-                class="vowed-button vowed-button--outline"
-                type="button"
-                (click)="cancelEditing()"
-              >
+              <button class="vw-btn vw-btn--line" type="button" (click)="cancelEditing()">
                 Cancel
               </button>
             </div>
@@ -104,11 +101,7 @@
           }
         </form>
       } @else {
-        <button
-          class="vowed-button vowed-button--outline"
-          type="button"
-          (click)="startEditing(customer)"
-        >
+        <button class="vw-btn vw-btn--line" type="button" (click)="startEditing(customer)">
           Edit name
         </button>
       }

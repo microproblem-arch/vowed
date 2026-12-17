@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guest home</title>
+<link rel="stylesheet" href="../../vowed-tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--v-text)}
+a{color:var(--v-text)}a:hover{color:var(--v-accent-ink)}
+button,input,textarea{font-family:inherit}
+input:focus,textarea:focus{outline:2px solid var(--v-accent);outline-offset:1px}
+.pane{background:var(--v-glass);border:1px solid var(--v-glass-border);border-radius:24px;box-shadow:var(--v-shadow)}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;height:56px;border-radius:28px;font-size:16px;font-weight:600;text-decoration:none;border:0;cursor:pointer;box-sizing:border-box}
+.dark{background:var(--v-primary);color:var(--v-on-primary)}.line{background:var(--v-glass);color:var(--v-text);border:1px solid rgba(48,59,45,.16)}
+.eb{font-size:12px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--v-accent-ink)}
+.serif{font-family:'Cormorant Garamond',Georgia,serif}
+.sample{display:inline-block;padding:3px 8px;border-radius:6px;background:var(--v-accent-soft);color:var(--v-accent-ink);font-size:11px;font-weight:600;letter-spacing:.04em}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: var(--v-bg); color: var(--v-text)">
+  <img src="../../assets/venue-blur.webp" alt="" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: var(--v-veil)"></div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background-image: repeating-linear-gradient(90deg, rgba(48,59,45,0.09) 0 1px, transparent 1px 78px), repeating-linear-gradient(0deg, rgba(48,59,45,0.06) 0 1px, transparent 1px 132px)"></div>
+
+  <div style="position: relative; padding: 20px; display: flex; flex-direction: column; gap: 16px; height: 844px; box-sizing: border-box">
+    <div style="display: flex; justify-content: space-between; align-items: center; height: 44px">
+      <div class="serif" style="font-size: 22px; font-weight: 600">[B] <span style="font-style: italic; color: var(--v-accent-deep)">&amp;</span> [G]</div>
+      <span class="sample">Sample data</span>
+    </div>
+    <div class="pane" style="padding: 20px; display: flex; gap: 16px; align-items: center">
+      <div style="flex: none; width: 76px; height: 92px; border-radius: 38px 38px 8px 8px; overflow: hidden; border: 3px solid var(--v-primary)"><img src="../../assets/sample-photo-d.webp" alt="Groom seated in white baju Melayu with smiling friends around him" style="width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 35%"></div>
+      <div>
+        <div style="font-size: 14px; color: var(--v-text-subtle)">Hi, [Guest name]</div>
+        <h1 class="serif" style="margin: 2px 0 0; font-weight: 500; font-size: 28px; line-height: 1.1">Capture today for <span style="font-style: italic; color: var(--v-primary)">[Bride] &amp; [Groom]</span></h1>
+      </div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+      <a href="#" style="background: var(--v-primary); color: var(--v-on-primary); border-radius: 24px; padding: 20px 18px; display: flex; flex-direction: column; gap: 12px; text-decoration: none; min-height: 118px; box-sizing: border-box">
+        <span style="width: 48px; height: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center; background: var(--v-primary); color: var(--v-on-primary)"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg></span>
+        <span style="font-size: 17px; font-weight: 600">Take a photo</span>
+        <span style="font-size: 13px; line-height: 1.35; color: var(--v-on-primary-muted)">Open your camera</span>
+      </a>
+      <a href="#" style="background: var(--v-glass); color: var(--v-text); border: 1px solid rgba(255,255,255,0.85); border-radius: 24px; padding: 20px 18px; display: flex; flex-direction: column; gap: 12px; text-decoration: none; min-height: 118px; box-sizing: border-box">
+        <span style="width: 48px; height: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center; background: var(--v-secondary); color: var(--v-primary)"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="9" cy="9" r="2"></circle><path d="M21 15l-5-5L5 21"></path></svg></span>
+        <span style="font-size: 17px; font-weight: 600">Upload from gallery</span>
+        <span style="font-size: 13px; line-height: 1.35; color: var(--v-text-subtle)">Photos already on your phone</span>
+      </a>
+      <a href="#" style="background: var(--v-glass); color: var(--v-text); border: 1px solid rgba(255,255,255,0.85); border-radius: 24px; padding: 20px 18px; display: flex; flex-direction: column; gap: 12px; text-decoration: none; min-height: 118px; box-sizing: border-box">
+        <span style="width: 48px; height: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center; background: var(--v-secondary); color: var(--v-primary)"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg></span>
+        <span style="font-size: 17px; font-weight: 600">My album</span>
+        <span style="font-size: 13px; line-height: 1.35; color: var(--v-text-subtle)">Photos you shared</span>
+      </a>
+      <a href="#" style="background: var(--v-glass); color: var(--v-text); border: 1px solid rgba(255,255,255,0.85); border-radius: 24px; padding: 20px 18px; display: flex; flex-direction: column; gap: 12px; text-decoration: none; min-height: 118px; box-sizing: border-box">
+        <span style="width: 48px; height: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center; background: var(--v-secondary); color: var(--v-primary)"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg></span>
+        <span style="font-size: 17px; font-weight: 600">Leave a wish</span>
+        <span style="font-size: 13px; line-height: 1.35; color: var(--v-text-subtle)">A doa or a sweet note</span>
+      </a>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 14px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: var(--v-glass)">Moments so far</span><a href="#" style="font-size: 13px; font-weight: 600; color: var(--v-text); padding: 4px 10px; border-radius: 999px; background: var(--v-glass)">My album</a></div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <img src="../../assets/sample-photo-a.webp" alt="Bride and friends in white hijab laughing together under a floral arch" style="width: 100%; height: 84px; border-radius: 16px; border: 2px solid var(--v-bg); display: block; object-fit: cover; object-position: 50% 30%">
+        <img src="../../assets/sample-photo-c.webp" alt="Bride cutting the wedding cake with cheering friends" style="width: 100%; height: 84px; border-radius: 16px; border: 2px solid var(--v-bg); display: block; object-fit: cover; object-position: 50% 25%">
+        <img src="../../assets/sample-photo-d.webp" alt="Groom seated in white baju Melayu with smiling friends around him" style="width: 100%; height: 84px; border-radius: 16px; border: 2px solid var(--v-bg); display: block; object-fit: cover; object-position: 50% 45%">
+      </div>
+    </div>
+    <div class="pane" style="padding: 18px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; font-size: 14px"><span style="font-weight: 600">Your photos</span><span style="color: var(--v-text-muted)">[12] of [limit] used</span></div>
+      <div style="height: 10px; border-radius: 5px; background: rgba(48,59,45,0.1)"><div style="width: 40%; height: 10px; border-radius: 5px; background: var(--v-primary)"></div></div>
+      <div style="font-size: 13px; color: var(--v-text-subtle)">Album open for uploads until [date, time]</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

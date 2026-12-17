@@ -7,90 +7,166 @@ main {
   flex: 1;
 }
 
+// Sticky glass pill. It is fixed chrome, so it may use real blur (.vw-chrome).
 .site-header {
-  --vowed-focus: var(--vowed-gold);
-  background: var(--vowed-olive);
-  border-block-end: 1px solid rgb(247 243 233 / 0.2);
-  color: var(--vowed-ivory);
+  inset-block-start: 0;
+  padding: 14px var(--page-gutter) 0;
+  position: sticky;
+  z-index: 10;
 }
 
-.header-content,
-.footer-content {
+.header-bar {
   align-items: center;
+  border: 1px solid var(--v-glass-border);
+  border-radius: 28px;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  gap: 12px;
   justify-content: space-between;
-  min-block-size: 4.75rem;
-  padding-block: var(--space-3);
+  margin-inline: auto;
+  max-inline-size: 1200px;
+  padding: 8px 10px 8px 22px;
 }
 
-nav {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-5);
-  font-size: 0.9rem;
-}
-
-nav a:not(.vowed-button) {
-  align-items: center;
-  color: inherit;
-  display: inline-flex;
-  min-block-size: 2.75rem;
-  text-decoration: none;
-}
-
-nav a:not(.vowed-button):hover {
-  text-decoration: underline;
-  text-underline-offset: 0.28em;
+.vowed-wordmark {
+  font-size: 28px;
+  font-weight: 600;
 }
 
 .menu-toggle {
-  background: transparent;
-  border: 1px solid currentColor;
-  color: inherit;
+  background: var(--v-surface);
+  border: 1px solid var(--v-border-strong);
+  border-radius: var(--v-radius-pill);
+  color: var(--v-text);
   cursor: pointer;
-  font: inherit;
-  min-block-size: 2.75rem;
-  padding: 0.35rem 0.75rem;
+  font-size: 14px;
+  font-weight: 600;
+  min-block-size: 44px;
+  padding: 0 16px;
 }
 
-.site-header nav {
-  align-items: stretch;
+.header-menu {
   display: none;
+  flex-basis: 100%;
   flex-direction: column;
-  inline-size: 100%;
+  gap: 12px;
+  padding-block-end: 8px;
+
+  &.is-open {
+    display: flex;
+  }
 }
 
-.site-header nav.is-open {
+.header-menu nav {
   display: flex;
+  flex-direction: column;
 }
 
-.site-header .vowed-button {
-  align-self: start;
-  margin-block: var(--space-2);
+.header-menu nav a {
+  border-radius: 12px;
+  color: var(--v-text);
+  font-size: 15px;
+  padding: 12px;
+  text-decoration: none;
+
+  &:hover {
+    background: rgb(48 59 45 / 0.06);
+  }
 }
 
-.site-footer {
-  border-block-start: 1px solid var(--vowed-rule);
-  color: var(--vowed-olive);
-  padding-block: var(--space-4);
+.header-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-@media (min-width: 52rem) {
+@media (min-width: 64rem) {
   .menu-toggle {
     display: none;
   }
 
-  .site-header nav {
+  .header-menu {
     align-items: center;
     display: flex;
+    flex: 1;
+    flex-basis: auto;
     flex-direction: row;
-    inline-size: auto;
+    justify-content: space-between;
+    padding: 0;
   }
 
-  .site-header .vowed-button {
-    margin-block: 0;
+  .header-menu nav {
+    flex-direction: row;
+    gap: 4px;
+    margin-inline-start: 16px;
   }
+
+  .header-menu nav a {
+    font-size: 14px;
+  }
+}
+
+.site-footer {
+  background: var(--v-primary);
+  color: var(--v-on-primary);
+  padding: 48px var(--page-gutter) 28px;
+
+  a {
+    color: var(--v-on-primary);
+  }
+}
+
+.footer-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px 48px;
+  margin-inline: auto;
+  max-inline-size: 1200px;
+}
+
+.footer-brand {
+  flex: 2 1 280px;
+
+  p {
+    color: var(--v-on-primary-muted);
+    font-size: 14px;
+    line-height: 1.55;
+    margin: 10px 0 0;
+    max-inline-size: 320px;
+  }
+}
+
+.footer-column {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  font-size: 14px;
+  gap: 10px;
+
+  b {
+    color: var(--v-accent);
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  a,
+  span {
+    color: var(--v-on-primary-muted);
+    text-decoration: none;
+  }
+
+  a:hover {
+    color: var(--v-on-primary);
+  }
+}
+
+.footer-legal {
+  border-block-start: 1px solid rgb(247 243 233 / 0.16);
+  color: var(--v-on-primary-muted);
+  font-size: 12px;
+  margin: 32px auto 0;
+  max-inline-size: 1200px;
+  padding-block-start: 18px;
 }

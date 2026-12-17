@@ -1,6 +1,8 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import {
   ActivatedRoute,
+  Route,
   Router,
   RouterLink,
   RouterLinkActive,
@@ -8,9 +10,22 @@ import {
 } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { portalAccessDestination } from '../../core/auth/portal-access.guard';
+import { coupleNames, eventDate } from '../../core/models/wedding-event.model';
+import { IconComponent } from '../../shared/ui/icon.component';
+import { SampleBadgeComponent } from '../../shared/ui/sample-badge.component';
+import { StatusChipComponent } from '../../shared/ui/status-chip.component';
+import { SELECTED_EVENT } from '../couple/couple-sample';
 
 @Component({
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [
+    DatePipe,
+    IconComponent,
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    SampleBadgeComponent,
+    StatusChipComponent,
+  ],
   templateUrl: './portal-layout.component.html',
   styleUrl: './portal-layout.component.scss',
 })
@@ -23,10 +38,23 @@ export class PortalLayoutComponent {
   protected readonly isCouplePortal = this.route.data['requiredRole'] === 'COUPLE';
   // Only top-level sections appear in the navigation. Nested pages such as
   // `customers/:customerId` stay under their section's link.
-  protected readonly pages =
+  private readonly pages =
     this.route.routeConfig?.children?.filter(
       (page) => page.path && page.title && !page.path.includes('/'),
     ) ?? [];
+  /** Admin pages, or the Couple's account pages. */
+  protected readonly mainPages = this.pages.filter((page) => navGroup(page) !== 'event');
+  /** Couple pages about the selected event, listed under the event card. */
+  protected readonly eventPages = this.pages.filter((page) => navGroup(page) === 'event');
+  // SAMPLE: the Couple portal shows a sample event until it reads the customer's events.
+  protected readonly event = SELECTED_EVENT.event;
+  protected readonly eventNames = coupleNames(this.event);
+  protected readonly eventDate = eventDate(this.event);
+  protected readonly accountName = computed(() => {
+    const state = this.auth.state();
+    return state.status === 'authorized' ? state.profile.fullName : '';
+  });
+  protected readonly accountInitial = computed(() => this.accountName().trim().charAt(0) || '·');
   protected readonly signingOut = signal(false);
   protected readonly logoutError = signal('');
 
@@ -70,4 +98,8 @@ export class PortalLayoutComponent {
       this.signingOut.set(false);
     }
   }
+}
+
+function navGroup(page: Route): string | undefined {
+  return page.data?.['navGroup'];
 }

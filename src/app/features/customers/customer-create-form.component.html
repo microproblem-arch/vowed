@@ -44,12 +44,10 @@
     </div>
 
     <div class="form-actions">
-      <button class="vowed-button" type="submit">
+      <button class="vw-btn vw-btn--primary" type="submit">
         {{ submitting() ? 'Creating customer…' : 'Create customer' }}
       </button>
-      <button class="vowed-button vowed-button--outline" type="button" (click)="cancelled.emit()">
-        Cancel
-      </button>
+      <button class="vw-btn vw-btn--line" type="button" (click)="cancelled.emit()">Cancel</button>
     </div>
   </fieldset>
 

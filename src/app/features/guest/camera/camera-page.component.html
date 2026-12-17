@@ -1,0 +1,154 @@
+<div class="camera" [class.is-preview]="state() === 'preview'">
+  <!-- Capture area: live video, or the captured frame in preview, with the same filter and overlay. -->
+  <div class="stage" #stage>
+    <!-- The video stays mounted so the stream survives preview and retake. -->
+    <video
+      #video
+      class="media"
+      playsinline
+      muted
+      autoplay
+      [style.filter]="preset().filter"
+      [style.transform]="videoTransform()"
+      [attr.aria-label]="text().camera.liveView"
+    ></video>
+    @if (state() === 'preview' && rawUrl()) {
+      <img
+        class="media"
+        [src]="rawUrl()"
+        [style.filter]="preset().filter"
+        [alt]="text().camera.previewImage(preset().name)"
+      />
+    }
+
+    @if (state() !== 'error') {
+      <app-preset-overlay
+        [preset]="presetIndex()"
+        [style.transform]="'scale(' + overlayScale() + ')'"
+      />
+    }
+
+    @if (state() === 'starting') {
+      <p class="status">{{ text().camera.opening }}</p>
+    }
+    @if (state() === 'error') {
+      <div class="error" role="alert">
+        <app-icon name="camera" [size]="32" />
+        <p>{{ text().camera.errors[error()] }}</p>
+        <button type="button" class="vw-btn vw-btn--line" (click)="start()">
+          {{ text().camera.tryAgain }}
+        </button>
+      </div>
+    }
+  </div>
+
+  <div class="topbar">
+    @if (state() === 'preview') {
+      <button type="button" class="pill-button vw-chrome-dark" (click)="retake()">
+        <app-icon name="back" [size]="20" />{{ text().camera.retake }}
+      </button>
+      <span class="pill vw-chrome-dark">{{ text().camera.preview }}</span>
+    } @else {
+      <a
+        [routerLink]="session.path('home')"
+        class="round vw-chrome-dark"
+        [attr.aria-label]="text().camera.close"
+      >
+        <app-icon name="close" [size]="20" />
+      </a>
+      <span class="pill vw-chrome-dark" aria-live="polite">
+        {{ text().common.photosLeft(session.photosLeft()) }}
+      </span>
+    }
+  </div>
+
+  @if (state() === 'live') {
+    <div class="zoom vw-chrome-dark" role="group" [attr.aria-label]="text().camera.zoom">
+      @for (level of zooms; track level) {
+        <button type="button" [attr.aria-pressed]="zoom() === level" (click)="setZoom(level)">
+          {{ level }}×
+        </button>
+      }
+    </div>
+  }
+
+  <div class="bottom">
+    @if (state() === 'preview') {
+      <div class="preview-head">
+        <span class="title">{{ text().camera.styleHeading(preset().name) }}</span>
+        <span class="note">{{ presetNote() }}</span>
+      </div>
+    }
+
+    <div class="rail" role="radiogroup" [attr.aria-label]="text().camera.photoStyle">
+      @for (option of presets; track option.id) {
+        <button
+          type="button"
+          class="preset"
+          role="radio"
+          [attr.aria-checked]="option.id === presetIndex()"
+          (click)="selectPreset(option.id)"
+        >
+          <span
+            class="thumb"
+            [style.outline-color]="option.id === presetIndex() ? 'var(--v-accent)' : null"
+          >
+            @if (thumbUrl()) {
+              <img [src]="thumbUrl()" alt="" [style.filter]="option.filter" />
+            } @else {
+              <span
+                class="swatch"
+                [style.background]="'linear-gradient(135deg,' + option.palette.join(',') + ')'"
+              ></span>
+            }
+            <span class="deco" [style.box-shadow]="option.thumbShadow"></span>
+          </span>
+          <span class="label">{{ option.name }}</span>
+        </button>
+      }
+    </div>
+
+    @if (state() === 'preview') {
+      <div class="actions">
+        <button type="button" class="vw-btn vw-btn--line vw-btn--lg" (click)="retake()">
+          {{ text().camera.retake }}
+        </button>
+        <button type="button" class="vw-btn vw-btn--primary vw-btn--lg grow" (click)="usePhoto()">
+          <app-icon name="upload" [size]="18" />{{ text().camera.uploadPhoto }}
+        </button>
+      </div>
+    } @else {
+      <div class="controls">
+        <label class="side">
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            [attr.aria-label]="text().camera.galleryLabel"
+            (change)="onGalleryPick($event)"
+          />
+          <span class="side-well"><app-icon name="album" [size]="22" /></span>
+          {{ text().camera.gallery }}
+        </label>
+        <button
+          type="button"
+          class="shutter"
+          [disabled]="state() !== 'live'"
+          [attr.aria-label]="text().camera.shutter(preset().name)"
+          (click)="capture()"
+        >
+          <span></span>
+        </button>
+        <button
+          type="button"
+          class="side"
+          [attr.aria-label]="text().camera.flipLabel"
+          (click)="flip()"
+        >
+          <span class="side-well"><app-icon name="flip" [size]="22" /></span>
+          {{ text().camera.flip }}
+        </button>
+      </div>
+    }
+  </div>
+</div>

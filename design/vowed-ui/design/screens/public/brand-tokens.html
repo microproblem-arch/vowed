@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vowed brand tokens</title>
+<link rel="stylesheet" href="../../vowed-tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--v-text)}
+.pane{background:var(--v-glass);border:1px solid var(--v-glass-border);border-radius:20px;box-shadow:var(--v-shadow)}
+.tk{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--v-text)}
+.row{display:grid;grid-template-columns:22px 190px 90px minmax(0,1fr) 64px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(48,59,45,.09);font-size:13px}
+.sw{width:22px;height:22px;border-radius:6px;border:1px solid rgba(48,59,45,.15)}
+</style>
+</helmet>
+<div style="width: 1500px; height: 860px; position: relative; overflow: hidden; background: var(--v-bg); color: var(--v-text)">
+  <img src="../../assets/venue-blur.webp" alt="" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: var(--v-veil)"></div>
+  <div style="position: relative; padding: 44px; display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 24px">
+      <div>
+        <div style="font-size: 12px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--v-accent-ink)">Shared design system</div>
+        <h1 style="margin: 6px 0 0; font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 46px; line-height: 1.05">Vowed brand <span style="font-style: italic; color: var(--v-primary)">· semantic colour tokens</span></h1>
+      </div>
+      <div style="max-width: 460px; font-size: 13px; line-height: 1.5; color: var(--v-text-muted)">Every Client proposal screen reads these tokens from one stylesheet, <span class="tk">vowed-tokens.css</span>. Change a value once and all areas follow.</div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px">
+      <div class="pane" style="overflow: hidden"><div style="height: 110px; background: var(--v-primary)"></div><div style="padding: 12px 14px"><div style="font-size: 15px; font-weight: 600">Dark Olive</div><div class="tk">#303B2D · --v-primary</div><div style="margin-top: 4px; font-size: 12px; color: var(--v-text-subtle)">Buttons, active nav, progress, frames</div></div></div>
+      <div class="pane" style="overflow: hidden"><div style="height: 110px; background: var(--v-bg); border-bottom: 1px solid rgba(48,59,45,.1)"></div><div style="padding: 12px 14px"><div style="font-size: 15px; font-weight: 600">Ivory</div><div class="tk">#F7F3E9 · --v-bg</div><div style="margin-top: 4px; font-size: 12px; color: var(--v-text-subtle)">Page background, glass tint</div></div></div>
+      <div class="pane" style="overflow: hidden"><div style="height: 110px; background: var(--v-accent)"></div><div style="padding: 12px 14px"><div style="font-size: 15px; font-weight: 600">Champagne Gold</div><div class="tk">#C7A66D · --v-accent</div><div style="margin-top: 4px; font-size: 12px; color: var(--v-text-subtle)">Hairlines and decoration only</div></div></div>
+      <div class="pane" style="overflow: hidden"><div style="height: 110px; background: var(--v-secondary)"></div><div style="padding: 12px 14px"><div style="font-size: 15px; font-weight: 600">Cream</div><div class="tk">#E9DFCC · --v-secondary</div><div style="margin-top: 4px; font-size: 12px; color: var(--v-text-subtle)">Chips, icon wells, alt panels</div></div></div>
+      <div class="pane" style="overflow: hidden"><div style="height: 110px; background: var(--v-text)"></div><div style="padding: 12px 14px"><div style="font-size: 15px; font-weight: 600">Charcoal</div><div class="tk">#222320 · --v-text</div><div style="margin-top: 4px; font-size: 12px; color: var(--v-text-subtle)">Headings and body text</div></div></div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; align-items: start">
+      <div class="pane" style="padding: 16px 20px">
+        <div style="font-size: 12px; font-weight: 600; letter-spacing: 0.14em; color: var(--v-accent-ink); padding-bottom: 4px">DERIVED TOKENS · CONTRAST ON IVORY</div>
+        <div class="row"><span class="sw" style="background: var(--v-text-muted)"></span><span class="tk">--v-text-muted</span><span class="tk">#4E4F49</span><span>Secondary text</span><b>7.6:1</b></div>
+        <div class="row"><span class="sw" style="background: var(--v-text-subtle)"></span><span class="tk">--v-text-subtle</span><span class="tk">#5F6058</span><span>Captions, meta, timestamps</span><b>5.9:1</b></div>
+        <div class="row"><span class="sw" style="background: var(--v-accent-ink)"></span><span class="tk">--v-accent-ink</span><span class="tk">#6E5222</span><span>Small gold text: eyebrows, badges</span><b>6.1:1</b></div>
+        <div class="row"><span class="sw" style="background: var(--v-accent-deep)"></span><span class="tk">--v-accent-deep</span><span class="tk">#9A7B42</span><span>Large ornaments, “&amp;”, icons</span><b>3.6:1</b></div>
+        <div class="row"><span class="sw" style="background: var(--v-on-primary)"></span><span class="tk">--v-on-primary</span><span class="tk">#F7F3E9</span><span>Text on Dark Olive</span><b>10.9:1</b></div>
+        <div class="row"><span class="sw" style="background: var(--v-surface)"></span><span class="tk">--v-surface</span><span class="tk">#FFFDF8</span><span>Inputs and solid cards</span><b>—</b></div>
+        <div class="row" style="border-bottom: 0"><span class="sw" style="background: var(--v-danger)"></span><span class="tk">--v-danger / -warning</span><span class="tk">#9E3B26</span><span>Errors, failed uploads; warnings #8E6214</span><b>6.2:1</b></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <div class="pane" style="padding: 16px 20px; display: flex; flex-direction: column; gap: 8px">
+          <div style="font-size: 12px; font-weight: 600; letter-spacing: 0.14em; color: var(--v-accent-ink)">GLASS RECIPE</div>
+          <div style="font-size: 13px; line-height: 1.5; color: var(--v-text-muted)"><span class="tk">--v-glass</span> Ivory 86% panes · <span class="tk">--v-glass-border</span> white hairline · <span class="tk">--v-shadow</span> soft olive shadow · <span class="tk">--v-veil</span> Ivory 68% over the pre-blurred photo. Real blur only on fixed chrome with <span class="tk">--v-glass-live</span>.</div>
+        </div>
+        <div class="pane" style="padding: 16px 20px; display: flex; flex-direction: column; gap: 10px">
+          <div style="font-size: 12px; font-weight: 600; letter-spacing: 0.14em; color: var(--v-accent-ink)">WEDDING THEMES · NOT BRAND</div>
+          <div style="font-size: 13px; line-height: 1.45; color: var(--v-text-muted)">Couples pick a theme for their invitation. It never changes Vowed's own screens.</div>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+            <div style="padding: 10px; border-radius: 12px; background: #DCE5D6"><div style="font-size: 13px; font-weight: 600; color: #2E4A2B">Glasshouse</div><div style="font-size: 11px; color: #2E4A2B">Greenery &amp; glass</div></div>
+            <div style="padding: 10px; border-radius: 12px; background: #F4E3E7"><div style="font-size: 13px; font-weight: 600; color: #7A3E5B">Rose</div><div style="font-size: 11px; color: #7A3E5B">Dusty rose</div></div>
+            <div style="padding: 10px; border-radius: 12px; background: #EFE6D3"><div style="font-size: 13px; font-weight: 600; color: #303B2D">Ivory</div><div style="font-size: 11px; color: #303B2D">Vowed classic</div></div>
+          </div>
+        </div>
+        <div class="pane" style="padding: 16px 20px; font-size: 13px; line-height: 1.5; color: var(--v-text-muted)"><b style="color: var(--v-text)">Outdoor readability:</b> guest body text ≥ 15 px in Charcoal, glass behind text ≥ 86% opaque, gold never used for small text.</div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1500,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

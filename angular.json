@@ -58,6 +58,31 @@
                   "with": "src/environments/environment.development.ts"
                 }
               ]
+            },
+            "demo": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "650kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "6kB",
+                  "maximumError": "8kB"
+                }
+              ],
+              "outputHashing": "all",
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.demo.ts"
+                },
+                {
+                  "replace": "src/app/core/demo/demo-providers.ts",
+                  "with": "src/app/core/demo/demo-providers.demo.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -70,6 +95,9 @@
             },
             "development": {
               "buildTarget": "vowed:build:development"
+            },
+            "demo": {
+              "buildTarget": "vowed:build:demo"
             }
           },
           "defaultConfiguration": "development"

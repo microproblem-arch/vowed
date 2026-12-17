@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vowed homepage</title>
+<link rel="stylesheet" href="../../vowed-tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--v-text)}
+a{color:var(--v-text)}a:hover{color:var(--v-accent-ink)}
+button,input,textarea,select{font-family:inherit}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--v-accent);outline-offset:1px}
+.pane{background:var(--v-glass);border:1px solid var(--v-glass-border);border-radius:20px;box-shadow:var(--v-shadow)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 18px;border-radius:22px;font-size:14px;font-weight:600;text-decoration:none;border:0;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.dark{background:var(--v-primary);color:var(--v-on-primary)}.green{background:var(--v-primary);color:var(--v-on-primary)}.line{background:var(--v-surface);color:var(--v-text);border:1px solid rgba(48,59,45,.16)}
+.eb{font-size:12px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--v-accent-ink)}
+.serif{font-family:'Cormorant Garamond',Georgia,serif}
+.nav{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:12px;font-size:14px;text-decoration:none;color:var(--v-text)}
+.on{background:var(--v-primary);color:var(--v-on-primary);font-weight:600}
+.sample{display:inline-block;padding:3px 8px;border-radius:6px;background:var(--v-accent-soft);color:var(--v-accent-ink);font-size:11px;font-weight:600;letter-spacing:.04em}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 4710px; background: var(--v-bg); color: var(--v-text)">
+  <section style="position: relative; overflow: hidden">
+    <img src="../../assets/venue-blur.webp" alt="" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+    <div aria-hidden="true" style="position: absolute; inset: 0; background: var(--v-veil)"></div>
+    <div aria-hidden="true" style="position: absolute; inset: 0; background-image: repeating-linear-gradient(90deg, rgba(48,59,45,0.08) 0 1px, transparent 1px 160px)"></div>
+    <header style="position: relative; width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 32px; box-sizing: border-box; padding-top: 18px; padding-bottom: 18px">
+      <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding: 10px 12px 10px 22px; border-radius: 999px; background: var(--v-glass-live); border: 1px solid rgba(255,255,255,0.85); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px)">
+        <div class="serif" style="font-size: 28px; font-weight: 600">Vowed</div>
+        <nav style="display: flex; flex-wrap: wrap; gap: 4px; font-size: 14px"><a href="#" style="padding: 12px; text-decoration: none">How it works</a><a href="#" style="padding: 12px; text-decoration: none">Features</a><a href="#" style="padding: 12px; text-decoration: none">Themes</a><a href="#" style="padding: 12px; text-decoration: none">Packages</a><a href="#" style="padding: 12px; text-decoration: none">FAQ</a></nav>
+        <div style="display: flex; gap: 8px; align-items: center"><span style="display: flex; padding: 3px; border-radius: 999px; background: rgba(48,59,45,0.08); font-size: 12px; font-weight: 600"><span style="padding: 7px 10px; border-radius: 999px; background: var(--v-primary); color: var(--v-on-primary)">BM</span><span style="padding: 7px 10px">EN</span></span><a href="#" class="btn line">Log in</a><a href="#" class="btn dark">Enquire</a></div>
+      </div>
+    </header>
+    <div style="position: relative; width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 32px; box-sizing: border-box; padding-top: 40px; padding-bottom: 80px; display: flex; flex-wrap: wrap; gap: 40px; align-items: center">
+      <div style="flex: 1 1 460px; display: flex; flex-direction: column; gap: 22px">
+        <div style="align-self: flex-start; padding: 8px 14px; border-radius: 999px; background: var(--v-glass); font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--v-primary)">Wedding guest photography &amp; memories</div>
+        <h1 class="serif" style="margin: 0; font-weight: 500; font-size: 72px; line-height: 1.0">Every guest's view of your day, <span style="font-style: italic; color: var(--v-primary)">in one album.</span></h1>
+        <p style="margin: 0; font-size: 18px; line-height: 1.55; color: var(--v-text); max-width: 540px">Vowed gives your wedding a digital invitation, a QR code for every table and a camera in every guest's phone. Photos and wishes arrive in your private album. No app to install.</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px"><a href="#" class="btn dark" style="height: 54px; padding: 0 26px; font-size: 15px">Enquire with Dua Dara</a><a href="#" class="btn line" style="height: 54px; padding: 0 26px; font-size: 15px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>View wedding demo</a></div>
+      </div>
+      <div style="position: relative; flex: 1 1 380px; min-height: 560px; display: flex; justify-content: center; align-items: center">
+        <div style="position: absolute; left: 0; top: 70px; width: 190px; padding: 12px; border-radius: 20px; background: var(--v-glass); border: 1px solid rgba(255,255,255,0.85); box-shadow: 0 16px 40px rgba(48,59,45,0.15); transform: rotate(-5deg)">
+          <div style="height: 150px; border-radius: 80px 80px 8px 8px; overflow: hidden; border: 3px solid var(--v-primary)"><img src="../../assets/sample-photo-d.webp" alt="Groom seated in white baju Melayu with smiling friends around him" style="width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 30%"></div>
+          <div class="serif" style="margin-top: 8px; text-align: center; font-size: 18px; font-style: italic">Digital invitation</div>
+        </div>
+        <div style="position: relative; width: 270px; height: 540px; border-radius: 40px; border: 9px solid var(--v-primary); background: var(--v-bg); overflow: hidden; box-sizing: border-box; box-shadow: 0 30px 70px rgba(48,59,45,0.25)">
+          <div style="padding: 18px 14px; display: flex; flex-direction: column; gap: 10px">
+            <div style="display: flex; justify-content: space-between; align-items: center"><span class="serif" style="font-size: 17px; font-style: italic">[Bride] &amp; [Groom]</span><span class="chip" style="background: var(--v-danger-soft); color: var(--v-danger); font-size: 10px">● LIVE</span></div>
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px"><img src="../../assets/sample-photo-a.webp" alt="Bride and friends in white hijab laughing together under a floral arch" style="width: 100%; height: 72px; font-size: 10px; display: block; object-fit: cover; object-position: 60% 25%"><img src="../../assets/sample-photo-d.webp" alt="Groom seated in white baju Melayu with smiling friends around him" style="width: 100%; height: 72px; font-size: 10px; display: block; object-fit: cover; object-position: 50% 30%"><img src="../../assets/sample-photo-b.webp" alt="Bride speaking into a microphone as her friends laugh" style="width: 100%; height: 72px; font-size: 10px; display: block; object-fit: cover; object-position: 50% 30%"><img src="../../assets/sample-photo-d.webp" alt="Groom seated in white baju Melayu with smiling friends around him" style="width: 100%; height: 72px; font-size: 10px; display: block; object-fit: cover; object-position: 50% 35%"><img src="../../assets/sample-photo-c.webp" alt="Bride cutting the wedding cake with cheering friends" style="width: 100%; height: 72px; font-size: 10px; display: block; object-fit: cover; object-position: 50% 30%"><img src="../../assets/sample-photo-a.webp" alt="Bride and friends in white hijab laughing together under a floral arch" style="width: 100%; height: 72px; font-size: 10px; display: block; object-fit: cover; object-position: 20% 60%"><img src="../../assets/sample-photo-b.webp" alt="Bride speaking into a microphone as her friends laugh" style="width: 100%; height: 72px; font-size: 10px; display: block; object-fit: cover; object-position: 45% 30%"><img src="../../assets/sample-photo-c.webp" alt="Bride cutting the wedding cake with cheering friends" style="width: 100%; height: 72px; font-size: 10px; display: block; object-fit: cover; object-position: 85% 30%"><img src="../../assets/sample-photo-a.webp" alt="Bride and friends in white hijab laughing together under a floral arch" style="width: 100%; height: 72px; font-size: 10px; display: block; object-fit: cover; object-position: 85% 40%"></div>
+            <div style="padding: 10px 12px; border-radius: 12px; background: var(--v-primary); color: var(--v-on-primary); font-size: 12px; font-weight: 600">[Guest] just shared a photo</div>
+            <div style="font-size: 12px; color: var(--v-text-muted)"><b>[n]</b> photos · <b>[n]</b> wishes</div>
+          </div>
+        </div>
+        <div style="position: absolute; right: 0; bottom: 70px; width: 200px; padding: 16px; border-radius: 20px; background: var(--v-glass); border: 1px solid rgba(255,255,255,0.85); box-shadow: 0 16px 40px rgba(48,59,45,0.15); transform: rotate(4deg)">
+          <div class="serif" style="font-size: 17px; font-style: italic; line-height: 1.35">“[A guest's wish for the couple]”</div>
+          <div style="margin-top: 8px; font-size: 12px; color: var(--v-text-subtle)">— [Guest name]</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+  <section style="padding-top: 88px; padding-bottom: 24px; overflow: hidden">
+    <div style="width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 32px; box-sizing: border-box; text-align: center">
+      <div class="eb" style="color: var(--v-primary)">From a sample album</div>
+      <h2 class="serif" style="margin: 8px 0 0; font-weight: 500; font-size: 48px">Seen through <span style="font-style: italic; color: var(--v-primary)">your guests' eyes</span></h2>
+      <p style="margin: 10px auto 0; max-width: 560px; font-size: 16px; line-height: 1.55; color: var(--v-text-muted)">The selfies, the laughter and the family photos your photographer never sees.</p>
+    </div>
+    <div style="margin-top: 44px; display: flex; justify-content: center; gap: 28px; padding: 20px 0">
+      <div style="flex: 0 0 200px; padding: 12px 12px 14px; background: var(--v-surface); border-radius: 6px; box-shadow: 0 14px 32px rgba(48,59,45,0.16); transform: rotate(-4deg)"><img src="../../assets/sample-photo-a.webp" alt="Bride and friends in white hijab laughing together under a floral arch" style="width: 100%; height: 220px; border-radius: 2px; display: block; object-fit: cover; object-position: 50% 30%"><div class="serif" style="margin-top: 10px; text-align: center; font-style: italic; font-size: 20px">[Guest name]</div></div><div style="flex: 0 0 200px; padding: 12px 12px 14px; background: var(--v-surface); border-radius: 6px; box-shadow: 0 14px 32px rgba(48,59,45,0.16); transform: rotate(3deg)"><img src="../../assets/sample-photo-b.webp" alt="Bride speaking into a microphone as her friends laugh" style="width: 100%; height: 220px; border-radius: 2px; display: block; object-fit: cover; object-position: 70% 40%"><div class="serif" style="margin-top: 10px; text-align: center; font-style: italic; font-size: 20px">[Guest name]</div></div><div style="flex: 0 0 200px; padding: 12px 12px 14px; background: var(--v-surface); border-radius: 6px; box-shadow: 0 14px 32px rgba(48,59,45,0.16); transform: rotate(-2deg)"><img src="../../assets/sample-photo-d.webp" alt="Groom seated in white baju Melayu with smiling friends around him" style="width: 100%; height: 220px; border-radius: 2px; display: block; object-fit: cover; object-position: 50% 40%"><div class="serif" style="margin-top: 10px; text-align: center; font-style: italic; font-size: 20px">[Guest name]</div></div><div style="flex: 0 0 200px; padding: 12px 12px 14px; background: var(--v-surface); border-radius: 6px; box-shadow: 0 14px 32px rgba(48,59,45,0.16); transform: rotate(4deg)"><img src="../../assets/sample-photo-c.webp" alt="Bride cutting the wedding cake with cheering friends" style="width: 100%; height: 220px; border-radius: 2px; display: block; object-fit: cover; object-position: 50% 35%"><div class="serif" style="margin-top: 10px; text-align: center; font-style: italic; font-size: 20px">[Guest name]</div></div><div style="flex: 0 0 200px; padding: 12px 12px 14px; background: var(--v-surface); border-radius: 6px; box-shadow: 0 14px 32px rgba(48,59,45,0.16); transform: rotate(-3deg)"><img src="../../assets/sample-photo-b.webp" alt="Bride speaking into a microphone as her friends laugh" style="width: 100%; height: 220px; border-radius: 2px; display: block; object-fit: cover; object-position: 10% 40%"><div class="serif" style="margin-top: 10px; text-align: center; font-style: italic; font-size: 20px">[Guest name]</div></div>
+    </div>
+  </section>
+  <section style="width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 32px; box-sizing: border-box; padding-top: 72px; padding-bottom: 40px">
+    <div class="eb" style="color: var(--v-primary)">How it works</div>
+    <h2 class="serif" style="margin: 8px 0 40px; font-weight: 500; font-size: 48px">From invitation <span style="font-style: italic; color: var(--v-primary)">to keepsake</span></h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 28px">
+      <div style="display: flex; flex-direction: column; gap: 10px"><div class="serif" style="width: 52px; height: 52px; border-radius: 26px; border: 2px solid var(--v-accent); color: var(--v-primary); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 600">1</div><div style="font-size: 16px; font-weight: 600">Create your event</div><div style="font-size: 14px; line-height: 1.5; color: var(--v-text-muted)">Dua Dara sets up your account. You add the wedding details.</div></div>
+      <div style="display: flex; flex-direction: column; gap: 10px"><div class="serif" style="width: 52px; height: 52px; border-radius: 26px; border: 2px solid var(--v-accent); color: var(--v-primary); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 600">2</div><div style="font-size: 16px; font-weight: 600">Share the invitation</div><div style="font-size: 14px; line-height: 1.5; color: var(--v-text-muted)">Send the link or print the QR code for each table.</div></div>
+      <div style="display: flex; flex-direction: column; gap: 10px"><div class="serif" style="width: 52px; height: 52px; border-radius: 26px; border: 2px solid var(--v-accent); color: var(--v-primary); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 600">3</div><div style="font-size: 16px; font-weight: 600">Guests capture</div><div style="font-size: 14px; line-height: 1.5; color: var(--v-text-muted)">They open the camera in their browser. No app, no sign-up.</div></div>
+      <div style="display: flex; flex-direction: column; gap: 10px"><div class="serif" style="width: 52px; height: 52px; border-radius: 26px; border: 2px solid var(--v-accent); color: var(--v-primary); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 600">4</div><div style="font-size: 16px; font-weight: 600">Memories upload</div><div style="font-size: 14px; line-height: 1.5; color: var(--v-text-muted)">Photos and wishes arrive in your private album.</div></div>
+      <div style="display: flex; flex-direction: column; gap: 10px"><div class="serif" style="width: 52px; height: 52px; border-radius: 26px; border: 2px solid var(--v-accent); color: var(--v-primary); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 600">5</div><div style="font-size: 16px; font-weight: 600">Keep them</div><div style="font-size: 14px; line-height: 1.5; color: var(--v-text-muted)">Download your wedding memories after the day.</div></div>
+    </div>
+  </section>
+
+  <section style="width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 32px; box-sizing: border-box; padding-top: 72px; padding-bottom: 40px">
+    <div class="eb" style="color: var(--v-primary)">Features</div>
+    <h2 class="serif" style="margin: 8px 0 32px; font-weight: 500; font-size: 48px">Everything for guest memories</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px">
+      <div class="pane" style="padding: 22px; display: flex; flex-direction: column; gap: 10px"><span style="width: 44px; height: 44px; border-radius: 22px; background: var(--v-secondary); color: var(--v-primary); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"></path><path d="M4 7l8 6 8-6"></path></svg></span><div style="font-size: 16px; font-weight: 600">Digital invitation</div><div style="font-size: 14px; line-height: 1.5; color: var(--v-text-muted)">A themed invitation page in Bahasa Melayu or English.</div></div>
+      <div class="pane" style="padding: 22px; display: flex; flex-direction: column; gap: 10px"><span style="width: 44px; height: 44px; border-radius: 22px; background: var(--v-secondary); color: var(--v-primary); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14v2"></path></svg></span><div style="font-size: 16px; font-weight: 600">QR code sharing</div><div style="font-size: 14px; line-height: 1.5; color: var(--v-text-muted)">One link and one QR code for every table.</div></div>
+      <div class="pane" style="padding: 22px; display: flex; flex-direction: column; gap: 10px"><span style="width: 44px; height: 44px; border-radius: 22px; background: var(--v-secondary); color: var(--v-primary); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg></span><div style="font-size: 16px; font-weight: 600">Guest camera</div><div style="font-size: 14px; line-height: 1.5; color: var(--v-text-muted)">Guests shoot straight from their phone browser.</div></div>
+      <div class="pane" style="padding: 22px; display: flex; flex-direction: column; gap: 10px"><span style="width: 44px; height: 44px; border-radius: 22px; background: var(--v-secondary); color: var(--v-primary); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="9" cy="9" r="2"></circle><path d="M21 15l-5-5L5 21"></path></svg></span><div style="font-size: 16px; font-weight: 600">Photo filters</div><div style="font-size: 14px; line-height: 1.5; color: var(--v-text-muted)">A few gentle filters before each upload.</div></div>
+      <div class="pane" style="padding: 22px; display: flex; flex-direction: column; gap: 10px"><span style="width: 44px; height: 44px; border-radius: 22px; background: var(--v-secondary); color: var(--v-primary); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg></span><div style="font-size: 16px; font-weight: 600">Wedding album</div><div style="font-size: 14px; line-height: 1.5; color: var(--v-text-muted)">Every guest photo in one private album.</div></div>
+      <div class="pane" style="padding: 22px; display: flex; flex-direction: column; gap: 10px"><span style="width: 44px; height: 44px; border-radius: 22px; background: var(--v-secondary); color: var(--v-primary); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l8.8 8.8 8.8-8.8a5.5 5.5 0 0 0 0-7.8z"></path></svg></span><div style="font-size: 16px; font-weight: 600">Guest wishes</div><div style="font-size: 14px; line-height: 1.5; color: var(--v-text-muted)">Written doa and notes, kept with the photos.</div></div>
+      <div class="pane" style="padding: 22px; display: flex; flex-direction: column; gap: 10px"><span style="width: 44px; height: 44px; border-radius: 22px; background: var(--v-secondary); color: var(--v-primary); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M7 10l5 5 5-5M12 15V3"></path></svg></span><div style="font-size: 16px; font-weight: 600">Secure downloads</div><div style="font-size: 14px; line-height: 1.5; color: var(--v-text-muted)">Download your memories when you are ready.</div></div>
+      <div class="pane" style="padding: 22px; display: flex; flex-direction: column; gap: 10px"><span style="width: 44px; height: 44px; border-radius: 22px; background: var(--v-secondary); color: var(--v-primary); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"></path></svg></span><div style="font-size: 16px; font-weight: 600">No app to install</div><div style="font-size: 14px; line-height: 1.5; color: var(--v-text-muted)">Works in any modern phone browser.</div></div>
+    </div>
+  </section>
+
+  <section style="width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 32px; box-sizing: border-box; padding-top: 72px; padding-bottom: 40px">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 28px"><div><div class="eb" style="color: var(--v-primary)">Themes</div><h2 class="serif" style="margin: 8px 0 0; font-weight: 500; font-size: 48px">Invitation themes</h2></div><span class="sample">Sample themes</span></div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px">
+      <div class="pane" style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="height: 220px; border-radius: 14px; background: #DCE5D6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px">
+        <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.2em; color: #2E4A2B">WALIMATULURUS</div>
+        <div class="serif" style="font-size: 32px; font-weight: 500; color: #222320">[Bride] <span style="font-style: italic; color: #2E4A2B">&amp;</span> [Groom]</div>
+        <div style="width: 80px; height: 1px; background: #2E4A2B"></div>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center"><div><div style="font-size: 16px; font-weight: 600">Glasshouse</div><div style="font-size: 13px; color: var(--v-text-subtle)">Greenery &amp; glass · BM / EN</div></div><a href="#" class="btn line" style="height: 44px">Preview</a></div>
+    </div>
+      <div class="pane" style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="height: 220px; border-radius: 14px; background: #F4E3E7; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px">
+        <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.2em; color: #7A3E5B">WALIMATULURUS</div>
+        <div class="serif" style="font-size: 32px; font-weight: 500; color: #222320">[Bride] <span style="font-style: italic; color: #7A3E5B">&amp;</span> [Groom]</div>
+        <div style="width: 80px; height: 1px; background: #7A3E5B"></div>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center"><div><div style="font-size: 16px; font-weight: 600">Rose</div><div style="font-size: 13px; color: var(--v-text-subtle)">Dusty rose &amp; champagne · BM / EN</div></div><a href="#" class="btn line" style="height: 44px">Preview</a></div>
+    </div>
+      <div class="pane" style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="height: 220px; border-radius: 14px; background: #EFE6D3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px">
+        <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.2em; color: #303B2D">WALIMATULURUS</div>
+        <div class="serif" style="font-size: 32px; font-weight: 500; color: #222320">[Bride] <span style="font-style: italic; color: #303B2D">&amp;</span> [Groom]</div>
+        <div style="width: 80px; height: 1px; background: #303B2D"></div>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center"><div><div style="font-size: 16px; font-weight: 600">Ivory</div><div style="font-size: 13px; color: var(--v-text-subtle)">Vowed classic · olive &amp; gold · BM / EN</div></div><a href="#" class="btn line" style="height: 44px">Preview</a></div>
+    </div>
+    </div>
+  </section>
+
+  <section style="width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 32px; box-sizing: border-box; padding-top: 72px; padding-bottom: 40px">
+    <div class="pane" style="padding: 40px; display: flex; flex-wrap: wrap; gap: 40px; background: var(--v-secondary)">
+      <div style="flex: 1 1 380px; display: flex; flex-direction: column; gap: 14px">
+        <div class="eb" style="color: var(--v-primary)">Packages</div>
+        <h2 class="serif" style="margin: 0; font-weight: 500; font-size: 44px">Tailored to your wedding</h2>
+        <p style="margin: 0; font-size: 16px; line-height: 1.55; color: var(--v-text-muted)">Tell us your date and how many guests you expect. We’ll recommend a package for each event, whether a nikah, sanding or tandang, each with its own guest capacity.</p>
+        <a href="#" class="btn dark" style="align-self: flex-start; height: 52px; padding: 0 24px">Enquire on WhatsApp</a>
+      </div>
+      <div style="flex: 1 1 380px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+        <div class="pane" style="padding: 18px; background: var(--v-surface)"><div style="font-size: 13px; color: var(--v-text-subtle)">Guest capacity</div><div class="serif" style="font-size: 26px; font-weight: 600">[To be confirmed]</div></div>
+        <div class="pane" style="padding: 18px; background: var(--v-surface)"><div style="font-size: 13px; color: var(--v-text-subtle)">Photos per guest</div><div class="serif" style="font-size: 26px; font-weight: 600">[To be confirmed]</div></div>
+        <div class="pane" style="padding: 18px; background: var(--v-surface); grid-column: span 2; font-size: 14px; line-height: 1.9">✓ Digital invitation &nbsp; ✓ QR code &nbsp; ✓ Guest camera &amp; filters<br>✓ Private album &nbsp; ✓ Guest wishes &nbsp; ✓ Downloads</div>
+      </div>
+    </div>
+  </section>
+
+  <section style="width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 32px; box-sizing: border-box; padding-top: 72px; padding-bottom: 40px; display: flex; flex-wrap: wrap; gap: 40px">
+    <div style="flex: 1 1 300px"><div class="eb" style="color: var(--v-primary)">FAQ</div><h2 class="serif" style="margin: 8px 0 0; font-weight: 500; font-size: 48px">Questions <span style="font-style: italic; color: var(--v-primary)">couples ask</span></h2></div>
+    <div style="flex: 2 1 560px">
+      <div style="border-bottom: 1px solid rgba(48,59,45,0.12)"><div style="display: flex; justify-content: space-between; align-items: center; min-height: 56px; font-size: 16px; font-weight: 600">How does Vowed work?<span style="font-size: 22px; font-weight: 400">−</span></div><div style="padding: 0 0 16px; font-size: 15px; line-height: 1.55; color: var(--v-text-muted)">Guests scan the QR code or open the link, enter their name, and take or upload photos in the browser. Everything goes to your private album.</div></div>
+      <div style="border-bottom: 1px solid rgba(48,59,45,0.12)"><div style="display: flex; justify-content: space-between; align-items: center; min-height: 56px; font-size: 16px; font-weight: 600">Do guests need to register?<span style="font-size: 22px; font-weight: 400">+</span></div></div>
+      <div style="border-bottom: 1px solid rgba(48,59,45,0.12)"><div style="display: flex; justify-content: space-between; align-items: center; min-height: 56px; font-size: 16px; font-weight: 600">Which phones are supported?<span style="font-size: 22px; font-weight: 400">+</span></div></div>
+      <div style="border-bottom: 1px solid rgba(48,59,45,0.12)"><div style="display: flex; justify-content: space-between; align-items: center; min-height: 56px; font-size: 16px; font-weight: 600">How are photos uploaded?<span style="font-size: 22px; font-weight: 400">+</span></div></div>
+      <div style="border-bottom: 1px solid rgba(48,59,45,0.12)"><div style="display: flex; justify-content: space-between; align-items: center; min-height: 56px; font-size: 16px; font-weight: 600">Who can see the wedding album?<span style="font-size: 22px; font-weight: 400">+</span></div></div>
+      <div style="border-bottom: 1px solid rgba(48,59,45,0.12)"><div style="display: flex; justify-content: space-between; align-items: center; min-height: 56px; font-size: 16px; font-weight: 600">How long are photos stored?<span style="font-size: 22px; font-weight: 400">+</span></div></div>
+      <div style="border-bottom: 1px solid rgba(48,59,45,0.12)"><div style="display: flex; justify-content: space-between; align-items: center; min-height: 56px; font-size: 16px; font-weight: 600">How do we get support?<span style="font-size: 22px; font-weight: 400">+</span></div></div>
+    </div>
+  </section>
+
+  <section style="position: relative; overflow: hidden; margin-top: 72px">
+    <img src="../../assets/venue.webp" alt="" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+    <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(48,59,45,0.4)"></div>
+    <div style="position: relative; width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 32px; box-sizing: border-box; padding-top: 110px; padding-bottom: 110px; display: flex; justify-content: center">
+      <div style="max-width: 680px; padding: 44px; border-radius: 28px; background: var(--v-glass); text-align: center; display: flex; flex-direction: column; gap: 16px; align-items: center">
+        <h2 class="serif" style="margin: 0; font-weight: 500; font-size: 48px; line-height: 1.05">Let your guests <span style="font-style: italic; color: var(--v-primary)">capture the day</span></h2>
+        <p style="margin: 0; font-size: 16px; line-height: 1.55; color: var(--v-text-muted)">A digital invitation, a camera for every guest and one album to keep.</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: center"><a href="#" class="btn dark" style="height: 52px; padding: 0 24px">Contact Dua Dara</a><a href="#" class="btn line" style="height: 52px; padding: 0 24px">View demo</a></div>
+      </div>
+    </div>
+  </section>
+
+  <footer style="background: var(--v-primary); color: var(--v-on-primary)">
+    <div style="width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 32px; box-sizing: border-box; padding-top: 48px; padding-bottom: 32px; display: flex; flex-wrap: wrap; gap: 40px; justify-content: space-between">
+      <div style="flex: 1 1 260px"><div class="serif" style="font-size: 30px; font-weight: 600">Vowed</div><p style="margin: 8px 0 0; font-size: 14px; line-height: 1.6; color: var(--v-on-primary-muted)">Wedding guest photography and digital memories, by Dua Dara.</p></div>
+      <div style="display: flex; flex-direction: column; gap: 4px; font-size: 14px"><b style="margin-bottom: 6px">Explore</b><a href="#" style="color: var(--v-on-primary-muted); padding: 4px 0">How it works</a><a href="#" style="color: var(--v-on-primary-muted); padding: 4px 0">Themes</a><a href="#" style="color: var(--v-on-primary-muted); padding: 4px 0">Packages</a><a href="#" style="color: var(--v-on-primary-muted); padding: 4px 0">FAQ</a></div>
+      <div style="display: flex; flex-direction: column; gap: 4px; font-size: 14px"><b style="margin-bottom: 6px">Contact</b><span style="color: var(--v-on-primary-muted); padding: 4px 0">[WhatsApp number]</span><span style="color: var(--v-on-primary-muted); padding: 4px 0">[Email address]</span></div>
+    </div>
+    <div style="width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 32px; box-sizing: border-box; padding-top: 16px; padding-bottom: 24px; border-top: 1px solid rgba(247,243,233,0.15); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--v-on-primary-muted)"><span>© 2026 Dua Dara · Vowed</span><span><a href="#" style="color: var(--v-on-primary-muted)">Privacy policy</a> · <a href="#" style="color: var(--v-on-primary-muted)">Terms &amp; conditions</a></span></div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":4710}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

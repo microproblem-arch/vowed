@@ -2,7 +2,9 @@
   <div class="page-heading">
     <h1 id="customers-title">Customers</h1>
     @if (!creating()) {
-      <button class="vowed-button" type="button" (click)="openCreateForm()">Create customer</button>
+      <button class="vw-btn vw-btn--primary" type="button" (click)="openCreateForm()">
+        Create customer
+      </button>
     }
   </div>
 
@@ -111,7 +113,7 @@
 
     <nav class="pagination" aria-label="Customer pages">
       <button
-        class="vowed-button vowed-button--outline"
+        class="vw-btn vw-btn--line"
         type="button"
         [disabled]="pageIndex() === 0"
         (click)="loadPage(pageIndex() - 1)"
@@ -120,7 +122,7 @@
       </button>
       <span>Page {{ pageIndex() + 1 }}</span>
       <button
-        class="vowed-button vowed-button--outline"
+        class="vw-btn vw-btn--line"
         type="button"
         [disabled]="!current.page.hasNextPage"
         (click)="loadPage(pageIndex() + 1)"

@@ -15,6 +15,7 @@ describe('Vowed application routes', () => {
   beforeEach(() => {
     authState = signal<ReadyAuthState>({ status: 'signed-out' });
     signOut.mockReset();
+    localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
@@ -38,19 +39,40 @@ describe('Vowed application routes', () => {
     });
   });
 
-  it('opens the public homepage with a link to the existing guest demo', async () => {
+  it('opens the public homepage with a link to the sample wedding invitation', async () => {
     const harness = await RouterTestingHarness.create('/');
     const view = harness.routeNativeElement;
 
-    expect(view?.querySelector('h1')?.textContent).toContain('Your wedding');
-    expect(view?.querySelector('a[href="/e/najwa-farhan/guest"]')).toBeTruthy();
+    expect(view?.querySelector('h1')?.textContent).toContain('in one album.');
+    expect(view?.querySelector('a[href="/e/najwa-farhan"]')).toBeTruthy();
+  });
+
+  it('opens the public site in English and switches it to Bahasa Melayu', async () => {
+    const harness = await RouterTestingHarness.create('/');
+    const view = harness.routeNativeElement;
+    const malay = view?.querySelector<HTMLButtonElement>('app-language-switch button[lang="ms"]');
+
+    expect(view?.querySelector('.public-layout nav a')?.textContent?.trim()).toBe('How it works');
+
+    malay?.click();
+    await harness.fixture.whenStable();
+
+    expect(view?.querySelector('h1')?.textContent).toContain('dalam satu album.');
+    expect(view?.querySelector('.public-layout nav a')?.textContent?.trim()).toBe(
+      'Cara ia berfungsi',
+    );
   });
 
   it.each<[string, string, string, string, PortalRole]>([
     ['/admin', '/admin/dashboard', 'Admin portal', 'Dashboard', 'ADMIN'],
     ['/admin/events', '/admin/events', 'Admin portal', 'Events', 'ADMIN'],
-    ['/couple', '/couple/dashboard', 'Couple portal', 'Dashboard', 'COUPLE'],
+    ['/admin/settings', '/admin/settings', 'Admin portal', 'Settings', 'ADMIN'],
+    ['/couple/events', '/couple/events', 'Couple portal', 'My events', 'COUPLE'],
+    ['/couple/event', '/couple/event', 'Couple portal', 'Event details', 'COUPLE'],
+    ['/couple/album', '/couple/album', 'Couple portal', 'Guest album', 'COUPLE'],
     ['/couple/wishes', '/couple/wishes', 'Couple portal', 'Guest wishes', 'COUPLE'],
+    ['/couple/downloads', '/couple/downloads', 'Couple portal', 'Downloads', 'COUPLE'],
+    ['/couple/settings', '/couple/settings', 'Couple portal', 'Event settings', 'COUPLE'],
   ])(
     'opens %s with the correct portal navigation',
     async (url, resolvedUrl, portal, title, role) => {
@@ -65,31 +87,107 @@ describe('Vowed application routes', () => {
           ?.querySelector(`nav[aria-label="${portal}"] [aria-current="page"]`)
           ?.textContent?.trim(),
       ).toBe(title);
-      expect(view?.textContent).toContain('Layout preview');
+      expect(view?.querySelector('app-sample-badge')).toBeTruthy();
     },
   );
 
-  it.each(['/admin/customers', '/admin/customers/fixture-id'])(
-    'opens %s for an Admin under the Customers navigation item',
+  it.each<[string, string, string]>([
+    ['/couple/invitation', 'Invitation', 'Invitation editor'],
+    ['/couple/account', 'Account settings', 'Account settings'],
+  ])('opens %s under the Couple item "%s"', async (url, navItem, heading) => {
+    authState.set({
+      status: 'authorized',
+      profile: { fullName: 'Couple Fixture', role: 'COUPLE' },
+    });
+    const harness = await RouterTestingHarness.create(url);
+    const view = harness.routeNativeElement;
+
+    expect(TestBed.inject(Router).url).toBe(url);
+    expect(view?.querySelector('h1')?.textContent).toBe(heading);
+    expect(
+      view
+        ?.querySelector('nav[aria-label="Couple portal"] [aria-current="page"]')
+        ?.textContent?.trim(),
+    ).toBe(navItem);
+  });
+
+  it('opens the Couple dashboard, labelled as sample data, for a Couple account', async () => {
+    authState.set({
+      status: 'authorized',
+      profile: { fullName: 'Couple Fixture', role: 'COUPLE' },
+    });
+    const harness = await RouterTestingHarness.create('/couple');
+    const view = harness.routeNativeElement;
+
+    expect(TestBed.inject(Router).url).toBe('/couple/dashboard');
+    expect(view?.querySelector('h1')?.textContent).toContain('walimatulurus');
+    expect(
+      view
+        ?.querySelector('nav[aria-label="Couple portal"] [aria-current="page"]')
+        ?.textContent?.trim(),
+    ).toBe('Dashboard');
+    expect(view?.querySelector('app-sample-badge')).toBeTruthy();
+    expect(view?.querySelector('.vw-eyebrow')?.textContent).toBe('Assalamualaikum, Couple Fixture');
+  });
+
+  it.each([
+    '/admin/customers',
+    '/admin/customers/fixture-id',
+    '/admin/customers/fixture-id/bookings',
+    '/admin/customers/fixture-id/bookings/new',
+  ])('opens %s for an Admin under the Customers navigation item', async (url) => {
+    authState.set({
+      status: 'authorized',
+      profile: { fullName: 'Admin Fixture', role: 'ADMIN' },
+    });
+    const harness = await RouterTestingHarness.create(url);
+    const navigation = harness.routeNativeElement?.querySelector('nav[aria-label="Admin portal"]');
+
+    expect(TestBed.inject(Router).url).toBe(url);
+    expect(navigation?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe(
+      'Customers',
+    );
+    expect(navigation?.textContent).not.toContain('Customer details');
+    expect(navigation?.textContent).not.toContain('Event bookings');
+  });
+
+  it.each<[string, string, string, PortalRole]>([
+    ['/admin/packages', 'Admin portal', 'Packages', 'ADMIN'],
+    ['/admin/packages/classic', 'Admin portal', 'Packages', 'ADMIN'],
+    ['/admin/storage', 'Admin portal', 'Storage monitoring', 'ADMIN'],
+    ['/admin/storage/b2', 'Admin portal', 'Storage monitoring', 'ADMIN'],
+    ['/couple/package', 'Couple portal', 'Package', 'COUPLE'],
+    ['/couple/package/request', 'Couple portal', 'Package', 'COUPLE'],
+    ['/couple/uploads', 'Couple portal', 'Guest uploads', 'COUPLE'],
+  ])(
+    'opens %s, labelled as sample data, under the %s item "%s"',
+    async (url, portal, navItem, role) => {
+      authState.set({ status: 'authorized', profile: { fullName: 'Account Fixture', role } });
+      const harness = await RouterTestingHarness.create(url);
+      const view = harness.routeNativeElement;
+
+      expect(TestBed.inject(Router).url).toBe(url);
+      expect(
+        view
+          ?.querySelector(`nav[aria-label="${portal}"] [aria-current="page"]`)
+          ?.textContent?.trim(),
+      ).toBe(navItem);
+      expect(view?.querySelector('app-sample-badge')).toBeTruthy();
+    },
+  );
+
+  it.each(['/couple/package', '/couple/uploads'])(
+    'never shows storage figures to a Couple on %s',
     async (url) => {
       authState.set({
         status: 'authorized',
-        profile: { fullName: 'Admin Fixture', role: 'ADMIN' },
+        profile: { fullName: 'Couple Fixture', role: 'COUPLE' },
       });
       const harness = await RouterTestingHarness.create(url);
-      const navigation = harness.routeNativeElement?.querySelector(
-        'nav[aria-label="Admin portal"]',
-      );
-
-      expect(TestBed.inject(Router).url).toBe(url);
-      expect(navigation?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe(
-        'Customers',
-      );
-      expect(navigation?.textContent).not.toContain('Customer details');
+      expect(harness.routeNativeElement?.textContent).not.toMatch(/\bGB\b/);
     },
   );
-
-  it.each(['/admin/customers', '/admin/customers/fixture-id', '/couple/wishes'])(
+  it.each(['/admin/customers', '/admin/customers/fixture-id', '/admin/packages', '/couple/wishes'])(
     'sends an anonymous visitor from %s to login',
     async (url) => {
       await RouterTestingHarness.create(url);
@@ -100,7 +198,10 @@ describe('Vowed application routes', () => {
   it.each<[string, PortalRole]>([
     ['/admin/customers', 'COUPLE'],
     ['/admin/customers/fixture-id', 'COUPLE'],
+    ['/admin/packages', 'COUPLE'],
+    ['/admin/storage/b2', 'COUPLE'],
     ['/couple/wishes', 'ADMIN'],
+    ['/couple/package', 'ADMIN'],
   ])('denies cross-role access to %s', async (url, role) => {
     authState.set({ status: 'authorized', profile: { fullName: 'Account Fixture', role } });
     const harness = await RouterTestingHarness.create(url);
@@ -153,18 +254,76 @@ describe('Vowed application routes', () => {
     expect(view?.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Log in');
   });
 
-  it.each([
-    '/e/najwa-farhan',
-    '/e/najwa-farhan/guest',
-    '/e/najwa-farhan/guest/gallery',
-    '/e/najwa-farhan/guest/album',
-    '/e/najwa-farhan/guest/wishes',
-  ])('keeps %s on its own route outside the public layout', async (url) => {
-    const harness = await RouterTestingHarness.create(url);
+  describe('guest journey', () => {
+    async function enterName(harness: RouterTestingHarness, name: string): Promise<void> {
+      const input =
+        harness.routeNativeElement?.querySelector<HTMLInputElement>('input[name="name"]');
+      input!.value = name;
+      input!.dispatchEvent(new Event('input'));
+      harness.routeNativeElement?.querySelector('form')?.dispatchEvent(new Event('submit'));
+      await harness.fixture.whenStable();
+    }
 
-    expect(TestBed.inject(Router).url).toBe(url);
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Najwa & Farhan');
-    expect(harness.routeNativeElement?.querySelector('.public-layout')).toBeNull();
+    it('opens the invitation from the event link, outside the public layout', async () => {
+      const harness = await RouterTestingHarness.create('/e/najwa-farhan');
+      const view = harness.routeNativeElement;
+
+      expect(TestBed.inject(Router).url).toBe('/e/najwa-farhan');
+      expect(view?.querySelector('h1')?.textContent).toMatch(/Najwa\s*&\s*Farhan/);
+      expect(view?.querySelector('a[href="/e/najwa-farhan/name"]')).toBeTruthy();
+      expect(view?.querySelector('.public-layout')).toBeNull();
+    });
+
+    it('shows the not-found page for an unknown event link', async () => {
+      const harness = await RouterTestingHarness.create('/e/no-such-wedding');
+
+      expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Page not found');
+    });
+
+    it.each(['home', 'camera', 'album', 'wish', 'limit-reached'])(
+      'asks for the guest name before opening /e/najwa-farhan/%s',
+      async (page) => {
+        await RouterTestingHarness.create(`/e/najwa-farhan/${page}`);
+        expect(TestBed.inject(Router).url).toBe('/e/najwa-farhan/name');
+      },
+    );
+
+    it('opens the guest home after the guest enters a name', async () => {
+      const harness = await RouterTestingHarness.create('/e/najwa-farhan/name');
+      await enterName(harness, '  Aina  ');
+
+      expect(TestBed.inject(Router).url).toBe('/e/najwa-farhan/home');
+      expect(harness.routeNativeElement?.textContent).toContain('Hai, Aina');
+      expect(
+        harness.routeNativeElement?.querySelector('a[href="/e/najwa-farhan/camera"]'),
+      ).toBeTruthy();
+    });
+
+    it('shows the event in the language the couple chose until the guest switches', async () => {
+      const harness = await RouterTestingHarness.create('/e/najwa-farhan');
+      const view = harness.routeNativeElement;
+
+      expect(view?.textContent).toContain('Sertai & kongsi kenangan');
+      expect(document.title).toBe('Vowed | Jemputan perkahwinan');
+
+      view?.querySelector<HTMLButtonElement>('button[lang="en"]')?.click();
+      await harness.fixture.whenStable();
+
+      expect(view?.textContent).toContain('Join & share memories');
+      expect(view?.querySelector('button[lang="en"]')?.getAttribute('aria-pressed')).toBe('true');
+      expect(localStorage.getItem('vowed.language')).toBe('en');
+    });
+
+    it('opens an English event in English', async () => {
+      const harness = await RouterTestingHarness.create('/e/amir-aisyah');
+      expect(harness.routeNativeElement?.textContent).toContain('Join & share memories');
+    });
+
+    it('keeps a guest’s language choice on another event', async () => {
+      localStorage.setItem('vowed.language', 'ms');
+      const harness = await RouterTestingHarness.create('/e/amir-aisyah');
+      expect(harness.routeNativeElement?.textContent).toContain('Sertai & kongsi kenangan');
+    });
   });
 
   it('shows a page-not-found screen for an unknown route', async () => {

@@ -1,10 +1,12 @@
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
-import { PORTAL_PATH_BY_ROLE } from '../../core/auth/portal-role';
+import { PORTAL_PATH_BY_ROLE, type PortalRole } from '../../core/auth/portal-role';
+import { DEMO_ACCESS } from '../../core/demo/demo-access';
+import { IconComponent } from '../../shared/ui/icon.component';
 
 @Component({
-  imports: [RouterLink],
+  imports: [IconComponent, RouterLink],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
 })
@@ -13,8 +15,16 @@ export class LoginComponent {
   private readonly router = inject(Router);
   private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
 
+  /** Present only in the client demo build, which signs in without a password. */
+  protected readonly demoAccess = inject(DEMO_ACCESS, { optional: true });
   protected readonly submitting = signal(false);
+  protected readonly showPassword = signal(false);
   protected readonly error = signal(this.initialMessage());
+
+  protected async enterDemo(role: PortalRole): Promise<void> {
+    this.demoAccess?.enter(role);
+    await this.router.navigate(['/', PORTAL_PATH_BY_ROLE[role]], { replaceUrl: true });
+  }
 
   protected async signIn(
     event: SubmitEvent,
