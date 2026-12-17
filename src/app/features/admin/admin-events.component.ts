@@ -82,7 +82,7 @@ type EventFilter = 'all' | BookingStatus;
         gap: 8px;
       }
 
-      a {
+      a:not(.vw-btn) {
         color: var(--v-primary);
         font-weight: 600;
       }

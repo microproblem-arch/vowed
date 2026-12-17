@@ -1,7 +1,9 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   ActivatedRoute,
+  NavigationEnd,
   Route,
   Router,
   RouterLink,
@@ -14,6 +16,7 @@ import { coupleNames, eventDate } from '../../core/models/wedding-event.model';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { SampleBadgeComponent } from '../../shared/ui/sample-badge.component';
 import { StatusChipComponent } from '../../shared/ui/status-chip.component';
+import { filter } from 'rxjs';
 import { SELECTED_EVENT } from '../couple/couple-sample';
 
 @Component({
@@ -57,8 +60,17 @@ export class PortalLayoutComponent {
   protected readonly accountInitial = computed(() => this.accountName().trim().charAt(0) || '·');
   protected readonly signingOut = signal(false);
   protected readonly logoutError = signal('');
+  /** The navigation menu on phones; from tablet width the sidebar is always shown. */
+  protected readonly menuOpen = signal(false);
 
   constructor() {
+    this.router.events
+      .pipe(
+        filter((event) => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.menuOpen.set(false));
+
     effect(() => {
       const state = this.auth.state();
       if (state.status === 'checking' || (state.status === 'signed-out' && this.signingOut())) {
@@ -74,6 +86,13 @@ export class PortalLayoutComponent {
         void this.router.navigateByUrl(destination, { replaceUrl: true });
       }
     });
+  }
+
+  protected closeMenu(toggle: HTMLButtonElement): void {
+    if (this.menuOpen()) {
+      this.menuOpen.set(false);
+      toggle.focus();
+    }
   }
 
   protected async signOut(): Promise<void> {
