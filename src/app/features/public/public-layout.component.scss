@@ -7,11 +7,14 @@ main {
   flex: 1;
 }
 
+// The frosted header stays in view while the page scrolls beneath it.
 .site-header {
-  --vowed-focus: var(--vowed-gold);
-  background: var(--vowed-olive);
-  border-block-end: 1px solid rgb(247 243 233 / 0.2);
-  color: var(--vowed-ivory);
+  border-inline: 0;
+  border-block-start: 0;
+  color: var(--vowed-charcoal);
+  inset-block-start: 0;
+  position: sticky;
+  z-index: 2;
 }
 
 .header-content,
@@ -49,6 +52,7 @@ nav a:not(.vowed-button):hover {
 .menu-toggle {
   background: transparent;
   border: 1px solid currentColor;
+  border-radius: 999px;
   color: inherit;
   cursor: pointer;
   font: inherit;
@@ -73,7 +77,8 @@ nav a:not(.vowed-button):hover {
 }
 
 .site-footer {
-  border-block-start: 1px solid var(--vowed-rule);
+  border-inline: 0;
+  border-block-end: 0;
   color: var(--vowed-olive);
   padding-block: var(--space-4);
 }

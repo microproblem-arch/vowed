@@ -1,5 +1,5 @@
-<div class="vowed-surface public-layout">
-  <header class="site-header" (keydown.escape)="closeMenuWithKeyboard(menuToggle)">
+<div class="vowed-surface vowed-backdrop public-layout">
+  <header class="site-header vowed-glass" (keydown.escape)="closeMenuWithKeyboard(menuToggle)">
     <div class="vowed-container header-content">
       <a class="vowed-wordmark" routerLink="/" (click)="menuOpen.set(false)">Vowed</a>
       <button
@@ -31,7 +31,7 @@
 
   <main><router-outlet /></main>
 
-  <footer class="site-footer">
+  <footer class="site-footer vowed-glass">
     <div class="vowed-container footer-content">
       <a class="vowed-wordmark" routerLink="/">Vowed</a>
       <nav aria-label="Footer navigation">

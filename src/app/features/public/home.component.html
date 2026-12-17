@@ -4,18 +4,15 @@
       <h1 id="home-title">Your wedding, <em>through their eyes.</em></h1>
       <p>A wedding space for guests to share their own photos and leave you a wish.</p>
       <div class="actions">
-        <a
-          class="vowed-button vowed-button--light"
-          [routerLink]="['/e', sampleEvent.slug, 'guest']"
-        >
+        <a class="vowed-button" [routerLink]="['/e', sampleEvent.slug, 'guest']">
           Try the guest demo <span aria-hidden="true">↗</span>
         </a>
         <a class="text-link" routerLink="/" fragment="how-it-works">How it works</a>
       </div>
     </div>
-    <figure class="invitation-art">
+    <figure class="invitation-art vowed-glass">
       <img src="/images/olive-silk-floral-backdrop.png" alt="" />
-      <figcaption>
+      <figcaption class="vowed-glass">
         <span>Sample wedding</span>
         <strong>{{ sampleEvent.coupleNames }}</strong>
       </figcaption>
@@ -50,7 +47,7 @@
 </section>
 
 <section id="how-it-works" class="section section--cream" aria-labelledby="how-title" tabindex="-1">
-  <div class="vowed-container">
+  <div class="vowed-container glass-panel vowed-glass">
     <h2 id="how-title">How it works</h2>
     <ol class="details-grid">
       <li>
@@ -93,7 +90,7 @@
 </section>
 
 <section id="themes" class="section section--cream" aria-labelledby="themes-title" tabindex="-1">
-  <div class="vowed-container">
+  <div class="vowed-container glass-panel vowed-glass">
     <div class="section-intro">
       <h2 id="themes-title">Wedding themes</h2>
       <p>Preview three floral treatments for the invitation.</p>
@@ -119,14 +116,14 @@
     <h2 id="enquire-title">Wedding enquiries</h2>
     <p>Explore the guest demo while the enquiry channel is being prepared.</p>
   </div>
-  <div class="enquiry-contact">
+  <div class="enquiry-contact vowed-glass">
     <h3>WhatsApp</h3>
     <p>Business contact pending configuration.</p>
   </div>
 </section>
 
 <section id="faq" class="section section--cream" aria-labelledby="faq-title" tabindex="-1">
-  <div class="vowed-container faq-layout">
+  <div class="vowed-container faq-layout glass-panel vowed-glass">
     <h2 id="faq-title">Frequently asked questions</h2>
     <div>
       <details>
