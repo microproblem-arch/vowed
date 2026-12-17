@@ -7,7 +7,25 @@
       }
     </a>
 
-    <nav class="portal-nav" [attr.aria-label]="title">
+    <button
+      #menuToggle
+      class="portal-menu-toggle"
+      type="button"
+      aria-controls="portal-navigation"
+      [attr.aria-expanded]="menuOpen()"
+      (click)="menuOpen.set(!menuOpen())"
+    >
+      <app-icon [name]="menuOpen() ? 'close' : 'list'" />
+      {{ menuOpen() ? 'Close' : 'Menu' }}
+    </button>
+
+    <nav
+      id="portal-navigation"
+      class="portal-nav"
+      [class.is-open]="menuOpen()"
+      [attr.aria-label]="title"
+      (keydown.escape)="closeMenu(menuToggle)"
+    >
       <ul>
         @for (page of mainPages; track page.path) {
           <li>
@@ -20,12 +38,8 @@
       </ul>
 
       @if (eventPages.length) {
-        <a class="selected-event" routerLink="events">
-          <span class="selected-event-label">Selected event</span>
-          <span class="vw-serif selected-event-names">{{ eventNames }}</span>
-          <span class="selected-event-date">{{ eventDate | date: 'd MMMM y' }}</span>
-        </a>
-        <ul>
+        <span class="nav-group-label" id="event-pages-label">Event pages</span>
+        <ul aria-labelledby="event-pages-label">
           @for (page of eventPages; track page.path) {
             <li>
               <a
@@ -39,6 +53,11 @@
             </li>
           }
         </ul>
+        <a class="selected-event" routerLink="events">
+          <span class="selected-event-label">Selected event</span>
+          <span class="vw-serif selected-event-names">{{ eventNames }}</span>
+          <span class="selected-event-date">{{ eventDate | date: 'd MMMM y' }}</span>
+        </a>
       }
     </nav>
 

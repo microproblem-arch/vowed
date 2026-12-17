@@ -227,7 +227,9 @@ describe('Vowed application routes', () => {
       return false;
     });
     const harness = await RouterTestingHarness.create('/admin/dashboard');
-    harness.routeNativeElement?.querySelector('button')?.click();
+    harness.routeNativeElement
+      ?.querySelector<HTMLButtonElement>('button[aria-label="Log out"]')
+      ?.click();
 
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/login?logout=unconfirmed'));
     expect(harness.routeNativeElement?.querySelector('[role="alert"]')?.textContent).toContain(

@@ -26,6 +26,7 @@
   align-items: center;
   display: grid;
   gap: 48px;
+  grid-template-columns: minmax(0, 1fr);
   margin-inline: auto;
   max-inline-size: 1200px;
 }
@@ -66,9 +67,8 @@ h1 {
 .hero-art {
   block-size: 520px;
   margin-inline: auto;
-  max-inline-size: 100%;
   position: relative;
-  inline-size: 440px;
+  inline-size: min(440px, 100%);
 }
 
 .phone {
@@ -196,6 +196,6 @@ h1 {
   }
 
   .hero-content {
-    grid-template-columns: 1.1fr 0.9fr;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
   }
 }
