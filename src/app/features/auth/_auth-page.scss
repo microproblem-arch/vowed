@@ -1,105 +1,177 @@
-// Shared layout for the public authentication pages: login and account activation.
+// Shared layout for login and account activation: a glass card over the venue photograph.
 
-.auth-header {
+.auth-layout {
   align-items: center;
-  color: var(--vowed-olive);
+  background: var(--v-primary);
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  justify-content: space-between;
-  padding-block: var(--space-5);
+  justify-content: center;
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+  overflow: hidden;
+  padding: 96px 16px 40px;
+  position: relative;
+}
+
+.auth-photo {
+  block-size: 100%;
+  inline-size: 100%;
+  inset: 0;
+  object-fit: cover;
+  position: absolute;
+}
+
+.auth-layout::before {
+  background: rgb(48 59 45 / 0.35);
+  content: '';
+  inset: 0;
+  position: absolute;
+  z-index: 1;
 }
 
 .home-link {
   align-items: center;
-  color: inherit;
-  display: inline-flex;
-  font-size: 0.9rem;
-  min-block-size: 2.75rem;
-  text-underline-offset: 0.25em;
+  background: var(--v-glass);
+  border-radius: var(--v-radius-pill);
+  color: var(--v-text);
+  display: flex;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 8px;
+  inset-block-start: 24px;
+  inset-inline-start: clamp(16px, 3vw, 32px);
+  min-block-size: 44px;
+  padding: 0 16px;
+  position: absolute;
+  text-decoration: none;
+  z-index: 2;
 }
 
-.login-layout {
-  display: grid;
-  max-inline-size: 69rem;
-  padding-block: clamp(1.5rem, 6vw, 5rem);
-}
-
-.login-panel {
-  background: white;
-  border: 1px solid var(--vowed-rule);
-  display: grid;
-  padding: clamp(1.25rem, 5vw, 4rem);
-  place-items: center;
-}
-
-.login-content {
+.auth-card {
+  backdrop-filter: blur(10px);
+  background: var(--v-glass);
+  border: 1px solid rgb(255 255 255 / 0.85);
+  border-radius: 28px;
+  box-shadow: 0 24px 60px rgb(34 35 32 / 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
   inline-size: 100%;
-  max-inline-size: 26rem;
+  max-inline-size: 440px;
+  padding: clamp(28px, 5vw, 40px) clamp(22px, 5vw, 36px);
+  position: relative;
+  z-index: 2;
+}
+
+.auth-head {
+  text-align: center;
+
+  .vowed-wordmark {
+    font-size: 34px;
+    font-weight: 600;
+  }
+}
+
+.flourish {
+  display: block;
+  margin: 4px auto 0;
 }
 
 h1 {
-  color: var(--vowed-olive);
-  font: 400 clamp(2.75rem, 6vw, 4.8rem) / 1 var(--font-display);
-  letter-spacing: -0.02em;
-  margin: 0;
+  font-family: var(--v-font-serif);
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1.1;
+  margin: 8px 0 0;
 }
 
 p {
-  color: var(--vowed-muted);
+  color: var(--v-text-muted);
+  font-size: 14px;
   line-height: 1.55;
-  margin-block: var(--space-3) 0;
+  margin: 6px 0 0;
 }
 
-form {
-  display: grid;
-  gap: var(--space-2);
-  margin-block-start: var(--space-8);
+form,
+fieldset {
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 0;
 }
 
-label {
+.vw-input {
+  block-size: 48px;
+  font-size: 16px;
+}
+
+.vw-input[aria-invalid='true'] {
+  border-color: var(--v-danger);
+  box-shadow: inset 0 0 0 1px var(--v-danger);
+}
+
+.password-box {
+  position: relative;
+
+  .vw-input {
+    padding-inline-end: 52px;
+  }
+}
+
+.reveal {
+  align-items: center;
+  background: transparent;
+  block-size: 44px;
+  border: 0;
+  border-radius: var(--v-radius-sm);
+  color: var(--v-text-muted);
+  cursor: pointer;
+  display: flex;
+  inline-size: 44px;
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  justify-content: center;
+  position: absolute;
+}
+
+.field-hint,
+.field-error {
+  font-size: 12px;
+  font-weight: 400;
+  margin: 0;
+}
+
+.field-error {
+  color: var(--v-danger);
+}
+
+.auth-status {
+  color: var(--v-danger);
+  font-size: 13px;
+  margin: 0;
+  min-block-size: 1.4em;
+  text-align: center;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.auth-note {
+  color: var(--v-text-subtle);
+  font-size: 12px;
+  margin: 0;
+  text-align: center;
+}
+
+a:not(.vw-btn, .home-link, .vowed-wordmark) {
+  color: var(--v-primary);
   font-weight: 600;
-}
-
-input {
-  background: white;
-  border: 1px solid var(--vowed-muted);
-  color: inherit;
-  font: inherit;
-  inline-size: 100%;
-  min-block-size: 3rem;
-  padding: var(--space-2) var(--space-3);
-}
-
-input + label {
-  margin-block-start: var(--space-3);
-}
-
-button {
-  margin-block-start: var(--space-5);
+  text-underline-offset: 0.2em;
 }
 
 button:disabled {
   cursor: wait;
-  opacity: 0.75;
-}
-
-.login-status {
-  margin-block-start: var(--space-2);
-  min-block-size: 1.6em;
-}
-
-.login-art {
-  display: none;
-}
-
-@media (min-width: 52rem) {
-  .login-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
-  }
-
-  .login-art {
-    background: var(--vowed-cream) url('/images/ivory-botanical-frame.png') center / cover;
-    display: block;
-  }
 }

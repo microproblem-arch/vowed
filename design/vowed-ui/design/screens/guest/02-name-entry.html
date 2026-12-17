@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guest name entry</title>
+<link rel="stylesheet" href="../../vowed-tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--v-text)}
+a{color:var(--v-text)}a:hover{color:var(--v-accent-ink)}
+button,input,textarea{font-family:inherit}
+input:focus,textarea:focus{outline:2px solid var(--v-accent);outline-offset:1px}
+.pane{background:var(--v-glass);border:1px solid var(--v-glass-border);border-radius:24px;box-shadow:var(--v-shadow)}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;height:56px;border-radius:28px;font-size:16px;font-weight:600;text-decoration:none;border:0;cursor:pointer;box-sizing:border-box}
+.dark{background:var(--v-primary);color:var(--v-on-primary)}.line{background:var(--v-glass);color:var(--v-text);border:1px solid rgba(48,59,45,.16)}
+.eb{font-size:12px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--v-accent-ink)}
+.serif{font-family:'Cormorant Garamond',Georgia,serif}
+.sample{display:inline-block;padding:3px 8px;border-radius:6px;background:var(--v-accent-soft);color:var(--v-accent-ink);font-size:11px;font-weight:600;letter-spacing:.04em}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: var(--v-bg); color: var(--v-text)">
+  <img src="../../assets/venue-blur.webp" alt="" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: var(--v-veil)"></div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background-image: repeating-linear-gradient(90deg, rgba(48,59,45,0.09) 0 1px, transparent 1px 78px), repeating-linear-gradient(0deg, rgba(48,59,45,0.06) 0 1px, transparent 1px 132px)"></div>
+
+  <div style="position: relative; padding: 20px; display: flex; flex-direction: column; gap: 18px; height: 844px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 12px; height: 44px">
+      <a href="#" aria-label="Back" style="width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; background: var(--v-glass); border: 1px solid rgba(255,255,255,0.8)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg></a>
+      <div style="padding: 6px 12px; border-radius: 999px; background: var(--v-glass); font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--v-accent-ink)">[Bride] &amp; [Groom]</div>
+    </div>
+    <h1 class="serif" style="margin: 8px 0 0; font-weight: 500; font-size: 40px; line-height: 1.1">Selamat datang!<br><span style="font-style: italic; color: var(--v-primary)">What should we call you?</span></h1>
+    <div class="pane" style="padding: 22px 18px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 12px 32px rgba(48,59,45,0.12)">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="g-name" style="font-size: 14px; font-weight: 600">Your name</label>
+        <input id="g-name" type="text" autocomplete="name" placeholder="e.g. Mak Long Aishah" style="height: 52px; border-radius: 14px; padding: 0 16px; font-size: 17px; color: var(--v-text); background: var(--v-surface); border: 1px solid rgba(48,59,45,0.18); box-sizing: border-box">
+        <div style="font-size: 13px; color: var(--v-text-subtle)">Shown to the couple with your photos and wishes.</div>
+      </div>
+      <a href="#" class="btn dark">Continue</a>
+    </div>
+    <div class="pane" style="padding: 18px; display: flex; flex-direction: column; gap: 12px">
+      <div style="font-size: 14px; font-weight: 600">How it works</div>
+      <div style="display: flex; gap: 12px; align-items: center; font-size: 14px; color: var(--v-text-muted)"><span class="serif" style="width: 28px; height: 28px; border-radius: 14px; background: var(--v-primary); color: var(--v-on-primary); display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600">1</span>Take or choose photos</div>
+      <div style="display: flex; gap: 12px; align-items: center; font-size: 14px; color: var(--v-text-muted)"><span class="serif" style="width: 28px; height: 28px; border-radius: 14px; background: var(--v-primary); color: var(--v-on-primary); display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600">2</span>Pick a filter, then upload</div>
+      <div style="display: flex; gap: 12px; align-items: center; font-size: 14px; color: var(--v-text-muted)"><span class="serif" style="width: 28px; height: 28px; border-radius: 14px; background: var(--v-primary); color: var(--v-on-primary); display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600">3</span>Leave a wish for the couple</div>
+    </div>
+    <div style="display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--v-glass); font-size: 13px; line-height: 1.45; color: var(--v-text)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9A7B42" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg><span>No email or password. Your photos go to the couple's private album, not to other guests.</span></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

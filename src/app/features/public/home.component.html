@@ -1,152 +1,202 @@
 <section class="hero" aria-labelledby="home-title">
-  <div class="vowed-container hero-layout">
+  <img class="hero-backdrop" src="/images/vowed/venue-blur.webp" alt="" />
+  <div class="hero-content">
     <div class="hero-copy">
-      <h1 id="home-title">Your wedding, <em>through their eyes.</em></h1>
-      <p>A wedding space for guests to share their own photos and leave you a wish.</p>
+      <span class="hero-eyebrow">{{ text().hero.eyebrow }}</span>
+      <h1 id="home-title" class="vw-serif">
+        {{ text().hero.title }} <em>{{ text().hero.titleEnd }}</em>
+      </h1>
+      <p>{{ text().hero.body }}</p>
       <div class="actions">
-        <a class="vowed-button" [routerLink]="['/e', sampleEvent.slug, 'guest']">
-          Try the guest demo <span aria-hidden="true">↗</span>
+        <a class="vw-btn vw-btn--primary vw-btn--lg" routerLink="/" fragment="packages">
+          {{ text().hero.enquire }}
         </a>
-        <a class="text-link" routerLink="/" fragment="how-it-works">How it works</a>
+        <a class="vw-btn vw-btn--line vw-btn--lg" [routerLink]="['/e', sampleEvent.slug]">
+          <app-icon name="external" [size]="18" />{{ text().hero.demo }}
+        </a>
       </div>
     </div>
-    <figure class="invitation-art vowed-glass">
-      <img src="/images/olive-silk-floral-backdrop.png" alt="" />
-      <figcaption class="vowed-glass">
-        <span>Sample wedding</span>
-        <strong>{{ sampleEvent.coupleNames }}</strong>
-      </figcaption>
-    </figure>
+
+    <div class="hero-art" aria-hidden="true">
+      <div class="float-card invitation-card">
+        <div class="arch"><img src="/images/vowed/sample-photo-d.webp" alt="" /></div>
+        <div class="vw-serif">{{ text().hero.invitationCard }}</div>
+      </div>
+      <div class="phone">
+        <div class="phone-screen">
+          <div class="phone-head">
+            <span class="vw-serif">{{ sampleCoupleNames }}</span>
+            <span class="live">● {{ text().hero.live }}</span>
+          </div>
+          <div class="phone-grid">
+            @for (photo of phonePhotos; track $index) {
+              <img [src]="photo" alt="" />
+            }
+          </div>
+          <div class="phone-toast">{{ text().hero.justShared }}</div>
+          <div class="phone-counts">{{ text().hero.counts(342, 86) }}</div>
+        </div>
+      </div>
+      <div class="float-card wish-card">
+        <div class="vw-serif">{{ text().hero.sampleWish }}</div>
+        <div class="wish-from">{{ text().hero.sampleWishFrom }}</div>
+      </div>
+    </div>
   </div>
 </section>
 
-<section
-  id="memories"
-  class="section vowed-container"
-  aria-labelledby="memories-title"
-  tabindex="-1"
->
-  <div class="section-intro">
-    <h2 id="memories-title">Explore a sample wedding</h2>
-    <p>Open the invitation, add a sample photo, or see where a guest can leave a wish.</p>
+<section class="section album" aria-labelledby="album-title">
+  <div class="section-head center">
+    <div class="vw-eyebrow">{{ text().album.eyebrow }}</div>
+    <h2 id="album-title" class="vw-serif">
+      {{ text().album.title }} <em>{{ text().album.titleEnd }}</em>
+    </h2>
+    <p>{{ text().album.body }}</p>
   </div>
-  <div class="memory-grid">
-    <a class="memory-link" [routerLink]="['/e', sampleEvent.slug]">
-      <img src="/images/ivory-floral-wedding-bottom.png" alt="" loading="lazy" />
-      <span>Wedding invitation <span aria-hidden="true">↗</span></span>
-    </a>
-    <a class="memory-link" [routerLink]="['/e', sampleEvent.slug, 'guest', 'album']">
-      <img src="/images/olive-silk-floral-backdrop.png" alt="" loading="lazy" />
-      <span>Guest album <span aria-hidden="true">↗</span></span>
-    </a>
-    <a class="memory-link" [routerLink]="['/e', sampleEvent.slug, 'guest', 'wishes']">
-      <img src="/images/moody-champagne-floral.png" alt="" loading="lazy" />
-      <span>Guest wishes <span aria-hidden="true">↗</span></span>
-    </a>
+  <div class="polaroids">
+    @for (photo of albumPhotos; track $index) {
+      <figure class="polaroid">
+        <img [src]="photo" alt="" loading="lazy" />
+        <figcaption class="vw-serif">{{ text().album.captions[$index] }}</figcaption>
+      </figure>
+    }
   </div>
 </section>
 
-<section id="how-it-works" class="section section--cream" aria-labelledby="how-title" tabindex="-1">
-  <div class="vowed-container glass-panel vowed-glass">
-    <h2 id="how-title">How it works</h2>
-    <ol class="details-grid">
+<section id="how-it-works" class="section" aria-labelledby="steps-title">
+  <div class="section-head center">
+    <div class="vw-eyebrow">{{ text().steps.eyebrow }}</div>
+    <h2 id="steps-title" class="vw-serif">
+      {{ text().steps.title }} <em>{{ text().steps.titleEnd }}</em>
+    </h2>
+  </div>
+  <ol class="steps">
+    @for (step of text().steps.items; track $index) {
       <li>
-        <h3>Share the invitation</h3>
-        <p>Send guests the wedding link before the day.</p>
+        <span class="step-number vw-serif">{{ $index + 1 }}</span>
+        <b>{{ step.title }}</b>
+        <span>{{ step.body }}</span>
       </li>
-      <li>
-        <h3>Open the guest space</h3>
-        <p>Guests follow the invitation and enter their name.</p>
+    }
+  </ol>
+</section>
+
+<section id="features" class="section" aria-labelledby="features-title">
+  <div class="section-head center">
+    <div class="vw-eyebrow">{{ text().features.eyebrow }}</div>
+    <h2 id="features-title" class="vw-serif">{{ text().features.title }}</h2>
+  </div>
+  <ul class="features">
+    @for (feature of text().features.items; track $index) {
+      <li class="vw-pane">
+        <span class="feature-icon"><app-icon [name]="featureIcons[$index]" [size]="22" /></span>
+        <b>{{ feature.title }}</b>
+        <span>{{ feature.body }}</span>
       </li>
-      <li>
-        <h3>Capture and leave a wish</h3>
-        <p>Guests can try the camera, pick a photo, or write a message.</p>
-      </li>
-    </ol>
+    }
+  </ul>
+</section>
+
+<section id="themes" class="section" aria-labelledby="themes-title">
+  <div class="section-head split">
+    <div>
+      <div class="vw-eyebrow">{{ text().themes.eyebrow }}</div>
+      <h2 id="themes-title" class="vw-serif">{{ text().themes.title }}</h2>
+    </div>
+    <app-sample-badge [label]="text().themes.sample" />
+  </div>
+  <div class="themes">
+    @for (item of themes; track item.theme) {
+      <article class="vw-pane theme-card" [attr.data-wedding-theme]="item.theme">
+        <div class="theme-preview">
+          <div class="theme-heading">{{ text().themes.heading }}</div>
+          @if (item.event; as event) {
+            <div class="vw-serif theme-names">
+              {{ event.bride }} <span>&amp;</span> {{ event.groom }}
+            </div>
+          }
+          <div class="theme-rule"></div>
+        </div>
+        <div class="theme-footer">
+          <div>
+            <b>{{ text().themes.items[item.theme].name }}</b>
+            <div class="vw-hint">{{ text().themes.items[item.theme].detail }}</div>
+          </div>
+          @if (item.event; as event) {
+            <a
+              class="vw-btn vw-btn--line"
+              [routerLink]="['/e', event.slug]"
+              [attr.aria-label]="text().themes.preview + ' ' + text().themes.items[item.theme].name"
+            >
+              {{ text().themes.preview }}
+            </a>
+          }
+        </div>
+      </article>
+    }
   </div>
 </section>
 
-<section
-  id="features"
-  class="section vowed-container"
-  aria-labelledby="features-title"
-  tabindex="-1"
->
-  <h2 id="features-title">What guests can do</h2>
-  <dl class="details-grid features">
-    <div>
-      <dt>Use their phone camera</dt>
-      <dd>Capture a photo in the guest experience.</dd>
+<section id="packages" class="section" aria-labelledby="packages-title">
+  <div class="vw-pane packages">
+    <div class="packages-copy">
+      <div class="vw-eyebrow">{{ text().packages.eyebrow }}</div>
+      <h2 id="packages-title" class="vw-serif">{{ text().packages.title }}</h2>
+      <p>{{ text().packages.body }}</p>
+      <button type="button" class="vw-btn vw-btn--primary vw-btn--lg" disabled>
+        {{ text().packages.whatsapp }}
+      </button>
+      <span class="vw-hint">{{ text().packages.whatsappPending }}</span>
     </div>
-    <div>
-      <dt>Pick from their gallery</dt>
-      <dd>Add photos they already took to their sample album.</dd>
-    </div>
-    <div>
-      <dt>Write a wish</dt>
-      <dd>Leave a note for the couple in the guestbook preview.</dd>
-    </div>
-  </dl>
-</section>
-
-<section id="themes" class="section section--cream" aria-labelledby="themes-title" tabindex="-1">
-  <div class="vowed-container glass-panel vowed-glass">
-    <div class="section-intro">
-      <h2 id="themes-title">Wedding themes</h2>
-      <p>Preview three floral treatments for the invitation.</p>
-    </div>
-    <div class="theme-grid">
-      @for (theme of themes; track theme.name) {
-        <figure>
-          <img [src]="theme.image" alt="" loading="lazy" />
-          <figcaption>{{ theme.name }}</figcaption>
-        </figure>
-      }
+    <div class="packages-facts">
+      <div class="vw-card fact">
+        <span class="vw-hint">{{ text().packages.capacity }}</span>
+        <span class="vw-serif fact-value">[{{ text().packages.toBeConfirmed }}]</span>
+      </div>
+      <div class="vw-card fact">
+        <span class="vw-hint">{{ text().packages.photos }}</span>
+        <span class="vw-serif fact-value">[{{ text().packages.toBeConfirmed }}]</span>
+      </div>
+      <ul class="vw-card included">
+        @for (item of text().packages.included; track item) {
+          <li><app-icon name="check" [size]="16" [stroke]="2.4" />{{ item }}</li>
+        }
+      </ul>
     </div>
   </div>
 </section>
 
-<section
-  id="enquire"
-  class="section vowed-container enquiry"
-  aria-labelledby="enquire-title"
-  tabindex="-1"
->
-  <div>
-    <h2 id="enquire-title">Wedding enquiries</h2>
-    <p>Explore the guest demo while the enquiry channel is being prepared.</p>
+<section id="faq" class="section faq" aria-labelledby="faq-title">
+  <div class="faq-head">
+    <div class="vw-eyebrow">{{ text().faq.eyebrow }}</div>
+    <h2 id="faq-title" class="vw-serif">
+      {{ text().faq.title }} <em>{{ text().faq.titleEnd }}</em>
+    </h2>
   </div>
-  <div class="enquiry-contact vowed-glass">
-    <h3>WhatsApp</h3>
-    <p>Business contact pending configuration.</p>
-  </div>
-</section>
-
-<section id="faq" class="section section--cream" aria-labelledby="faq-title" tabindex="-1">
-  <div class="vowed-container faq-layout glass-panel vowed-glass">
-    <h2 id="faq-title">Frequently asked questions</h2>
-    <div>
-      <details>
-        <summary>Do guests need an account to try the demo?</summary>
-        <p>Guests can open the sample invitation and enter a name to try the guest experience.</p>
+  <div class="faq-list">
+    @for (item of text().faq.items; track $index) {
+      <details [open]="$first">
+        <summary>{{ item.question }}</summary>
+        <p>{{ item.answer }}</p>
       </details>
-      <details>
-        <summary>Can guests use photos from their phone?</summary>
-        <p>Yes. They can select photos from their gallery or use the camera with permission.</p>
-      </details>
-      <details>
-        <summary>What happens to photos and wishes in the demo?</summary>
-        <p>They stay in the current browser session and clear on refresh.</p>
-      </details>
-    </div>
+    }
   </div>
 </section>
 
-<section class="section closing" aria-labelledby="closing-title">
-  <div class="vowed-container">
-    <h2 id="closing-title">Try it as a guest.</h2>
-    <a class="vowed-button vowed-button--light" [routerLink]="['/e', sampleEvent.slug, 'guest']">
-      Open the guest demo <span aria-hidden="true">↗</span>
-    </a>
+<section class="closing" aria-labelledby="closing-title">
+  <img class="closing-backdrop" src="/images/vowed/venue.webp" alt="" loading="lazy" />
+  <div class="vw-pane closing-card">
+    <h2 id="closing-title" class="vw-serif">
+      {{ text().closing.title }} <em>{{ text().closing.titleEnd }}</em>
+    </h2>
+    <p>{{ text().closing.body }}</p>
+    <div class="actions">
+      <a class="vw-btn vw-btn--primary vw-btn--lg" routerLink="/" fragment="packages">
+        {{ text().closing.contact }}
+      </a>
+      <a class="vw-btn vw-btn--line vw-btn--lg" [routerLink]="['/e', sampleEvent.slug]">
+        {{ text().closing.demo }}
+      </a>
+    </div>
   </div>
 </section>

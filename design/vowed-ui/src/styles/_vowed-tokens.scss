@@ -1,0 +1,64 @@
+// Vowed brand tokens: the single source of truth for colour.
+// Brand palette: Dark Olive #303B2D, Ivory #F7F3E9, Champagne Gold #C7A66D, Cream #E9DFCC, Charcoal #222320.
+// Wedding themes (Glasshouse, Rose, Ivory) are NOT brand colours: they only colour a couple's invitation
+// and are applied with the [data-wedding-theme] attribute below.
+:root {
+  /* Brand */
+  --v-primary: #303b2d; /* Dark Olive: buttons, active nav, progress */
+  --v-primary-hover: #3e4b3a;
+  --v-bg: #f7f3e9; /* Ivory: page background */
+  --v-accent: #c7a66d; /* Champagne Gold: hairlines and decoration only, never small text on ivory */
+  --v-secondary: #e9dfcc; /* Cream: chips, icon wells, alt panels */
+  --v-text: #222320; /* Charcoal: 15.6:1 on Ivory */
+
+  /* Derived, accessible */
+  --v-text-muted: #4e4f49; /* 7.6:1 on Ivory */
+  --v-text-subtle: #5f6058; /* 5.9:1 on Ivory */
+  --v-accent-deep: #9a7b42; /* large decorative text and icons */
+  --v-accent-ink: #6e5222; /* small gold text: eyebrows, badges (6.1:1) */
+  --v-accent-soft: #efe3c8; /* sample badges, soft gold fills */
+  --v-on-primary: #f7f3e9;
+  --v-on-primary-muted: #d8d1bf;
+  --v-surface: #fffdf8; /* inputs and solid cards */
+  --v-border-strong: #9c9686;
+
+  /* Glass: frosted panes WITHOUT backdrop-filter (cheap on phones) */
+  --v-glass: rgba(247, 243, 233, 0.86);
+  --v-glass-live: rgba(247, 243, 233, 0.66); /* only with real blur on fixed chrome */
+  --v-glass-border: rgba(255, 255, 255, 0.78);
+  --v-hairline: rgba(199, 166, 109, 0.45);
+  --v-veil: rgba(247, 243, 233, 0.68); /* over the pre-blurred photo backdrop */
+  --v-shadow: 0 14px 36px rgba(48, 59, 45, 0.1);
+
+  /* Status */
+  --v-danger: #9e3b26;
+  --v-danger-soft: #f4ddd5;
+  --v-warning: #8e6214;
+  --v-warning-soft: #f7edda;
+  --v-success: #303b2d;
+  --v-success-soft: #e3e4d6;
+
+  /* Type */
+  --v-font-serif: 'Cormorant Garamond', Georgia, serif;
+  --v-font-sans: 'Instrument Sans', system-ui, sans-serif;
+
+  /* Radius */
+  --v-radius-sm: 12px;
+  --v-radius-md: 16px;
+  --v-radius-lg: 20px;
+  --v-radius-pill: 999px;
+}
+
+/* Wedding themes: invitation only */
+[data-wedding-theme='glasshouse'] {
+  --w-bg: #dce5d6;
+  --w-accent: #2e4a2b;
+}
+[data-wedding-theme='rose'] {
+  --w-bg: #f4e3e7;
+  --w-accent: #7a3e5b;
+}
+[data-wedding-theme='ivory'] {
+  --w-bg: #efe6d3;
+  --w-accent: #303b2d;
+}

@@ -26,8 +26,8 @@ dl {
 }
 
 dt {
-  color: var(--vowed-muted);
-  font-size: var(--font-size-small);
+  color: var(--v-text-subtle);
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -37,7 +37,7 @@ dd {
 }
 
 .edit-name {
-  border-block-start: 1px solid var(--vowed-rule);
+  border-block-start: 1px solid rgb(48 59 45 / 0.08);
   display: grid;
   gap: var(--space-4);
   inline-size: 100%;

@@ -1,17 +1,44 @@
-<div
-  class="vowed-surface portal"
-  [class.couple-portal]="isCouplePortal"
-  [class.vowed-backdrop]="isCouplePortal"
->
-  <aside class="portal-sidebar">
-    <a class="vowed-wordmark portal-logo" routerLink="/">Vowed</a>
+<div class="vowed-surface vowed-backdrop portal" [class.couple-portal]="isCouplePortal">
+  <aside class="portal-sidebar vw-chrome">
+    <a class="vowed-wordmark portal-logo" routerLink="/">
+      Vowed
+      @if (!isCouplePortal) {
+        <span class="portal-role">Admin</span>
+      }
+    </a>
 
-    <nav [attr.aria-label]="title">
-      @for (page of pages; track page.path) {
-        <a [routerLink]="page.path" routerLinkActive="is-current" ariaCurrentWhenActive="page">
-          <app-portal-icon [name]="page.data?.['icon'] ?? 'dashboard'" />
-          {{ page.title }}
+    <nav class="portal-nav" [attr.aria-label]="title">
+      <ul>
+        @for (page of mainPages; track page.path) {
+          <li>
+            <a [routerLink]="page.path" routerLinkActive="is-current" ariaCurrentWhenActive="page">
+              <app-icon [name]="page.data?.['icon'] ?? 'dashboard'" />
+              {{ page.title }}
+            </a>
+          </li>
+        }
+      </ul>
+
+      @if (eventPages.length) {
+        <a class="selected-event" routerLink="events">
+          <span class="selected-event-label">Selected event</span>
+          <span class="vw-serif selected-event-names">{{ eventNames }}</span>
+          <span class="selected-event-date">{{ eventDate | date: 'd MMMM y' }}</span>
         </a>
+        <ul>
+          @for (page of eventPages; track page.path) {
+            <li>
+              <a
+                [routerLink]="page.path"
+                routerLinkActive="is-current"
+                ariaCurrentWhenActive="page"
+              >
+                <app-icon [name]="page.data?.['icon'] ?? 'dashboard'" />
+                {{ page.title }}
+              </a>
+            </li>
+          }
+        </ul>
       }
     </nav>
 
@@ -29,7 +56,7 @@
         [disabled]="signingOut()"
         (click)="signOut()"
       >
-        <app-portal-icon name="logout" />
+        <app-icon name="logout" />
       </button>
     </div>
     @if (logoutError()) {
@@ -38,29 +65,31 @@
   </aside>
 
   <div class="portal-body">
-    <header class="portal-topbar">
+    <header class="portal-topbar vw-chrome">
       <div class="portal-topbar-title">
         @if (isCouplePortal) {
-          <strong>{{ event.coupleNames }}</strong>
-          <span>{{ event.weddingDate | date: 'EEEE, d MMMM y' }}</span>
+          <strong>{{ eventNames }} · {{ eventDate | date: 'd MMM y' }}</strong>
+          <app-status-chip kind="live" label="Published" />
+          <app-sample-badge label="Sample data" />
         } @else {
           <strong>{{ title }}</strong>
           <span>Vowed by Dua Dara</span>
         }
       </div>
       <div class="portal-topbar-actions">
-        <a class="portal-pill portal-pill--ghost" routerLink="/">
-          View website
-          <app-portal-icon name="external" />
-        </a>
         @if (isCouplePortal) {
-          <span class="portal-pill portal-pill--status">
-            <span class="portal-status-dot" aria-hidden="true"></span>
-            {{ event.status }}
-          </span>
-          <a class="portal-pill portal-pill--primary" routerLink="event">
-            <app-portal-icon name="share" />
+          <a class="vw-btn vw-btn--line" [routerLink]="['/e', event.slug]">
+            <app-icon name="external" />
+            View invitation
+          </a>
+          <a class="vw-btn vw-btn--primary" routerLink="invitation">
+            <app-icon name="share" />
             Share invitation
+          </a>
+        } @else {
+          <a class="vw-btn vw-btn--line" routerLink="/">
+            View website
+            <app-icon name="external" />
           </a>
         }
       </div>

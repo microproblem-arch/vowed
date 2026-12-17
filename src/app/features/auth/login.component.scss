@@ -1,2 +1,17 @@
 // Login and account activation share one page layout.
 @use 'auth-page';
+
+.demo-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.demo-note {
+  background: var(--v-accent-soft);
+  border-radius: var(--v-radius-sm);
+  color: var(--v-accent-ink);
+  margin: 0 0 4px;
+  padding: 12px 14px;
+  text-align: center;
+}
