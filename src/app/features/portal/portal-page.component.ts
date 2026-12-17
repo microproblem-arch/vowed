@@ -17,7 +17,7 @@ import { ActivatedRoute } from '@angular/router';
       font-family: var(--portal-heading-font, var(--font-body));
       font-size: clamp(2rem, 5vw, 4rem);
       font-weight: 400;
-      letter-spacing: -0.055em;
+      letter-spacing: -0.02em;
       line-height: 1.06;
       margin: 0 0 var(--space-8);
     }

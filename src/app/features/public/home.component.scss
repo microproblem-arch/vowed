@@ -1,8 +1,11 @@
-.hero,
-.closing {
+// The page sits on the shared floral backdrop: content floats in frosted panels, and the closing
+// call to action is the one solid olive block.
+.closing .vowed-container {
   --vowed-focus: var(--vowed-gold);
   background: var(--vowed-olive);
+  border-radius: 1.5rem;
   color: var(--vowed-ivory);
+  padding: clamp(1.75rem, 5vw, 3.5rem);
 }
 
 .hero-layout {
@@ -23,7 +26,7 @@ dt,
 
 h1,
 h2 {
-  letter-spacing: -0.06em;
+  letter-spacing: -0.02em;
   line-height: 1.02;
   margin: 0;
 }
@@ -34,7 +37,7 @@ h1 {
 }
 
 h1 em {
-  color: var(--vowed-cream);
+  color: var(--vowed-olive);
   display: block;
   font-weight: inherit;
 }
@@ -56,7 +59,7 @@ dd {
 }
 
 .hero p {
-  color: var(--vowed-cream);
+  color: var(--vowed-muted);
   font-size: clamp(1rem, 2vw, 1.18rem);
   margin-block: var(--space-5) var(--space-8);
   max-inline-size: 31rem;
@@ -83,7 +86,7 @@ figure {
 
 .invitation-art {
   aspect-ratio: 6 / 5;
-  border: 1px solid rgb(199 166 109 / 0.55);
+  border-radius: 1.5rem;
   display: grid;
   isolation: isolate;
   overflow: hidden;
@@ -101,9 +104,8 @@ figure {
 }
 
 .invitation-art figcaption {
-  background: rgb(34 35 32 / 0.78);
-  border: 1px solid rgb(199 166 109 / 0.7);
-  color: var(--vowed-ivory);
+  border-radius: 1rem;
+  color: var(--vowed-charcoal);
   display: grid;
   gap: var(--space-2);
   margin: var(--space-4);
@@ -119,7 +121,7 @@ figure {
 
 .invitation-art strong {
   font-size: clamp(1.75rem, 3.5vw, 3.15rem);
-  letter-spacing: -0.05em;
+  letter-spacing: -0.015em;
   line-height: 1.07;
 }
 
@@ -127,8 +129,9 @@ figure {
   padding-block: clamp(3.5rem, 7vw, 7rem);
 }
 
-.section--cream {
-  background: var(--vowed-cream);
+.glass-panel {
+  border-radius: 1.5rem;
+  padding: clamp(1.5rem, 4vw, 3rem);
 }
 
 .section-intro {
@@ -167,6 +170,7 @@ figure {
 .theme-grid img {
   aspect-ratio: 3 / 2;
   background: var(--vowed-cream);
+  border-radius: 1rem;
   display: block;
   inline-size: 100%;
   object-fit: cover;
@@ -201,7 +205,7 @@ figure {
 }
 
 .enquiry-contact {
-  border: 1px solid var(--vowed-rule);
+  border-radius: 1rem;
   padding: var(--space-5);
 }
 

@@ -1,3 +1,29 @@
+// Self-hosted Latin subsets (SIL Open Font License, see public/fonts). Hosting them here keeps
+// visitors' requests away from third-party font services.
+@font-face {
+  font-display: swap;
+  font-family: 'Cormorant Garamond';
+  font-style: normal;
+  font-weight: 400 700;
+  src: url('/fonts/cormorant-garamond-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-display: swap;
+  font-family: 'Cormorant Garamond';
+  font-style: italic;
+  font-weight: 400 700;
+  src: url('/fonts/cormorant-garamond-italic-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-display: swap;
+  font-family: 'Instrument Sans';
+  font-style: normal;
+  font-weight: 400 700;
+  src: url('/fonts/instrument-sans-latin.woff2') format('woff2');
+}
+
 :root {
   --color-ink: #10100f;
   --color-surface: #191916;
@@ -14,8 +40,8 @@
   --color-feature-border: rgb(203 165 108 / 0.45);
   --color-muted: #aaa396;
   --color-border: rgb(247 241 228 / 0.14);
-  --font-display: Georgia, 'Times New Roman', serif;
-  --font-body: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-body: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
   --font-size-small: 0.8125rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -109,6 +135,13 @@ a:focus-visible {
   min-block-size: 100dvh;
 }
 
+// Soft floral backdrop behind glass layouts. Safari on iOS ignores the fixed attachment and scrolls
+// it with the page.
+.vowed-backdrop {
+  background: var(--vowed-ivory) url('/images/ivory-floral-wedding-bottom.png') center / cover
+    no-repeat fixed;
+}
+
 // Frosted panel for surfaces placed over imagery. Falls back to near-opaque white where blur is
 // unavailable or the person asks for less transparency, to keep text readable.
 .vowed-glass {
@@ -147,7 +180,7 @@ a:focus-visible {
   color: inherit;
   font-family: var(--font-display);
   font-size: 2rem;
-  letter-spacing: -0.075em;
+  letter-spacing: -0.03em;
   line-height: 1;
   text-decoration: none;
 }
@@ -156,6 +189,7 @@ a:focus-visible {
   align-items: center;
   background: var(--vowed-olive);
   border: 1px solid transparent;
+  border-radius: 999px;
   color: var(--vowed-ivory);
   cursor: pointer;
   display: inline-flex;
