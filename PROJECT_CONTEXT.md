@@ -42,9 +42,10 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Next steps**
 
-1. Review the photo module, then test it on real phones with the list below.
-2. Build deleting media, retention and cleanup. The order and drafts are in the [migration sequence](supabase/DATABASE_DESIGN.md#migration-sequence). Ask before running `db reset`, because it erases local data.
-3. Build [downloads](supabase/DATABASE_DESIGN.md#downloads) and videos as separate tasks.
+1. Deploy staging. See [DEPLOYMENT_READINESS.md](DEPLOYMENT_READINESS.md). Feature work is paused until then.
+2. Review the photo module, then test it on real phones with the list below.
+3. Build deleting media, retention and cleanup. The order and drafts are in the [migration sequence](supabase/DATABASE_DESIGN.md#migration-sequence). Ask before running `db reset`, because it erases local data.
+4. Build [downloads](supabase/DATABASE_DESIGN.md#downloads) and videos as separate tasks.
 
 **To test on a real iPhone (Safari) and Android phone (Chrome)**. A simulated camera cannot confirm these:
 
@@ -211,11 +212,9 @@ Do not build these without explicit scope approval:
 **Proposed deployment:**
 
 - `duadara.com` hosts the main Dua Dara website. It is not part of Vowed.
-- `vowed.duadara.com` hosts Vowed in production.
-- `staging-vowed.duadara.com` is a possible staging environment.
-- An earlier prototype is deployed at https://vowed-2q2.pages.dev.
-- A hosted Supabase project, `vowed-staging`, exists, but its readiness has not been established.
-- Domain configuration and hosted deployment are deferred.
+- `vowed.duadara.com` is the requested staging address. It currently serves the demo build of `main`, also at https://vowed-2q2.pages.dev.
+- A hosted Supabase project, `vowed-staging`, exists. Its contents have not been checked.
+- Steps, settings and open points are in [DEPLOYMENT_READINESS.md](DEPLOYMENT_READINESS.md).
 
 ## Outstanding business decisions
 

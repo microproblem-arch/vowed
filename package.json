@@ -8,7 +8,8 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "start:demo": "ng serve --configuration demo",
-    "build:demo": "ng build --configuration demo"
+    "build:demo": "ng build --configuration demo",
+    "build:staging": "node scripts/check-staging-environment.mjs && ng build --configuration production,staging"
   },
   "private": true,
   "packageManager": "npm@11.19.1",
