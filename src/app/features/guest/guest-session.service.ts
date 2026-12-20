@@ -1,10 +1,11 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { LanguageService } from '../../core/i18n/language.service';
-import { WeddingEvent, coupleNames, eventDate } from '../../core/models/wedding-event.model';
+import { coupleNames, eventDate } from '../../core/models/wedding-event.model';
 import { SessionPhoto } from '../../core/models/session-photo.model';
-import { EventCatalogService } from '../../core/services/event-catalog.service';
 import { SessionAlbumService } from '../../core/services/session-album.service';
-import { SessionWishService } from '../../core/services/session-wish.service';
+import { GUEST_API, GuestApi, GuestEvent, GuestIdentity, GuestResult } from './guest-api';
+import { GuestTokenStore } from './guest-token.store';
+import { SampleGuestApi } from './sample-guest-api.service';
 
 /** Guest pages, by their path under `/e/:eventSlug`. The invitation is the event link itself. */
 export type GuestPage =
@@ -25,22 +26,27 @@ export interface QueuedPhoto {
   readonly source: SessionPhoto['source'];
 }
 
+/** Photos stay in this browser until uploads are built. This keeps the preview manageable. */
+const PHOTO_PREVIEW_LIMIT = 20;
+
 /**
  * State for the guest journey of the open event.
- * Guests have no account: they are identified by the name they type, per event, for this visit.
- * Photos and wishes are held in this browser only until uploads are wired to Supabase.
- * The photo limit and closed uploads are checked here for usability only; the backend must
- * enforce both when uploads are built.
+ * Guests have no account. A secret kept in this browser identifies them, per event, and the backend
+ * decides what they may do. Names and wishes are saved there. Photos are a preview: they stay in
+ * this browser until uploads are built.
  */
 @Injectable({ providedIn: 'root' })
 export class GuestSessionService {
-  private readonly catalog = inject(EventCatalogService);
+  private readonly api = inject(GUEST_API);
+  private readonly samples = inject(SampleGuestApi);
+  private readonly tokens = inject(GuestTokenStore);
   private readonly album = inject(SessionAlbumService);
-  private readonly wishes = inject(SessionWishService);
   private readonly language = inject(LanguageService);
 
-  private readonly openEvent = signal<WeddingEvent | undefined>(undefined);
-  private readonly namesByEvent = signal<Readonly<Record<string, string>>>({});
+  private readonly openEvent = signal<GuestEvent | undefined>(undefined);
+  private readonly guest = signal<GuestIdentity | undefined>(undefined);
+  /** The last wish without a confirmed answer, so sending it again cannot store it twice. */
+  private unconfirmedWish?: { readonly id: string; readonly message: string };
 
   /** Files picked from the phone gallery, waiting for selection on the gallery page. */
   readonly pickedFiles = signal<readonly File[]>([]);
@@ -58,43 +64,58 @@ export class GuestSessionService {
     const event = this.openEvent();
     return event ? eventDate(event) : new Date(Number.NaN);
   });
-  readonly photosPerGuest = computed(() => this.openEvent()?.guestPhotoLimit ?? 0);
+  readonly photosPerGuest = signal(PHOTO_PREVIEW_LIMIT).asReadonly();
+  /** The text that explains where photos of this event go. */
+  readonly photoNote = computed(() => (this.openEvent()?.isSample ? 'demoNote' : 'previewNote'));
 
-  readonly guestName = computed(() => {
-    const event = this.openEvent();
-    return event ? (this.namesByEvent()[event.id] ?? '') : '';
-  });
+  /** Empty until the guest has joined the open event. */
+  readonly guestName = computed(() => this.guest()?.name ?? '');
+  readonly wishesSent = computed(() => this.guest()?.wishesSent ?? 0);
   readonly photos = computed(() => {
-    const eventId = this.openEvent()?.id;
-    return this.album.photos().filter((photo) => photo.eventId === eventId);
+    const slug = this.openEvent()?.slug;
+    return this.album.photos().filter((photo) => photo.eventId === slug);
   });
   readonly photosUsed = computed(() => this.photos().length);
   readonly photosLeft = computed(() => Math.max(0, this.photosPerGuest() - this.photosUsed()));
-  readonly wishesSent = computed(() => {
-    const eventId = this.openEvent()?.id;
-    return this.wishes.wishes().filter((wish) => wish.eventId === eventId).length;
-  });
 
   /** The page that replaces the camera when this guest can't add photos, or null if they can. */
   readonly blockedPage = computed<'uploads-closed' | 'limit-reached' | null>(() => {
-    if (this.openEvent()?.uploadsClosed) {
+    if (this.openEvent()?.sharingEnded) {
       return 'uploads-closed';
     }
     return this.photosLeft() === 0 ? 'limit-reached' : null;
   });
 
-  /** Opens the published event for a link, or returns undefined when there is none. */
-  open(slug: string | null): WeddingEvent | undefined {
-    const event = this.catalog.findBySlug(slug);
-    if (event?.id !== this.openEvent()?.id) {
+  /**
+   * Opens the event behind a link and restores this browser's guest, if they joined it before.
+   * When the guest cannot be checked the event stays closed, so nobody is asked to join twice.
+   */
+  async open(slug: string): Promise<GuestResult> {
+    const api = this.apiFor(slug);
+    const token = this.tokens.read(slug);
+    const [invitation, identity] = await Promise.all([
+      api.getInvitation(slug),
+      token ? api.getIdentity(slug, token) : undefined,
+    ]);
+    if (!invitation.ok) {
+      return invitation;
+    }
+    if (identity && !identity.ok) {
+      if (identity.problem !== 'session-ended') {
+        return identity;
+      }
+      this.tokens.remove(slug);
+    }
+
+    if (slug !== this.openEvent()?.slug) {
       this.pickedFiles.set([]);
       this.queue.set([]);
+      this.unconfirmedWish = undefined;
     }
-    this.openEvent.set(event);
-    if (event) {
-      this.language.setDefault(event.language);
-    }
-    return event;
+    this.openEvent.set(invitation.value);
+    this.guest.set(identity?.ok ? identity.value : undefined);
+    this.language.setDefault(invitation.value.language);
+    return { ok: true, value: undefined };
   }
 
   /** Router commands for a guest page of the open event. */
@@ -108,11 +129,35 @@ export class GuestSessionService {
     return this.path(this.blockedPage() ?? 'camera');
   }
 
-  setName(name: string): void {
-    const event = this.openEvent();
-    if (event) {
-      this.namesByEvent.update((names) => ({ ...names, [event.id]: name.trim() }));
+  /** Joins the open event, or changes the name of a guest who already joined. */
+  async join(name: string): Promise<GuestResult> {
+    const slug = this.openSlug();
+    const trimmedName = name.trim();
+    // Kept before the request, so trying again after a lost response finds the same guest.
+    const token = this.tokens.read(slug) ?? this.tokens.create(slug);
+    const result = await this.apiFor(slug).join(slug, token, trimmedName);
+    if (result.ok) {
+      this.guest.update((guest) => ({ name: trimmedName, wishesSent: guest?.wishesSent ?? 0 }));
     }
+    return result;
+  }
+
+  async sendWish(message: string): Promise<GuestResult> {
+    const slug = this.openSlug();
+    const token = this.tokens.read(slug);
+    if (!token) {
+      return { ok: false, problem: 'session-ended' };
+    }
+    const trimmedMessage = message.trim();
+    if (this.unconfirmedWish?.message !== trimmedMessage) {
+      this.unconfirmedWish = { id: crypto.randomUUID(), message: trimmedMessage };
+    }
+    const result = await this.apiFor(slug).sendWish(token, this.unconfirmedWish.id, trimmedMessage);
+    if (result.ok) {
+      this.unconfirmedWish = undefined;
+      this.guest.update((guest) => guest && { ...guest, wishesSent: guest.wishesSent + 1 });
+    }
+    return result;
   }
 
   /** Queues photos for upload, dropping any beyond the guest's remaining allowance. */
@@ -123,23 +168,24 @@ export class GuestSessionService {
 
   /** Stores one queued photo in this browser's album. Returns false when the limit is reached. */
   saveUploaded(photo: QueuedPhoto): boolean {
-    const event = this.openEvent();
-    if (!event) {
-      return false;
-    }
     return !!this.album.add(
-      event.id,
+      this.openSlug(),
       photo.image,
       this.guestName(),
-      event.guestPhotoLimit,
+      this.photosPerGuest(),
       photo.source,
     );
   }
 
-  sendWish(message: string): void {
-    const event = this.openEvent();
-    if (event) {
-      this.wishes.add(event.id, this.guestName(), message.trim());
+  private apiFor(slug: string): GuestApi {
+    return this.samples.has(slug) ? this.samples : this.api;
+  }
+
+  private openSlug(): string {
+    const slug = this.openEvent()?.slug;
+    if (!slug) {
+      throw new Error('Open an event before acting as its guest.');
     }
+    return slug;
   }
 }

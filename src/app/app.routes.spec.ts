@@ -7,14 +7,17 @@ import { routes } from './app.routes';
 import { AuthService, type ReadyAuthState } from './core/auth/auth.service';
 import type { PortalRole } from './core/auth/portal-role';
 import { CustomerService } from './features/customers/customer.service';
+import { GUEST_API, GuestProblem } from './features/guest/guest-api';
 
 describe('Vowed application routes', () => {
   let authState: WritableSignal<ReadyAuthState>;
   const signOut = vi.fn<() => Promise<boolean>>();
+  let guestProblem: GuestProblem;
 
   beforeEach(() => {
     authState = signal<ReadyAuthState>({ status: 'signed-out' });
     signOut.mockReset();
+    guestProblem = 'event-unavailable';
     localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
@@ -26,6 +29,10 @@ describe('Vowed application routes', () => {
             whenReady: () => Promise.resolve(authState()),
             signOut,
           },
+        },
+        {
+          provide: GUEST_API,
+          useValue: { getInvitation: async () => ({ ok: false, problem: guestProblem }) },
         },
         {
           provide: CustomerService,
@@ -276,10 +283,33 @@ describe('Vowed application routes', () => {
       expect(view?.querySelector('.public-layout')).toBeNull();
     });
 
-    it('shows the not-found page for an unknown event link', async () => {
+    it('explains that an ended, cancelled or unknown event is not available', async () => {
       const harness = await RouterTestingHarness.create('/e/no-such-wedding');
+      const view = harness.routeNativeElement;
 
-      expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Page not found');
+      expect(TestBed.inject(Router).url).toBe('/event-unavailable');
+      expect(view?.querySelector('h1')?.textContent).toBe('Majlis ini tidak tersedia');
+      expect(view?.querySelector('app-guest-event-status button')).toBeNull();
+    });
+
+    it('offers to try again when the event cannot be loaded', async () => {
+      guestProblem = 'connection';
+      const harness = await RouterTestingHarness.create('/e/some-wedding/wish');
+      const view = harness.routeNativeElement;
+
+      expect(TestBed.inject(Router).url).toBe('/connection-problem');
+      expect(view?.querySelector('app-guest-event-status button')?.textContent?.trim()).toBe(
+        'Cuba lagi',
+      );
+    });
+
+    it('lets a guest who already joined continue without giving their name again', async () => {
+      const harness = await RouterTestingHarness.create('/e/najwa-farhan/name');
+      await enterName(harness, 'Aina');
+      await harness.navigateByUrl('/e/najwa-farhan');
+      const link = harness.routeNativeElement?.querySelector('a[href="/e/najwa-farhan/home"]');
+
+      expect(link?.textContent?.trim()).toBe('Teruskan sebagai Aina');
     });
 
     it.each(['home', 'camera', 'album', 'wish', 'limit-reached'])(

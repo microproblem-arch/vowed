@@ -60,6 +60,14 @@ describe('client demo build', () => {
     expect(harness.routeNativeElement?.querySelectorAll('tbody tr').length).toBe(5);
   });
 
+  it('opens the sample invitation and treats any other event link as unavailable', async () => {
+    const harness = await RouterTestingHarness.create('/e/najwa-farhan');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Najwa');
+
+    await harness.navigateByUrl('/e/sofea-irfan-0123456789');
+    expect(TestBed.inject(Router).url).toBe('/event-unavailable');
+  });
+
   it('signs out back to the login page', async () => {
     const auth = TestBed.inject(AuthService);
     TestBed.inject(DEMO_ACCESS).enter('ADMIN');

@@ -6,7 +6,7 @@ import { injectGuestText } from '../guest-text';
 
 export type BlockedReason = 'limit' | 'closed';
 
-/** Shown instead of the camera when the guest has no photos left or the event is full. */
+/** Shown instead of the camera when the guest has no photos left or sharing has ended. */
 @Component({
   selector: 'app-guest-blocked',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,9 +42,11 @@ export type BlockedReason = 'limit' | 'closed';
       >
         <app-icon name="dashboard" [size]="18" />{{ text().blocked.viewAlbum }}
       </a>
-      <a [routerLink]="session.path('wish')" class="vw-btn vw-btn--line vw-btn--lg vw-btn--block">
-        <app-icon name="pen" [size]="18" />{{ text().blocked.leaveWish }}
-      </a>
+      @if (session.event()?.acceptsWishes) {
+        <a [routerLink]="session.path('wish')" class="vw-btn vw-btn--line vw-btn--lg vw-btn--block">
+          <app-icon name="pen" [size]="18" />{{ text().blocked.leaveWish }}
+        </a>
+      }
       <a [routerLink]="session.path('home')" class="link">{{ text().common.backHome }}</a>
     </section>
   `,

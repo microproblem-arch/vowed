@@ -39,7 +39,7 @@ import { GUEST_PAGE_STYLES } from './guest-page.styles';
       <app-icon name="camera" [size]="18" />{{ text().album.addMore }}
     </a>
     <p class="vw-hint center">{{ text().album.privacy }}</p>
-    <p class="vw-hint center">{{ text().common.demoNote }}</p>
+    <p class="vw-hint center">{{ text().common[session.photoNote()] }}</p>
   `,
   styles: [
     GUEST_PAGE_STYLES,

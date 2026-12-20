@@ -330,8 +330,8 @@ as $$
     select count(*)::integer from logged;
 $$;
 
--- Marks abandoned uploads, rejected or deleted files, and media of events completed at least 7 days ago,
--- then returns them so the job can delete their files. The 7 days let an Admin correct a mistake.
+-- Marks abandoned uploads, rejected or deleted files, and media of events whose retention ended more
+-- than 7 days ago, including cancelled events. Then returns them so the job can delete their files. The 7 days let an Admin correct a mistake.
 -- Repeating the call returns unfinished rows again.
 create function public.claim_media_for_deletion(batch_size integer default 100)
 returns table (event_id uuid, media_id uuid, kind text)
@@ -345,7 +345,7 @@ as $$
         join public.mst_event as event on event.id = media.event_id
         -- Signed upload URLs last 2 hours. Deleting sooner would let a late upload recreate the file.
         where media.created_at < now() - interval '3 hours'
-            and (media.status <> 'uploaded' or event.completed_at < now() - interval '7 days')
+            and (media.status <> 'uploaded' or event.retention_ends_on < public.business_today() - 7)
         order by media.created_at
         limit least(greatest(batch_size, 1), 1000)
         for update of media skip locked
@@ -372,7 +372,29 @@ as $$
     select count(*)::integer from deleted;
 $$;
 
-revoke all on function public.media_size_limit(text),
+-- Deletes guests and their wishes 7 days after retention, once their files are gone. Events, purchases and the
+-- audit log stay.
+create function public.delete_expired_guests()
+returns integer
+language sql
+security definer
+set search_path = ''
+as $$
+    with deleted as (
+        delete from public.mst_guest as guest
+        using public.mst_event as event
+        where event.id = guest.event_id
+            and event.retention_ends_on < public.business_today() - 7
+            and not exists (
+                select 1 from public.trn_media as media
+                where media.event_id = guest.event_id and media.guest_id = guest.id
+            )
+        returning 1
+    )
+    select count(*)::integer from deleted;
+$$;
+
+revoke all on function public.delete_expired_guests(), public.media_size_limit(text),
     public.reserve_upload(text, uuid, text, public.photo_filter, text, integer, integer),
     public.confirm_upload(text, uuid, boolean, integer, integer), public.complete_expired_events(),
     public.claim_media_for_deletion(integer), public.finish_media_deletion(uuid[]), public.delete_media(uuid[])
@@ -382,5 +404,6 @@ grant execute on function public.delete_media(uuid[]) to authenticated;
 grant execute on function
     public.reserve_upload(text, uuid, text, public.photo_filter, text, integer, integer),
     public.confirm_upload(text, uuid, boolean, integer, integer), public.complete_expired_events(),
-    public.claim_media_for_deletion(integer), public.finish_media_deletion(uuid[])
+    public.claim_media_for_deletion(integer), public.finish_media_deletion(uuid[]),
+    public.delete_expired_guests()
 to service_role;

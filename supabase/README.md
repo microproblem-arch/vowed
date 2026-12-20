@@ -193,22 +193,23 @@ node --test supabase/tests/packages.integration.test.mjs
 
 Visitors and the server key have no access to these tables. Nobody can delete from them through the API.
 
-| Caller | Function                   | Result                                                                                                                                                                      |
-| ------ | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Admin  | `create_booking`           | Returns the new event ID. Copies the package onto a draft event, records the purchase and closes the request if one is given. The package must match the one on the request |
-| Admin  | `upgrade_event`            | Adds a paid purchase and raises the event's entitlements, before or after publishing                                                                                        |
-| Admin  | `extend_event`             | Gives more upload days, retention days or storage without a payment. Needs a reason. Values left out stay the same                                                          |
-| Admin  | `update_event_date`        | Moves the event. Needs a reason and a date from today onwards. See [deadlines](#deadlines-when-an-event-moves)                                                              |
-| Admin  | `cancel_event`             | Cancels a draft or published event for good. Needs a reason                                                                                                                 |
-| Admin  | `correct_request_package`  | Changes the package on a submitted request, before the purchase is confirmed                                                                                                |
-| Admin  | `decline_booking_request`  | Closes a submitted request                                                                                                                                                  |
-| Couple | `withdraw_booking_request` | Closes their own submitted request                                                                                                                                          |
-| Couple | `publish_event`            | Returns the link name. Needs names, start time, venue, theme and welcome message. Publishing again returns the same name                                                    |
+| Caller | Function                   | Result                                                                                                                                                                                                                                               |
+| ------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Admin  | `create_booking`           | Returns the new event ID. Copies the package onto a draft event, records the purchase and closes the request if one is given. The package must match the one on the request. `replaced_event_id` names the cancelled event that a rebooking replaces |
+| Admin  | `upgrade_event`            | Adds a paid purchase and raises the event's entitlements, before or after publishing                                                                                                                                                                 |
+| Admin  | `extend_event`             | Gives more upload days, retention days or storage without a payment. Needs a reason. Values left out stay the same                                                                                                                                   |
+| Admin  | `update_event_date`        | Moves the event. Needs a reason and a date from today onwards. See [deadlines](#deadlines-when-an-event-moves)                                                                                                                                       |
+| Admin  | `cancel_event`             | Cancels a draft or published event for good. Needs a reason                                                                                                                                                                                          |
+| Admin  | `correct_request_package`  | Changes the package on a submitted request, before the purchase is confirmed                                                                                                                                                                         |
+| Admin  | `decline_booking_request`  | Closes a submitted request                                                                                                                                                                                                                           |
+| Couple | `withdraw_booking_request` | Closes their own submitted request                                                                                                                                                                                                                   |
+| Couple | `publish_event`            | Returns the link name. Needs names, start time, venue, theme and welcome message. Publishing again returns the same name                                                                                                                             |
 
-Calling an Admin function without the Admin role returns `42501`. Other errors have a stable code in `details`: `EVENT_NOT_FOUND`, `CUSTOMER_NOT_FOUND`, `EVENT_COMPLETED`, `EVENT_CANCELLED`, `PACKAGE_UNAVAILABLE`, `PACKAGE_NOT_REQUESTED`, `DUPLICATE_BOOKING`, `REQUEST_NOT_OPEN`, `NOTHING_TO_UPGRADE`, `NOTHING_TO_CHANGE`, `CANNOT_REDUCE`, `EVENT_NOT_READY` and `UPLOAD_PERIOD_ENDED`. Invalid values return `23514` or `22023`.
+Calling an Admin function without the Admin role returns `42501`. Other errors have a stable code in `details`: `EVENT_NOT_FOUND`, `CUSTOMER_NOT_FOUND`, `EVENT_COMPLETED`, `EVENT_CANCELLED`, `PACKAGE_UNAVAILABLE`, `PACKAGE_NOT_REQUESTED`, `REPLACEMENT_REQUIRED`, `EVENT_NOT_REPLACEABLE`, `DUPLICATE_BOOKING`, `REQUEST_NOT_OPEN`, `NOTHING_TO_UPGRADE`, `NOTHING_TO_CHANGE`, `CANNOT_REDUCE`, `EVENT_NOT_READY` and `UPLOAD_PERIOD_ENDED`. Invalid values return `23514` or `22023`.
 
 - **Upgrades only add.** Each value keeps the better of the event and the new package, and features, themes and filters are combined. There are no downgrades or refunds.
-- **Purchases never change.** After a purchase, fix a wrong package with `upgrade_event`, or with `cancel_event` and a new booking. The new booking may use the same payment reference, but not the old request, which stays linked to the cancelled event.
+- **Purchases never change.** After a purchase, fix a wrong package with `upgrade_event`, or with `cancel_event` and a new booking. The old request stays linked to the cancelled event, so book without it.
+- **Revenue:** read `revenue_purchase`, never `trn_event_purchase`. Rebooking with the payment reference of a cancelled event requires `replaced_event_id`, and the view then leaves out the replaced purchases. `paid_amount_sen` is everything paid for the new event, including what was paid before. A cancelled event that was not replaced still counts, because refunds are handled outside Vowed.
 - **Cancelling** closes the event to guests and stops all edits, upgrades and publishing. The couple and Admin can still read it, and its purchases and history stay. It refunds nothing, deletes nothing, and cannot be undone.
 - **Dates** follow Malaysian time. Uploads and retention count from the event date.
 - `aud_activity_log` records bookings, package corrections, upgrades, extensions, date changes, publishing and cancellations.
@@ -242,9 +243,9 @@ node --test supabase/tests/events.integration.test.mjs
 
 ## Guests and wishes
 
-Database and API only. The guest pages in Angular still use sample data, and there are no media uploads. The app will build QR codes from the event link, so they need nothing here.
+The guest pages at `/e/:eventSlug` use these functions through [`supabase-guest-api.service.ts`](../src/app/features/guest/supabase-guest-api.service.ts). There are no media uploads yet. QR codes will contain the event link, so they need nothing here.
 
-A guest has no account. The browser creates a random secret for one event, keeps it, and sends it with every call. Only its SHA-256 hash is stored.
+A guest has no account. The browser creates a random secret for one event, keeps it in `localStorage`, and sends it with every call. Only its SHA-256 hash is stored. Names are not verified and need not be unique: each secret is its own guest, with its own ID.
 
 ```js
 const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -279,4 +280,10 @@ With the migrated local stack running:
 
 ```bash
 node --test supabase/tests/guests.integration.test.mjs
+```
+
+The browser smoke test opens the guest pages in headless Edge or Chrome. Keep `npm start` running in another terminal.
+
+```bash
+node --test supabase/tests/guest-browser.smoke.test.mjs
 ```

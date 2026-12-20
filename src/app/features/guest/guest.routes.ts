@@ -90,3 +90,25 @@ export const GUEST_ROUTES: Routes = [
     ],
   },
 ];
+
+/** Pages for an event link that cannot be opened. See guest-event-status.ts. */
+export const GUEST_STATUS_ROUTES: Routes = [
+  {
+    path: '',
+    component: GuestShellComponent,
+    children: [
+      {
+        path: 'event-unavailable',
+        title: guestTitle('eventUnavailable'),
+        data: { status: 'event-unavailable' },
+        loadComponent: () => pages().then((m) => m.GuestEventStatusComponent),
+      },
+      {
+        path: 'connection-problem',
+        title: guestTitle('connectionProblem'),
+        data: { status: 'connection-problem' },
+        loadComponent: () => pages().then((m) => m.GuestEventStatusComponent),
+      },
+    ],
+  },
+];

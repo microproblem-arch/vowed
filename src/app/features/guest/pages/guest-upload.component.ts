@@ -63,7 +63,7 @@ const SIMULATED_STEP_PERCENT = 20;
       }
     </div>
     <p class="vw-hint">{{ text().upload.keepOpen }}</p>
-    <p class="vw-hint">{{ text().common.demoNote }}</p>
+    <p class="vw-hint">{{ text().common[session.photoNote()] }}</p>
     <a [routerLink]="session.path('album')" class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block">
       {{ text().upload.viewAlbum }}
     </a>

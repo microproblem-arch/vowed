@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
 @Component({
@@ -7,4 +7,7 @@ import { RouterOutlet } from '@angular/router';
   styleUrl: './app.scss',
   templateUrl: './app-shell.html',
 })
-export class App {}
+export class App {
+  /** The first page can wait for the backend, such as when a guest opens an invitation. */
+  protected readonly pageShown = signal(false);
+}

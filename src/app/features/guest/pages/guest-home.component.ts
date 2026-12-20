@@ -39,10 +39,12 @@ import { GUEST_PAGE_STYLES } from './guest-page.styles';
         <app-icon name="dashboard" [size]="20" /><b>{{ text().home.album }}</b>
         <small>{{ text().home.albumHint }}</small>
       </a>
-      <a [routerLink]="session.path('wish')" class="vw-pane tile wide">
-        <app-icon name="pen" [size]="20" /><b>{{ text().home.wish }}</b>
-        <small>{{ text().home.wishHint }}</small>
-      </a>
+      @if (session.event()?.acceptsWishes) {
+        <a [routerLink]="session.path('wish')" class="vw-pane tile wide">
+          <app-icon name="pen" [size]="20" /><b>{{ text().home.wish }}</b>
+          <small>{{ text().home.wishHint }}</small>
+        </a>
+      }
     </div>
 
     <div class="vw-pane allowance">
@@ -53,7 +55,7 @@ import { GUEST_PAGE_STYLES } from './guest-page.styles';
         }}</span>
       </div>
       <app-meter [value]="usedPercent()" tone="neutral" [ariaLabel]="text().home.usedLabel" />
-      <span class="vw-hint">{{ text().common.demoNote }}</span>
+      <span class="vw-hint">{{ text().common[session.photoNote()] }}</span>
     </div>
   `,
   styles: [

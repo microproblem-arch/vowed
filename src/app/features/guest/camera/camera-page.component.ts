@@ -75,7 +75,7 @@ export class CameraPageComponent {
   private rawCanvas: HTMLCanvasElement | null = null;
 
   constructor() {
-    // Guests who are out of photos, or at an event that is full, never see the camera.
+    // Guests who are out of photos, or whose event has ended sharing, never see the camera.
     const blocked = this.session.blockedPage();
     if (blocked) {
       void this.router.navigate(this.session.path(blocked), { replaceUrl: true });
