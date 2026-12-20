@@ -72,15 +72,8 @@ export const GUEST_ROUTES: Routes = [
                 loadComponent: () => pages().then((m) => m.GuestThanksComponent),
               },
               {
-                path: 'limit-reached',
-                title: guestTitle('limitReached'),
-                data: { reason: 'limit' },
-                loadComponent: () => pages().then((m) => m.GuestBlockedComponent),
-              },
-              {
                 path: 'uploads-closed',
                 title: guestTitle('uploadsClosed'),
-                data: { reason: 'closed' },
                 loadComponent: () => pages().then((m) => m.GuestBlockedComponent),
               },
             ],

@@ -1,12 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { GuestSessionService } from '../guest-session.service';
 import { injectGuestText } from '../guest-text';
 
-export type BlockedReason = 'limit' | 'closed';
-
-/** Shown instead of the camera when the guest has no photos left or sharing has ended. */
+/** Shown instead of the camera when sharing has ended or the event does not accept photos. */
 @Component({
   selector: 'app-guest-blocked',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -17,25 +15,20 @@ export type BlockedReason = 'limit' | 'closed';
       <a [routerLink]="session.path('home')" class="round" [attr.aria-label]="text().blocked.close">
         <app-icon name="close" [size]="20" />
       </a>
-      <span class="pill">
-        {{ reason === 'limit' ? text().common.photosLeft(0) : text().blocked.closedPill }}
-      </span>
+      <span class="pill">{{ text().blocked.closedPill }}</span>
     </div>
     <section class="sheet" aria-live="polite">
-      <span class="well"
-        ><app-icon [name]="reason === 'limit' ? 'check' : 'lock'" [size]="28"
-      /></span>
-      @if (reason === 'limit') {
-        <div class="vw-eyebrow">{{ text().blocked.limitEyebrow }}</div>
-        <h1>{{ text().blocked.limitTitle(session.photosPerGuest()) }}</h1>
-        <p class="muted">{{ text().blocked.limitBody }}</p>
-        <div class="note">{{ text().blocked.limitNote }}</div>
-      } @else {
+      <span class="well"><app-icon name="lock" [size]="28" /></span>
+      @if (session.event()?.sharingEnded) {
         <div class="vw-eyebrow">{{ text().blocked.closedEyebrow }}</div>
         <h1>{{ text().blocked.closedTitle }}</h1>
         <p class="muted">{{ text().blocked.closedBody }}</p>
-        <div class="note">{{ text().blocked.closedNote }}</div>
+      } @else {
+        <div class="vw-eyebrow">{{ text().blocked.offEyebrow }}</div>
+        <h1>{{ text().blocked.offTitle }}</h1>
+        <p class="muted">{{ text().blocked.offBody }}</p>
       }
+      <div class="note">{{ text().blocked.closedNote }}</div>
       <a
         [routerLink]="session.path('album')"
         class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block"
@@ -168,6 +161,4 @@ export type BlockedReason = 'limit' | 'closed';
 export class GuestBlockedComponent {
   protected readonly session = inject(GuestSessionService);
   protected readonly text = injectGuestText();
-  protected readonly reason: BlockedReason =
-    inject(ActivatedRoute).snapshot.data['reason'] ?? 'limit';
 }

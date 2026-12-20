@@ -154,6 +154,12 @@ export const coupleRoutes: Routes = [
           import('../couple/couple-album.component').then((m) => m.CoupleAlbumComponent),
       },
       {
+        path: 'album/:eventId/:guestId',
+        title: 'Guest photos',
+        loadComponent: () =>
+          import('../couple/couple-guest-album.component').then((m) => m.CoupleGuestAlbumComponent),
+      },
+      {
         path: 'wishes',
         title: 'Guest wishes',
         data: { icon: 'wishes', navGroup: 'event' },

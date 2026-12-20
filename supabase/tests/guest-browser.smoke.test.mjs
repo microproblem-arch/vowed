@@ -9,8 +9,20 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { createEventFixtures, dateFromToday } from './event-fixtures.mjs';
 import { changeLocalDatabase } from './local-supabase.mjs';
 
+/** Draws a colourful test photo in the page and returns it as a file of the given type. */
+const DRAW_PHOTO = `async (width, height, type, name) => {
+  const canvas = new OffscreenCanvas(width, height);
+  const context = canvas.getContext('2d');
+  ['#c83232', '#32c864', '#3264c8', '#e6c896', '#202020', '#f5f5f5'].forEach((colour, index) => {
+    context.fillStyle = colour;
+    context.fillRect((index % 3) * width / 3, Math.floor(index / 3) * height / 2, width / 3, height / 2);
+  });
+  return new File([await canvas.convertToBlob({ type, quality: 1 })], name, { type });
+}`;
+
 // Drives the guest pages in a real browser against `npm start` and local Supabase. It talks to Edge or
 // Chrome through the DevTools protocol, so it needs no browser-testing dependency.
+// The browser's fake camera stands in for a phone camera.
 // Set SMOKE_SCREENSHOTS to a folder to also save phone-sized screenshots.
 const appUrl = 'http://localhost:4200';
 const browserPath = [
@@ -41,6 +53,8 @@ async function startBrowser(t) {
     '--headless=new',
     '--remote-debugging-port=0',
     '--no-first-run',
+    '--use-fake-device-for-media-stream',
+    '--use-fake-ui-for-media-stream',
     `--user-data-dir=${profile}`,
     'about:blank',
   ]);
@@ -101,6 +115,7 @@ async function startBrowser(t) {
       const { result, exceptionDetails } = await call('Runtime.evaluate', {
         expression,
         returnByValue: true,
+        awaitPromise: true,
       });
       assert.equal(exceptionDetails, undefined, expression);
       return result.value;
@@ -147,10 +162,14 @@ test('guest pages in a browser', async (t) => {
     t,
     'smoke',
   );
-  const withWishes = await createPackage('Wishes', { features: ['invitation', 'wishes'] });
-  const publish = (customer = couple) =>
-    bookAndPublish(customer, { target_package_id: withWishes.id });
-  const [first, second, cancelled, expired, closed] = await Promise.all([
+  const complete = await createPackage('Complete', {
+    features: ['invitation', 'wishes', 'camera', 'gallery_upload'],
+  });
+  const cameraOnly = await createPackage('Camera only');
+  const publish = (customer = couple, packageId = complete.id) =>
+    bookAndPublish(customer, { target_package_id: packageId });
+  const [cameraEvent, first, second, cancelled, expired, closed] = await Promise.all([
+    publish(couple, cameraOnly.id),
     publish(),
     publish(otherCouple),
     publish(),
@@ -302,6 +321,184 @@ test('guest pages in a browser', async (t) => {
     assert.deepEqual(await readRows(couple, 'trn_wish', 'id', cancelled.id), []);
   });
 
+  /** Chooses files as if the guest picked them from their phone. */
+  const pickPhotos = (tab, files) =>
+    tab.run(`(async () => {
+      const draw = ${DRAW_PHOTO};
+      const transfer = new DataTransfer();
+      for (const file of ${JSON.stringify(files)}) {
+        transfer.items.add(
+          file.broken
+            ? new File(['not a photo'], file.name, { type: '' })
+            : await draw(file.width, file.height, file.type, file.name),
+        );
+      }
+      const input = document.querySelector('input[type="file"]');
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+  const photosOf = (customer, eventId) =>
+    readRows(
+      customer,
+      'trn_media',
+      'id, guest_id, source, photo_filter, storage_folder, size_bytes, thumbnail_size_bytes',
+      eventId,
+    );
+  const sizeOf = (tab, url) =>
+    tab.run(`(async () => {
+      const response = await fetch(${JSON.stringify(url)});
+      const { width, height } = await createImageBitmap(await response.blob());
+      return [width, height];
+    })()`);
+
+  await t.test('shares gallery photos, and shows them again after a refresh', async () => {
+    const guest = await openTab();
+    await joinAs(guest, firstUrl, 'Galeri');
+    await guest.click('Muat naik dari galeri');
+    await guest.isAt(`${firstUrl}/gallery`);
+    await pickPhotos(guest, [
+      { name: 'large.jpg', type: 'image/jpeg', width: 4000, height: 3000 },
+      { name: 'tall.png', type: 'image/png', width: 600, height: 900 },
+      { name: 'web.webp', type: 'image/webp', width: 300, height: 300 },
+      { name: 'phone.heic', broken: true },
+    ]);
+    await guest.shows('tidak dapat membuka 1 gambar');
+    await guest.click('Muat naik 3 gambar');
+    await guest.shows('3 daripada 3 dimuat naik');
+
+    const photos = await photosOf(couple, first.id);
+    assert.equal(photos.length, 3);
+    assert.ok(photos.every((photo) => photo.source === 'gallery'));
+    assert.ok(photos.every((photo) => photo.thumbnail_size_bytes <= 200_000));
+
+    await guest.goTo(`${firstUrl}/album`);
+    const albumLinks = `[...document.querySelectorAll('a.photo')].map((link) => [link.href, link.querySelector('img').src])`;
+    const links = await waitFor(async () => {
+      const found = await guest.run(albumLinks);
+      return found.length === 3 && found;
+    }, 'the album to show three photos');
+    const sizes = [];
+    for (const [image, thumbnail] of links) {
+      sizes.push([await sizeOf(guest, image), await sizeOf(guest, thumbnail)]);
+    }
+    // Large photos become smaller, small ones keep their size.
+    assert.deepEqual(sizes.map(String).sort(), [
+      '2048,1536,480,360',
+      '300,300,300,300',
+      '600,900,320,480',
+    ]);
+
+    const stranger = await openTab();
+    await joinAs(stranger, firstUrl, 'Galeri');
+    await stranger.click('Album saya');
+    await stranger.shows('Belum ada gambar');
+  });
+
+  await t.test('a photo upload survives a lost connection and leaving the page', async () => {
+    const guest = await openTab();
+    await joinAs(guest, secondUrl, 'Mak Su');
+    await guest.click('Muat naik dari galeri');
+    await pickPhotos(guest, [{ name: 'a.jpg', type: 'image/jpeg', width: 800, height: 600 }]);
+    // The reservation works, but the files cannot be sent.
+    await guest.call('Network.setBlockedURLs', { urls: ['*/storage/v1/*'] });
+    await guest.click('Muat naik 1 gambar');
+    await guest.shows('Memuat naik');
+    await guest.click('Kembali ke laman tetamu');
+    await guest.shows('1 gambar belum dihantar');
+    await guest.call('Network.setBlockedURLs', { urls: [] });
+    await guest.shows('1 gambar dikongsi');
+    assert.equal((await photosOf(otherCouple, second.id)).length, 1);
+  });
+
+  await t.test(
+    'a camera photo is saved with its style, and only the package is offered',
+    async () => {
+      const guest = await openTab();
+      await joinAs(guest, `/e/${cameraEvent.slug}`, 'Kamera');
+      assert.equal(await guest.has('Muat naik dari galeri'), false);
+      await guest.click('Ambil gambar');
+      await waitFor(
+        () =>
+          guest.run(
+            `!!document.querySelector('.shutter') && !document.querySelector('.shutter').disabled`,
+          ),
+        'the camera to start',
+      );
+      const styles = await guest.run(
+        `[...document.querySelectorAll('.preset .label')].map((label) => label.textContent)`,
+      );
+      assert.deepEqual(styles, ['Original', 'Cinema']);
+      assert.equal(await guest.run(`!!document.querySelector('input[type="file"]')`), false);
+      await guest.click('Cinema');
+      await guest.run(`document.querySelector('.shutter').click()`);
+      await guest.shows('Gaya · Cinema');
+
+      // Compares the saved photo with the browser's own rendering of the preview.
+      await guest.run(`(async () => {
+      const preview = document.querySelector('img.media');
+      const image = await createImageBitmap(await (await fetch(preview.src)).blob());
+      const canvas = new OffscreenCanvas(60, 100);
+      const context = canvas.getContext('2d');
+      context.filter = preview.style.filter;
+      context.drawImage(image, 0, 0, 60, 100);
+      window.expectedPixels = context.getImageData(0, 0, 60, 100).data;
+    })()`);
+      await guest.click('Muat naik gambar');
+      await guest.shows('1 daripada 1 dimuat naik');
+      await guest.click('Lihat album saya');
+      const url = await waitFor(
+        () => guest.run(`document.querySelector('a.photo')?.href`),
+        'the camera photo in the album',
+      );
+      const difference = await guest.run(`(async () => {
+      const image = await createImageBitmap(await (await fetch(${JSON.stringify(url)})).blob());
+      const context = new OffscreenCanvas(60, 100).getContext('2d');
+      context.drawImage(image, 0, 0, 60, 100);
+      const saved = context.getImageData(0, 0, 60, 100).data;
+      return saved.reduce((sum, value, index) => sum + Math.abs(value - expectedPixels[index]), 0) / saved.length;
+    })()`);
+      assert.ok(difference < 4, `The saved style differs from the preview by ${difference} of 255`);
+      const [photo] = await photosOf(couple, cameraEvent.id);
+      assert.deepEqual([photo.source, photo.photo_filter], ['camera', 'cinema']);
+
+      await guest.goTo(`/e/${cameraEvent.slug}/gallery`);
+      await guest.isAt(`/e/${cameraEvent.slug}/camera`);
+    },
+  );
+
+  await t.test('the couple opens one album per guest, for their own events only', async () => {
+    async function signIn(customer) {
+      const tab = await openTab();
+      await tab.goTo('/login');
+      await tab.type('input[type="email"]', customer.credentials.email);
+      await tab.type('input[type="password"]', customer.credentials.password);
+      await tab.click('Log in');
+      await tab.isAt('/couple/dashboard');
+      return tab;
+    }
+    const [tab, outsider] = await Promise.all([signIn(couple), signIn(otherCouple)]);
+    await tab.goTo(`/couple/album?event=${first.id}`);
+    await tab.shows('1 guest has shared');
+    await tab.shows('3 photos');
+    if (screenshots) {
+      await sleep(500);
+      const { data } = await tab.call('Page.captureScreenshot', { format: 'png' });
+      await writeFile(path.join(screenshots, 'couple-albums.png'), data, 'base64');
+    }
+    await tab.click('Galeri');
+    const opened = await waitFor(
+      () => tab.run(`document.querySelectorAll('a.photo img').length === 3 && location.pathname`),
+      'the guest album',
+    );
+    await tab.shows('Galeri');
+    const photo = await tab.run(`document.querySelector('a.photo').href`);
+    assert.equal((await fetch(photo)).headers.get('content-type'), 'image/jpeg');
+
+    await outsider.goTo(opened);
+    await outsider.shows('no longer available');
+    assert.equal(await outsider.run(`document.body.innerText.includes('Galeri')`), false);
+  });
+
   await t.test('expired, closed and unknown events are explained', async () => {
     const returning = await openTab();
     await joinAs(returning, `/e/${closed.slug}`, 'Kam');
@@ -336,11 +533,14 @@ test('guest pages in a browser', async (t) => {
       ['name', `${firstUrl}/name`],
       ['home', `${firstUrl}/home`],
       ['wish', `${firstUrl}/wish`],
+      ['gallery', `${firstUrl}/gallery`],
       ['unavailable', '/e/no-such-event'],
       ['ended', `/e/${closed.slug}`],
     ]) {
       await lee.goTo(url);
-      await lee.shows(name === 'unavailable' ? 'tidak tersedia' : 'Sofea');
+      await lee.shows(
+        name === 'unavailable' ? 'tidak tersedia' : name === 'gallery' ? 'Pilih gambar' : 'Sofea',
+      );
       await sleep(500);
       const { data } = await lee.call('Page.captureScreenshot', { format: 'png' });
       await writeFile(path.join(screenshots, `${name}.png`), data, 'base64');

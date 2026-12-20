@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { LanguageService } from '../../core/i18n/language.service';
-import { GUEST_API, GuestApi, GuestEvent } from './guest-api';
-import { GuestSessionService, QueuedPhoto } from './guest-session.service';
+import { GUEST_API, GuestApi, GuestEvent, PreparedPhoto } from './guest-api';
+import { GuestSessionService, MAX_PHOTOS_PER_PICK } from './guest-session.service';
 
 const EVENT: GuestEvent = {
   slug: 'fixture',
@@ -19,14 +19,22 @@ const EVENT: GuestEvent = {
   theme: 'ivory',
   sharingEnded: false,
   acceptsWishes: true,
+  acceptsCamera: true,
+  acceptsGallery: true,
+  photoFilters: ['original'],
   isSample: false,
 };
 const DONE = { ok: true, value: undefined } as const;
 const TOKEN_KEY = 'vowed.guest.fixture';
 
-function photos(count: number): QueuedPhoto[] {
-  return Array.from({ length: count }, () => ({ image: new Blob(['x']), source: 'camera' }));
-}
+const PHOTO: PreparedPhoto = {
+  id: 'photo-id',
+  source: 'camera',
+  filter: 'original',
+  image: new Blob(['x']),
+  thumbnail: new Blob(['x']),
+};
+const ignoreProgress = () => undefined;
 
 describe('GuestSessionService', () => {
   const api = {
@@ -34,6 +42,8 @@ describe('GuestSessionService', () => {
     getIdentity: vi.fn<GuestApi['getIdentity']>(),
     join: vi.fn<GuestApi['join']>(),
     sendWish: vi.fn<GuestApi['sendWish']>(),
+    uploadPhoto: vi.fn<GuestApi['uploadPhoto']>(),
+    listPhotos: vi.fn<GuestApi['listPhotos']>(),
   };
 
   beforeEach(() => {
@@ -43,7 +53,11 @@ describe('GuestSessionService', () => {
     URL.createObjectURL = vi.fn(() => 'blob:fixture');
     URL.revokeObjectURL = vi.fn();
     api.getInvitation.mockImplementation(async (slug) => ({ ok: true, value: { ...EVENT, slug } }));
-    api.getIdentity.mockResolvedValue({ ok: true, value: { name: 'Aina', wishesSent: 2 } });
+    api.getIdentity.mockResolvedValue({
+      ok: true,
+      value: { name: 'Aina', wishesSent: 2, photosShared: 3 },
+    });
+    api.uploadPhoto.mockResolvedValue(DONE);
     api.join.mockResolvedValue(DONE);
     api.sendWish.mockResolvedValue(DONE);
     TestBed.configureTestingModule({ providers: [{ provide: GUEST_API, useValue: api }] });
@@ -105,6 +119,7 @@ describe('GuestSessionService', () => {
     expect(api.getIdentity).toHaveBeenCalledWith('fixture', 'saved');
     expect(session.guestName()).toBe('Aina');
     expect(session.wishesSent()).toBe(2);
+    expect(session.photosShared()).toBe(3);
   });
 
   it('forgets a secret the backend no longer accepts', async () => {
@@ -151,39 +166,49 @@ describe('GuestSessionService', () => {
     expect(session.wishesSent()).toBe(3);
   });
 
-  it('queues no more photos than the guest has left', async () => {
+  it('sends a photo to the event it was added to, and counts it there', async () => {
     const session = await openSession();
-    session.enqueue(photos(session.photosPerGuest() - 1));
-    session.enqueue(photos(2));
-    expect(session.queue()).toHaveLength(session.photosPerGuest());
+    await session.join('Aina');
+    expect(await session.uploadPhoto('fixture', PHOTO, ignoreProgress)).toEqual(DONE);
+    expect(session.photosShared()).toBe(1);
+
+    await openSession('other');
+    await session.join('Aina');
+    await session.uploadPhoto('fixture', PHOTO, ignoreProgress);
+    expect(api.uploadPhoto.mock.calls[1][0]).toBe(api.uploadPhoto.mock.calls[0][0]);
+    expect(session.photosShared()).toBe(0);
   });
 
-  it('sends the guest to the limit page once every photo is used', async () => {
+  it.each([
+    [{}, 'camera'],
+    [{ acceptsCamera: false }, 'gallery'],
+    [{ acceptsCamera: false, acceptsGallery: false }, 'uploads-closed'],
+  ])('opens the page for what the event accepts (%o)', async (changes, page) => {
+    api.getInvitation.mockResolvedValue({ ok: true, value: { ...EVENT, ...changes } });
     const session = await openSession();
-    expect(session.photoPath()).toEqual(['/e', 'fixture', 'camera']);
-
-    for (const photo of photos(session.photosPerGuest())) {
-      expect(session.saveUploaded(photo)).toBe(true);
-    }
-
-    expect(session.photosLeft()).toBe(0);
-    expect(session.saveUploaded(photos(1)[0])).toBe(false);
-    expect(session.photoPath()).toEqual(['/e', 'fixture', 'limit-reached']);
+    expect(session.photoPage()).toBe(page);
   });
 
-  it('sends the guest to the closed page when sharing has ended, even with photos left', async () => {
-    api.getInvitation.mockResolvedValue({ ok: true, value: { ...EVENT, sharingEnded: true } });
+  it('keeps photos from the picker, including those without a type', async () => {
     const session = await openSession();
-    expect(session.photosLeft()).toBeGreaterThan(0);
-    expect(session.blockedPage()).toBe('uploads-closed');
+    const file = (name: string, type: string) => new File(['x'], name, { type });
+    const pick = (files: File[]) => session.pickFiles(files as unknown as FileList);
+    pick([file('a.jpg', 'image/jpeg'), file('b.heic', ''), file('c.mp4', 'video/mp4')]);
+    expect(session.pickedFiles().map(({ name }) => name)).toEqual(['a.jpg', 'b.heic']);
+
+    pick(Array.from({ length: MAX_PHOTOS_PER_PICK + 1 }, () => file('a.jpg', 'image/jpeg')));
+    expect(session.pickedFiles()).toHaveLength(MAX_PHOTOS_PER_PICK);
   });
 
   it('keeps sample events away from the backend', async () => {
     const session = await openSession('najwa-farhan');
     await session.join('Aina');
     await session.sendWish('Tahniah');
+    await session.uploadPhoto('najwa-farhan', PHOTO, ignoreProgress);
     await openSession('najwa-farhan');
 
+    expect(session.photosShared()).toBe(1);
+    expect(await session.listPhotos()).toMatchObject({ value: { photos: [{ id: 'photo-id' }] } });
     expect(session.guestName()).toBe('Aina');
     expect(session.wishesSent()).toBe(1);
     expect(session.event()?.isSample).toBe(true);

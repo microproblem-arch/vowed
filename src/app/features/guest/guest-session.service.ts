@@ -1,9 +1,15 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { LanguageService } from '../../core/i18n/language.service';
 import { coupleNames, eventDate } from '../../core/models/wedding-event.model';
-import { SessionPhoto } from '../../core/models/session-photo.model';
-import { SessionAlbumService } from '../../core/services/session-album.service';
-import { GUEST_API, GuestApi, GuestEvent, GuestIdentity, GuestResult } from './guest-api';
+import {
+  GUEST_API,
+  GuestApi,
+  GuestEvent,
+  GuestIdentity,
+  GuestPhotoPage,
+  GuestResult,
+  PreparedPhoto,
+} from './guest-api';
 import { GuestTokenStore } from './guest-token.store';
 import { SampleGuestApi } from './sample-guest-api.service';
 
@@ -18,29 +24,21 @@ export type GuestPage =
   | 'album'
   | 'wish'
   | 'thanks'
-  | 'limit-reached'
   | 'uploads-closed';
 
-export interface QueuedPhoto {
-  readonly image: Blob;
-  readonly source: SessionPhoto['source'];
-}
-
-/** Photos stay in this browser until uploads are built. This keeps the preview manageable. */
-const PHOTO_PREVIEW_LIMIT = 20;
+/** Keeps the gallery page, which shows full-size previews, usable on a phone. */
+export const MAX_PHOTOS_PER_PICK = 30;
 
 /**
  * State for the guest journey of the open event.
  * Guests have no account. A secret kept in this browser identifies them, per event, and the backend
- * decides what they may do. Names and wishes are saved there. Photos are a preview: they stay in
- * this browser until uploads are built.
+ * decides what they may do and keeps their name, wishes and photos.
  */
 @Injectable({ providedIn: 'root' })
 export class GuestSessionService {
   private readonly api = inject(GUEST_API);
   private readonly samples = inject(SampleGuestApi);
   private readonly tokens = inject(GuestTokenStore);
-  private readonly album = inject(SessionAlbumService);
   private readonly language = inject(LanguageService);
 
   private readonly openEvent = signal<GuestEvent | undefined>(undefined);
@@ -50,8 +48,6 @@ export class GuestSessionService {
 
   /** Files picked from the phone gallery, waiting for selection on the gallery page. */
   readonly pickedFiles = signal<readonly File[]>([]);
-  /** Photos captured or selected, waiting for the upload page. */
-  readonly queue = signal<readonly QueuedPhoto[]>([]);
 
   readonly event = this.openEvent.asReadonly();
   readonly bride = computed(() => this.openEvent()?.bride ?? '');
@@ -64,26 +60,19 @@ export class GuestSessionService {
     const event = this.openEvent();
     return event ? eventDate(event) : new Date(Number.NaN);
   });
-  readonly photosPerGuest = signal(PHOTO_PREVIEW_LIMIT).asReadonly();
-  /** The text that explains where photos of this event go. */
-  readonly photoNote = computed(() => (this.openEvent()?.isSample ? 'demoNote' : 'previewNote'));
 
   /** Empty until the guest has joined the open event. */
   readonly guestName = computed(() => this.guest()?.name ?? '');
   readonly wishesSent = computed(() => this.guest()?.wishesSent ?? 0);
-  readonly photos = computed(() => {
-    const slug = this.openEvent()?.slug;
-    return this.album.photos().filter((photo) => photo.eventId === slug);
-  });
-  readonly photosUsed = computed(() => this.photos().length);
-  readonly photosLeft = computed(() => Math.max(0, this.photosPerGuest() - this.photosUsed()));
+  readonly photosShared = computed(() => this.guest()?.photosShared ?? 0);
 
-  /** The page that replaces the camera when this guest can't add photos, or null if they can. */
-  readonly blockedPage = computed<'uploads-closed' | 'limit-reached' | null>(() => {
-    if (this.openEvent()?.sharingEnded) {
-      return 'uploads-closed';
+  /** Where guests add photos to the open event, or the page that explains why they can't. */
+  readonly photoPage = computed<'camera' | 'gallery' | 'uploads-closed'>(() => {
+    const event = this.openEvent();
+    if (event?.acceptsCamera) {
+      return 'camera';
     }
-    return this.photosLeft() === 0 ? 'limit-reached' : null;
+    return event?.acceptsGallery ? 'gallery' : 'uploads-closed';
   });
 
   /**
@@ -109,7 +98,6 @@ export class GuestSessionService {
 
     if (slug !== this.openEvent()?.slug) {
       this.pickedFiles.set([]);
-      this.queue.set([]);
       this.unconfirmedWish = undefined;
     }
     this.openEvent.set(invitation.value);
@@ -118,15 +106,21 @@ export class GuestSessionService {
     return { ok: true, value: undefined };
   }
 
+  /** Keeps the photos chosen in the phone's own picker, for the gallery page. */
+  pickFiles(files: FileList | null): void {
+    // Some phones and Windows give a HEIC photo no type, so only known non-photos are left out.
+    const photos = [...(files ?? [])].filter(({ type }) => !type || type.startsWith('image/'));
+    this.pickedFiles.set(photos.slice(0, MAX_PHOTOS_PER_PICK));
+  }
+
   /** Router commands for a guest page of the open event. */
   path(page: GuestPage): string[] {
     const slug = this.openEvent()?.slug ?? '';
     return page ? ['/e', slug, page] : ['/e', slug];
   }
 
-  /** The camera, or the page that explains why photos can't be added. */
   photoPath(): string[] {
-    return this.path(this.blockedPage() ?? 'camera');
+    return this.path(this.photoPage());
   }
 
   /** Joins the open event, or changes the name of a guest who already joined. */
@@ -137,7 +131,10 @@ export class GuestSessionService {
     const token = this.tokens.read(slug) ?? this.tokens.create(slug);
     const result = await this.apiFor(slug).join(slug, token, trimmedName);
     if (result.ok) {
-      this.guest.update((guest) => ({ name: trimmedName, wishesSent: guest?.wishesSent ?? 0 }));
+      this.guest.update((guest) => ({
+        ...(guest ?? { wishesSent: 0, photosShared: 0 }),
+        name: trimmedName,
+      }));
     }
     return result;
   }
@@ -160,21 +157,29 @@ export class GuestSessionService {
     return result;
   }
 
-  /** Queues photos for upload, dropping any beyond the guest's remaining allowance. */
-  enqueue(photos: readonly QueuedPhoto[]): void {
-    const room = Math.max(0, this.photosLeft() - this.queue().length);
-    this.queue.update((queue) => [...queue, ...photos.slice(0, room)]);
+  /** Sends a photo to the event it was added to, even when the guest has since opened another. */
+  async uploadPhoto(
+    slug: string,
+    photo: PreparedPhoto,
+    onProgress: (fraction: number) => void,
+  ): Promise<GuestResult> {
+    const token = this.tokens.read(slug);
+    if (!token) {
+      return { ok: false, problem: 'session-ended' };
+    }
+    const result = await this.apiFor(slug).uploadPhoto(token, photo, onProgress);
+    if (result.ok && slug === this.openEvent()?.slug) {
+      this.guest.update((guest) => guest && { ...guest, photosShared: guest.photosShared + 1 });
+    }
+    return result;
   }
 
-  /** Stores one queued photo in this browser's album. Returns false when the limit is reached. */
-  saveUploaded(photo: QueuedPhoto): boolean {
-    return !!this.album.add(
-      this.openSlug(),
-      photo.image,
-      this.guestName(),
-      this.photosPerGuest(),
-      photo.source,
-    );
+  async listPhotos(afterId?: string): Promise<GuestResult<GuestPhotoPage>> {
+    const slug = this.openSlug();
+    const token = this.tokens.read(slug);
+    return token
+      ? this.apiFor(slug).listPhotos(token, afterId)
+      : { ok: false, problem: 'session-ended' };
   }
 
   private apiFor(slug: string): GuestApi {

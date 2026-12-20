@@ -1,9 +1,25 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { IconComponent } from '../../../shared/ui/icon.component';
-import { GuestSessionService } from '../guest-session.service';
+import { GuestSessionService, MAX_PHOTOS_PER_PICK } from '../guest-session.service';
 import { injectGuestText } from '../guest-text';
+import { PhotoUploadService } from '../photo-upload.service';
 import { GUEST_PAGE_STYLES } from './guest-page.styles';
+
+interface Preview {
+  readonly file: File;
+  readonly url: string;
+  readonly isSelected: boolean;
+  /** The browser could not show the file, so it cannot be sent either. */
+  readonly isUnreadable: boolean;
+}
 
 @Component({
   selector: 'app-guest-gallery',
@@ -12,50 +28,55 @@ import { GUEST_PAGE_STYLES } from './guest-page.styles';
   template: `
     <header class="row">
       <a
-        [routerLink]="session.path('camera')"
+        [routerLink]="session.path('home')"
         class="vw-pane round"
         [attr.aria-label]="text().common.back"
       >
         <app-icon name="back" [size]="20" />
       </a>
       <h1 class="heading">{{ text().gallery.title }}</h1>
-      <span class="spacer"></span>
-      <span class="left">{{ text().common.photosLeft(session.photosLeft()) }}</span>
     </header>
+    <label class="vw-btn vw-btn--line pick">
+      <input type="file" accept="image/*" multiple (change)="pick($event)" />
+      <app-icon name="album" [size]="18" />{{ text().gallery.pick }}
+    </label>
+    <p class="vw-hint center">{{ text().gallery.limit(limit) }}</p>
+    @if (unreadableCount(); as count) {
+      <p class="problem" role="alert">{{ text().gallery.unreadable(count) }}</p>
+    }
     <div class="grid">
       @for (preview of previews(); track preview.url; let index = $index) {
         <button
           type="button"
           class="tile"
-          [attr.aria-pressed]="selected().has(index)"
-          [disabled]="!selected().has(index) && selected().size >= session.photosLeft()"
-          (click)="toggle(index)"
+          [attr.aria-pressed]="preview.isSelected"
+          [disabled]="preview.isUnreadable"
+          (click)="change(preview, { isSelected: !preview.isSelected })"
         >
-          <img [src]="preview.url" [alt]="text().common.photoNumber(index + 1)" />
+          <img
+            [src]="preview.url"
+            [alt]="text().common.photoNumber(index + 1)"
+            (error)="change(preview, { isUnreadable: true, isSelected: false })"
+          />
           <span class="tick">
-            @if (selected().has(index)) {
+            @if (preview.isSelected) {
               <app-icon name="check" [size]="14" [stroke]="3" />
             }
           </span>
         </button>
       } @empty {
-        <p class="muted">{{ text().gallery.empty }}</p>
+        <p class="muted none">{{ text().gallery.empty }}</p>
       }
     </div>
     <div class="vw-pane foot">
-      <div class="row">
-        <b>{{ text().gallery.selected(selected().size) }}</b><span class="spacer"></span>
-        <span class="muted">{{
-          text().gallery.leftAfter(session.photosLeft() - selected().size)
-        }}</span>
-      </div>
+      <b>{{ text().gallery.selected(selected().length) }}</b>
       <button
         type="button"
         class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block"
-        [disabled]="!selected().size"
+        [disabled]="!selected().length"
         (click)="upload()"
       >
-        <app-icon name="upload" [size]="18" />{{ text().gallery.upload(selected().size) }}
+        <app-icon name="upload" [size]="18" />{{ text().gallery.upload(selected().length) }}
       </button>
     </div>
   `,
@@ -66,19 +87,30 @@ import { GUEST_PAGE_STYLES } from './guest-page.styles';
         font-size: 24px;
       }
 
-      .left {
-        background: var(--v-primary);
-        border-radius: 999px;
-        color: var(--v-on-primary);
-        font-size: 13px;
-        font-weight: 600;
-        padding: 8px 12px;
+      .pick {
+        position: relative;
+      }
+
+      .pick:focus-within {
+        outline: 3px solid var(--v-primary);
+        outline-offset: 2px;
+      }
+
+      .pick input {
+        block-size: 1px;
+        inline-size: 1px;
+        opacity: 0;
+        position: absolute;
       }
 
       .grid {
         display: grid;
         gap: 6px;
         grid-template-columns: repeat(3, 1fr);
+      }
+
+      .none {
+        grid-column: 1 / -1;
       }
 
       .tile {
@@ -152,47 +184,59 @@ import { GUEST_PAGE_STYLES } from './guest-page.styles';
 export class GuestGalleryComponent {
   protected readonly session = inject(GuestSessionService);
   protected readonly text = injectGuestText();
+  private readonly uploads = inject(PhotoUploadService);
   private readonly router = inject(Router);
 
-  protected readonly previews = signal(
-    this.session.pickedFiles().map((file) => ({ file, url: URL.createObjectURL(file) })),
+  protected readonly limit = MAX_PHOTOS_PER_PICK;
+  protected readonly previews = signal<readonly Preview[]>([]);
+  protected readonly selected = computed(() =>
+    this.previews().filter((preview) => preview.isSelected),
   );
-  // Preselect as many photos as the guest has left.
-  protected readonly selected = signal(
-    new Set(
-      this.previews()
-        .map((_, index) => index)
-        .slice(0, this.session.photosLeft()),
-    ),
+  protected readonly unreadableCount = computed(
+    () => this.previews().filter((preview) => preview.isUnreadable).length,
   );
 
   constructor() {
-    inject(DestroyRef).onDestroy(() =>
-      this.previews().forEach((preview) => URL.revokeObjectURL(preview.url)),
-    );
+    if (!this.session.event()?.acceptsGallery) {
+      void this.router.navigate(this.session.photoPath(), { replaceUrl: true });
+      return;
+    }
+    this.showPickedFiles();
+    inject(DestroyRef).onDestroy(() => this.releasePreviews());
   }
 
-  protected toggle(index: number): void {
-    this.selected.update((selected) => {
-      const next = new Set(selected);
-      if (next.has(index)) {
-        next.delete(index);
-      } else if (next.size < this.session.photosLeft()) {
-        next.add(index);
-      }
-      return next;
-    });
+  protected pick(event: Event): void {
+    this.session.pickFiles((event.target as HTMLInputElement).files);
+    this.showPickedFiles();
+  }
+
+  protected change(preview: Preview, change: Partial<Preview>): void {
+    this.previews.update((previews) =>
+      previews.map((item) => (item.url === preview.url ? { ...item, ...change } : item)),
+    );
   }
 
   protected upload(): void {
-    // TODO: resize large photos (for example to 2048px, JPEG quality 0.85) before upload.
-    this.session.enqueue(
-      [...this.selected()].map((index) => ({
-        image: this.previews()[index].file,
-        source: 'gallery' as const,
-      })),
+    this.uploads.add(
+      this.selected().map(({ file }) => ({ file, source: 'gallery', filter: 'original' })),
     );
     this.session.pickedFiles.set([]);
     void this.router.navigate(this.session.path('upload'));
+  }
+
+  private showPickedFiles(): void {
+    this.releasePreviews();
+    this.previews.set(
+      this.session.pickedFiles().map((file) => ({
+        file,
+        url: URL.createObjectURL(file),
+        isSelected: true,
+        isUnreadable: false,
+      })),
+    );
+  }
+
+  private releasePreviews(): void {
+    this.previews().forEach((preview) => URL.revokeObjectURL(preview.url));
   }
 }

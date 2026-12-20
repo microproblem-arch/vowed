@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { routes } from './app.routes';
 import { AuthService, type ReadyAuthState } from './core/auth/auth.service';
 import type { PortalRole } from './core/auth/portal-role';
+import { CoupleAlbumService } from './features/couple/couple-album.service';
 import { CustomerService } from './features/customers/customer.service';
 import { GUEST_API, GuestProblem } from './features/guest/guest-api';
 
@@ -33,6 +34,14 @@ describe('Vowed application routes', () => {
         {
           provide: GUEST_API,
           useValue: { getInvitation: async () => ({ ok: false, problem: guestProblem }) },
+        },
+        {
+          provide: CoupleAlbumService,
+          useValue: {
+            listEvents: async () => [],
+            getGuestName: async () => 'Aina',
+            listPhotos: async () => ({ photos: [], hasMore: false }),
+          },
         },
         {
           provide: CustomerService,
@@ -76,7 +85,6 @@ describe('Vowed application routes', () => {
     ['/admin/settings', '/admin/settings', 'Admin portal', 'Settings', 'ADMIN'],
     ['/couple/events', '/couple/events', 'Couple portal', 'My events', 'COUPLE'],
     ['/couple/event', '/couple/event', 'Couple portal', 'Event details', 'COUPLE'],
-    ['/couple/album', '/couple/album', 'Couple portal', 'Guest album', 'COUPLE'],
     ['/couple/wishes', '/couple/wishes', 'Couple portal', 'Guest wishes', 'COUPLE'],
     ['/couple/downloads', '/couple/downloads', 'Couple portal', 'Downloads', 'COUPLE'],
     ['/couple/settings', '/couple/settings', 'Couple portal', 'Event settings', 'COUPLE'],
@@ -101,12 +109,15 @@ describe('Vowed application routes', () => {
   it.each<[string, string, string]>([
     ['/couple/invitation', 'Invitation', 'Invitation editor'],
     ['/couple/account', 'Account settings', 'Account settings'],
+    ['/couple/album', 'Guest album', 'Guest album'],
+    ['/couple/album/event-id/guest-id', 'Guest album', 'Aina'],
   ])('opens %s under the Couple item "%s"', async (url, navItem, heading) => {
     authState.set({
       status: 'authorized',
       profile: { fullName: 'Couple Fixture', role: 'COUPLE' },
     });
     const harness = await RouterTestingHarness.create(url);
+    await harness.fixture.whenStable();
     const view = harness.routeNativeElement;
 
     expect(TestBed.inject(Router).url).toBe(url);
@@ -312,7 +323,7 @@ describe('Vowed application routes', () => {
       expect(link?.textContent?.trim()).toBe('Teruskan sebagai Aina');
     });
 
-    it.each(['home', 'camera', 'album', 'wish', 'limit-reached'])(
+    it.each(['home', 'camera', 'gallery', 'album', 'wish', 'uploads-closed'])(
       'asks for the guest name before opening /e/najwa-farhan/%s',
       async (page) => {
         await RouterTestingHarness.create(`/e/najwa-farhan/${page}`);

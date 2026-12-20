@@ -23,7 +23,7 @@
 
     @if (state() !== 'error') {
       <app-preset-overlay
-        [preset]="presetIndex()"
+        [preset]="preset().id"
         [style.transform]="'scale(' + overlayScale() + ')'"
       />
     }
@@ -57,7 +57,7 @@
         <app-icon name="close" [size]="20" />
       </a>
       <span class="pill vw-chrome-dark" aria-live="polite">
-        {{ text().common.photosLeft(session.photosLeft()) }}
+        {{ text().common.photosShared(session.photosShared()) }}
       </span>
     }
   </div>
@@ -81,17 +81,17 @@
     }
 
     <div class="rail" role="radiogroup" [attr.aria-label]="text().camera.photoStyle">
-      @for (option of presets; track option.id) {
+      @for (option of presets(); track option.id) {
         <button
           type="button"
           class="preset"
           role="radio"
-          [attr.aria-checked]="option.id === presetIndex()"
-          (click)="selectPreset(option.id)"
+          [attr.aria-checked]="option === preset()"
+          (click)="preset.set(option)"
         >
           <span
             class="thumb"
-            [style.outline-color]="option.id === presetIndex() ? 'var(--v-accent)' : null"
+            [style.outline-color]="option === preset() ? 'var(--v-accent)' : null"
           >
             @if (thumbUrl()) {
               <img [src]="thumbUrl()" alt="" [style.filter]="option.filter" />
@@ -119,17 +119,21 @@
       </div>
     } @else {
       <div class="controls">
-        <label class="side">
-          <input
-            type="file"
-            accept="image/*"
-            multiple
-            [attr.aria-label]="text().camera.galleryLabel"
-            (change)="onGalleryPick($event)"
-          />
-          <span class="side-well"><app-icon name="album" [size]="22" /></span>
-          {{ text().camera.gallery }}
-        </label>
+        @if (session.event()?.acceptsGallery) {
+          <label class="side">
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              [attr.aria-label]="text().camera.galleryLabel"
+              (change)="onGalleryPick($event)"
+            />
+            <span class="side-well"><app-icon name="album" [size]="22" /></span>
+            {{ text().camera.gallery }}
+          </label>
+        } @else {
+          <span class="side" aria-hidden="true"><span class="side-gap"></span></span>
+        }
         <button
           type="button"
           class="shutter"
