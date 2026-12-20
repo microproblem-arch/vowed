@@ -15,36 +15,38 @@ Status labels used below:
 
 Snapshot from 20 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
 
-**Branch:** `vowed-database-foundation`, local only and not pushed. It was renamed from `vowed-ui-integration`, which was merged into `dev` in pull request #15.
+**Branch:** `vowed-database-foundation`. The events checkpoint was pushed and merged into `dev` and `main` in pull requests #16 and #17. The later commits are local. It was renamed from `vowed-ui-integration`, which was merged into `dev` in pull request #15.
 
 | Commit    | Contents                                                        |
 | --------- | --------------------------------------------------------------- |
 | `1674b49` | Renames `profiles` to `mst_profile`                             |
 | `39774cd` | Packages, their change history, and development sample packages |
 | `4a6e2c4` | Approved product direction and database design                  |
+| `f204e2d` | Events migration, as a conditionally approved checkpoint        |
+| `ecfc1fd` | The reviewed business rules for events, as a forward migration  |
 
-**Events checkpoint:** the commit after `4a6e2c4` adds the events migration, its tests and these documents. The events work is **conditionally approved**, with additional business rules awaiting review. The commit is a checkpoint, not final approval.
+The commit after `ecfc1fd` adds guests and wishes. The events work remains **conditionally approved**, and the guest module awaits review. Both are database and API only.
 
-**Database:** all five migrations are applied to the local database only. Nothing from this branch is on staging or production. The local database has the three sample packages and no events.
+**Database:** all seven migrations are applied to the local database only. Nothing from this branch is on staging or production. The local database has the three sample packages and no events.
 
 **Last test results**, on the local Supabase stack:
 
 | Check                                                                                     | Result            |
 | ----------------------------------------------------------------------------------------- | ----------------- |
-| Events, packages, customers and profiles integration suites                               | 37 of 37 passed   |
+| Events, guests, packages, customers and profiles integration suites                       | 55 of 55 passed   |
 | Angular tests                                                                             | 173 of 173 passed |
-| All migrations replayed on an empty database                                              | No differences    |
+| All seven migrations replayed on an empty database                                        | No differences    |
 | Browser check of sign-in, customer creation and activation, before the packages migration | 11 of 11 passed   |
 
 **Next steps**
 
-1. Get the additional business rules for events, and the [decisions listed in the database design](supabase/DATABASE_DESIGN.md#still-open).
-2. Adjust the events migration if needed. It has not been shared, so it can be edited, but the local database already has it. Either remove its objects and history entry locally, or add a new migration. Ask before running `db reset`, because it erases local data.
-3. Build guests and wishes, then media, then retention and cleanup. The order and drafts are in the [migration sequence](supabase/DATABASE_DESIGN.md#migration-sequence).
+1. Review the events rules and the guest module, and settle the [decisions listed in the database design](supabase/DATABASE_DESIGN.md#still-open).
+2. Connect the guest pages to the guest API: opening the event, joining and sending wishes. Keep photos labelled as a demo until media exists.
+3. Build media, then retention and cleanup. The order and drafts are in the [migration sequence](supabase/DATABASE_DESIGN.md#migration-sequence). Ask before running `db reset`, because it erases local data.
 
 **Known issues**
 
-- **No screen uses the packages or events tables yet.** Admin and Couple pages still show sample data, including photos per guest, guest capacity and retention in months.
+- **No screen uses the packages, events or guest tables yet.** Admin and Couple pages still show sample data, including photos per guest, guest capacity and retention in months.
 - **Filters are probably not saved on iPhones,** because Safari keeps canvas filters off by default. Confirm on a real iPhone.
 - **Gallery photos are not resized or compressed yet.**
 - **Release `mst_profile` as one change.** The migration, the Angular app and the `create-customer` function must go out together, or sign-in fails.
@@ -98,9 +100,9 @@ A customer account is reused across all of that customer's events. Admin and Cou
 
 **Implemented:** steps 4 and 5. An Admin creates a customer with an email and name. Vowed creates the account with the Couple role and emails an invitation. A failed invitation leaves a saved account whose invitation needs follow-up. The customer opens the invitation link, sets a password and lands in the Couple portal.
 
-**Database only, no screens, conditionally approved:** booking an event with its package and storage (step 6), editing invitation details, and publishing (parts of steps 7 and 8).
+**Database only, no screens, conditionally approved:** booking an event with its package and storage (step 6), editing invitation details, publishing (parts of steps 7 and 8), and guests joining and sending wishes (parts of steps 9 and 10, awaiting review).
 
-**Not yet built:** invitation resend, password recovery, and everything for guests.
+**Not yet built:** invitation resend, password recovery, guest pages on real data, and media uploads.
 
 **Open decisions:** quotation, booking verification and payment procedures, and package pricing.
 
@@ -126,23 +128,23 @@ Boomerang is a possible future feature for eligible packages.
 
 These form the current MVP planning baseline. Commercial constraints such as limits and pricing remain subject to confirmation.
 
-| ID    | Requirement                                                                                    | Status                                                                                                                        |
-| ----- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| FR-01 | Public website, product introduction, demo and enquiries                                       | Partly implemented: homepage and guest demo; WhatsApp enquiry awaits the business number                                      |
-| FR-02 | Admin and Couple authentication and authorisation                                              | Implemented: sign-in, logout, role-based access, invitation activation (VOW-10). Recovery not yet built                       |
-| FR-03 | Customer account creation and management                                                       | Implemented: backend (VOW-8) and Admin interface (VOW-9)                                                                      |
-| FR-04 | Event creation, configuration and lifecycle management                                         | Partly built: database only, conditionally approved. No screens                                                               |
-| FR-05 | Approved themes, typography and event-level language                                           | MVP baseline                                                                                                                  |
-| FR-06 | Event storage allocation and monitoring                                                        | Partly built: allocation in the database only. Usage, limits and monitoring not built                                         |
-| FR-07 | Event invitation links and QR codes                                                            | MVP baseline: prototype links only. The database creates a link at publishing, but guests cannot open it yet                  |
-| FR-08 | Event-scoped guest identity and access                                                         | MVP baseline: prototype holds the guest name in the browser only                                                              |
-| FR-09 | Browser camera, gallery selection and photo filters                                            | Prototype implemented                                                                                                         |
-| FR-10 | Photo and short video uploads, and guest personal album                                        | MVP baseline: prototype album is browser memory only                                                                          |
-| FR-11 | Written guest wishes                                                                           | MVP baseline: prototype wishes are browser memory only                                                                        |
-| FR-12 | Couple access to wedding photographs, videos and wishes                                        | MVP baseline                                                                                                                  |
-| FR-13 | Wedding media downloads                                                                        | MVP baseline                                                                                                                  |
-| FR-14 | Persistent backend storage replacing prototype data                                            | MVP baseline                                                                                                                  |
-| FR-15 | Enforcement of ownership, event status, package features, storage, upload period and retention | Partly built: ownership, event status and package values in the database. Upload, storage and retention enforcement not built |
+| ID    | Requirement                                                                                    | Status                                                                                                                            |
+| ----- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| FR-01 | Public website, product introduction, demo and enquiries                                       | Partly implemented: homepage and guest demo; WhatsApp enquiry awaits the business number                                          |
+| FR-02 | Admin and Couple authentication and authorisation                                              | Implemented: sign-in, logout, role-based access, invitation activation (VOW-10). Recovery not yet built                           |
+| FR-03 | Customer account creation and management                                                       | Implemented: backend (VOW-8) and Admin interface (VOW-9)                                                                          |
+| FR-04 | Event creation, configuration and lifecycle management                                         | Partly built: database only, conditionally approved. No screens                                                                   |
+| FR-05 | Approved themes, typography and event-level language                                           | MVP baseline                                                                                                                      |
+| FR-06 | Event storage allocation and monitoring                                                        | Partly built: allocation in the database only. Usage, limits and monitoring not built                                             |
+| FR-07 | Event invitation links and QR codes                                                            | MVP baseline: prototype links only. The database creates a link at publishing and serves its invitation, but no page opens it yet |
+| FR-08 | Event-scoped guest identity and access                                                         | Partly built: joining and sessions in the database. The pages still hold the guest name in the browser only                       |
+| FR-09 | Browser camera, gallery selection and photo filters                                            | Prototype implemented                                                                                                             |
+| FR-10 | Photo and short video uploads, and guest personal album                                        | MVP baseline: prototype album is browser memory only                                                                              |
+| FR-11 | Written guest wishes                                                                           | Partly built: sending and couple access in the database. Prototype wishes are browser memory only                                 |
+| FR-12 | Couple access to wedding photographs, videos and wishes                                        | MVP baseline                                                                                                                      |
+| FR-13 | Wedding media downloads                                                                        | MVP baseline                                                                                                                      |
+| FR-14 | Persistent backend storage replacing prototype data                                            | MVP baseline                                                                                                                      |
+| FR-15 | Enforcement of ownership, event status, package features, storage, upload period and retention | Partly built: ownership, event status and package values in the database. Upload, storage and retention enforcement not built     |
 
 The guest experience currently runs on bundled sample event data. Guest photos and wishes are lost on refresh and are not shared between devices until FR-10, FR-11 and FR-14 are delivered.
 
@@ -250,8 +252,7 @@ Do not build these without explicit scope approval:
 
 - Approved business WhatsApp number.
 - Final package prices.
-- Additional business rules for events, awaiting review.
-- Correcting a wrong booking, and cancelling an event.
+- When the media of a cancelled event is deleted.
 - Storage allocation for each package.
 - Upload and retention periods for each package.
 - How long guest names and wishes are kept after retention ends.
@@ -285,7 +286,6 @@ Do not build these without explicit scope approval:
 
 - Select the hosted email provider before staging. Compare cost, delivery reliability and support for Auth emails. Hosted invitations and password recovery depend on it.
 - Deploy an initial HTTPS staging environment straight after camera and gallery integration. The browser camera needs a secure context, and guests use phones, so mobile testing cannot wait for final deployment.
-- Get approval for the [drafted guest identity design](supabase/DATABASE_DESIGN.md#7-security-and-data-integrity) before implementing guest access.
 - Complete invitation resend and password recovery before client acceptance testing.
 
 **Production hardening before launch:**

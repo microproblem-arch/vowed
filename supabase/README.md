@@ -239,3 +239,44 @@ With the migrated local stack running:
 ```bash
 node --test supabase/tests/events.integration.test.mjs
 ```
+
+## Guests and wishes
+
+Database and API only. The guest pages in Angular still use sample data, and there are no media uploads. The app will build QR codes from the event link, so they need nothing here.
+
+A guest has no account. The browser creates a random secret for one event, keeps it, and sends it with every call. Only its SHA-256 hash is stored.
+
+```js
+const bytes = crypto.getRandomValues(new Uint8Array(32));
+const guestToken = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+```
+
+| Function            | Arguments                                 | Result                                                                                              |
+| ------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `get_invitation`    | `event_slug`                              | One row with the invitation, `contributions_end_on` and `accepts_wishes`                            |
+| `join_event`        | `event_slug`, `guest_name`, `guest_token` | Nothing. Calling it again with the same secret updates the name, so it is safe to retry             |
+| `get_guest_session` | `guest_token`                             | One row: `event_slug`, `guest_name`, `wishes_sent`, `session_ends_on`                               |
+| `send_wish`         | `guest_token`, `wish_id`, `wish_message`  | Nothing. The browser chooses the `wish_id`. Repeating the same wish with the same ID stores it once |
+
+Anyone can call these, signed in or not. Guests cannot read or change any table. Couples read `mst_guest` (without the hash) and `trn_wish` for their own events only. Admins and the server key cannot read either table.
+
+| Code in `details`                   | Status       | Meaning                                                                                     |
+| ----------------------------------- | ------------ | ------------------------------------------------------------------------------------------- |
+| `EVENT_NOT_FOUND`                   | `404`        | Unknown, draft, cancelled, completed or expired event. Guests cannot tell which             |
+| `GUEST_SESSION_INVALID`             | `401`        | Unknown secret, or the event has closed. Discard the secret                                 |
+| `UPLOAD_PERIOD_ENDED`               | `409`        | The contribution deadline has passed. Nobody new can join or send wishes                    |
+| `WISHES_DISABLED`, `NOT_IN_PACKAGE` | `409`, `403` | The couple switched wishes off, or the package has none                                     |
+| `TOKEN_IN_USE`, `WISH_ID_IN_USE`    | `409`        | Create a new secret for each event, and a new ID for each wish                              |
+| `TOO_MANY_JOINS`, `TOO_MANY_WISHES` | `429`        | Over 1,000 new guests in an event within 10 minutes, or 10 wishes from one guest in an hour |
+
+Invalid input returns `400` with code `22023`. Names have 1 to 40 characters on one line, and wishes 1 to 500.
+
+- **Sessions end with the event:** after the last day of retention, or at once when an Admin cancels it. There is no shorter expiry, because a guest has no way to sign in again.
+- **Use `POST`**, as `supabase.rpc` does by default. `GET` is refused for calls that act on a secret, because the secret would appear in URLs and logs.
+- **Text is stored as written.** Escape names and wishes when showing them. Angular templates do this.
+
+With the migrated local stack running:
+
+```bash
+node --test supabase/tests/guests.integration.test.mjs
+```

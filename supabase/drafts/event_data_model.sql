@@ -1,19 +1,8 @@
 -- DRAFT, not a migration. Design and reasoning: ../DATABASE_DESIGN.md
 -- After approval, move each section into a migration with the ticket that needs it.
--- Requires the migrations up to create_events.
+-- Requires the migrations up to create_guests_and_wishes.
 
--- 1. Guests and what they contribute -----------------------------------------------------------------
-
-create table public.mst_guest (
-    id uuid primary key default gen_random_uuid(),
-    event_id uuid not null references public.mst_event (id) on delete cascade,
-    name text not null check (char_length(btrim(name)) between 1 and 40),
-    -- SHA-256 of the secret held by the guest's browser. The secret itself is never stored.
-    token_hash bytea not null unique check (octet_length(token_hash) = 32),
-    created_at timestamptz not null default now(),
-    -- Target of the composite keys below, which keep a contribution in its guest's event.
-    unique (event_id, id)
-);
+-- 1. Media -------------------------------------------------------------------------------------------
 
 -- Photos and short videos.
 create table public.trn_media (
@@ -49,27 +38,15 @@ create index trn_media_event_idx on public.trn_media (event_id, uploaded_at desc
 create index trn_media_guest_idx on public.trn_media (event_id, guest_id);
 create index trn_media_unfinished_idx on public.trn_media (created_at) where status <> 'uploaded';
 
-create table public.trn_wish (
-    -- Chosen by the browser, so a double tap or retry cannot store the wish twice.
-    id uuid primary key,
-    event_id uuid not null,
-    guest_id uuid not null,
-    message text not null check (char_length(btrim(message)) between 1 and 500),
-    created_at timestamptz not null default now(),
-    foreign key (event_id, guest_id) references public.mst_guest (event_id, id) on delete cascade
-);
-
-create index trn_wish_event_idx on public.trn_wish (event_id, created_at desc);
-create index trn_wish_guest_idx on public.trn_wish (event_id, guest_id);
-
 -- 2. Audit log ---------------------------------------------------------------------------------------
 
 alter table public.aud_activity_log
     drop constraint aud_activity_log_action_check,
     add constraint aud_activity_log_action_check check (
         action in (
-            'package_created', 'package_updated', 'event_booked', 'event_upgraded', 'event_extended',
-            'event_date_changed', 'event_published', 'media_deleted', 'retention_ended'
+            'package_created', 'package_updated', 'request_package_corrected', 'event_booked',
+            'event_upgraded', 'event_extended', 'event_date_changed', 'event_published', 'event_cancelled',
+            'media_deleted', 'retention_ended'
         )
     );
 
@@ -77,20 +54,12 @@ alter table public.aud_activity_log
 -- Couples read their own rows directly. Admin and guest access goes through checked functions, so
 -- the tables they use have no policy for them.
 
-alter table public.mst_guest enable row level security;
 alter table public.trn_media enable row level security;
-alter table public.trn_wish enable row level security;
 
-revoke all on table public.mst_guest, public.trn_media, public.trn_wish
+revoke all on table public.trn_media
 from public, anon, authenticated, service_role;
 
--- token_hash is not granted.
-grant select (id, event_id, name, created_at) on public.mst_guest to authenticated;
-grant select on public.trn_media, public.trn_wish to authenticated;
-
-create policy "Couples can read guests of their own events"
-on public.mst_guest for select to authenticated
-using (event_id in (select event.id from public.mst_event as event where event.customer_id = (select auth.uid())));
+grant select on public.trn_media to authenticated;
 
 create policy "Couples can read uploaded media of their own events until completion"
 on public.trn_media for select to authenticated
@@ -101,10 +70,6 @@ using (
         where event.customer_id = (select auth.uid()) and event.completed_at is null
     )
 );
-
-create policy "Couples can read wishes of their own events"
-on public.trn_wish for select to authenticated
-using (event_id in (select event.id from public.mst_event as event where event.customer_id = (select auth.uid())));
 
 -- 4. Media files and system-wide limits ----------------------------------------------------------------
 -- The only place the server defines accepted types and sizes. Resolution, compression and video
@@ -143,87 +108,6 @@ using (
 
 -- 5. Functions whose limits must hold under concurrent calls ------------------------------------------
 -- The other contracts are in the design document. Errors carry a stable code in DETAIL.
-
--- Finds the guest for a browser secret while their event is open to guests.
-create function public.require_guest(guest_token text)
-returns public.mst_guest
-language plpgsql
-stable
-security definer
-set search_path = ''
-as $$
-declare
-    current_guest public.mst_guest;
-begin
-    select guest.* into current_guest
-    from public.mst_guest as guest
-    join public.mst_event as event on event.id = guest.event_id
-    where guest.token_hash = sha256(convert_to(guest_token, 'UTF8'))
-        and event.status = 'published'
-        and event.retention_ends_on >= public.business_today();
-
-    if not found then
-        raise sqlstate 'PT401' using message = 'Join the event again to continue.', detail = 'GUEST_SESSION_INVALID';
-    end if;
-    return current_guest;
-end;
-$$;
-
--- The browser creates the secret, so repeating a join after a lost response returns the same guest.
-create function public.join_event(event_slug text, guest_name text, guest_token text)
-returns uuid
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-    -- Abuse guard, not a package limit.
-    max_guests_per_event constant integer := 5000;
-    joined_event public.mst_event;
-    hashed_token bytea := sha256(convert_to(guest_token, 'UTF8'));
-    existing_guest public.mst_guest;
-    new_guest_id uuid;
-begin
-    if guest_token is null or guest_token !~ '^[0-9a-f]{64}$' then
-        raise invalid_parameter_value using message = 'A valid guest token is required.';
-    end if;
-    if guest_name is null or char_length(btrim(guest_name)) not between 1 and 40 then
-        raise invalid_parameter_value using message = 'Name must contain 1 to 40 characters.';
-    end if;
-
-    -- The lock makes the guest count and the insert one step for this event.
-    select event.* into joined_event
-    from public.mst_event as event
-    where event.slug = event_slug
-        and event.status = 'published'
-        and event.retention_ends_on >= public.business_today()
-    for no key update;
-    if not found then
-        raise sqlstate 'PT404' using message = 'Event not found.', detail = 'EVENT_NOT_FOUND';
-    end if;
-
-    select guest.* into existing_guest from public.mst_guest as guest where guest.token_hash = hashed_token;
-    if found then
-        if existing_guest.event_id <> joined_event.id then
-            raise sqlstate 'PT409' using message = 'This token belongs to another event.', detail = 'TOKEN_IN_USE';
-        end if;
-        return existing_guest.id;
-    end if;
-
-    if joined_event.uploads_end_on < public.business_today() then
-        raise sqlstate 'PT409' using message = 'Guest sharing has ended.', detail = 'UPLOAD_PERIOD_ENDED';
-    end if;
-    if (select count(*) from public.mst_guest as guest where guest.event_id = joined_event.id)
-        >= max_guests_per_event then
-        raise sqlstate 'PT409' using message = 'This event cannot accept more guests.', detail = 'EVENT_FULL';
-    end if;
-
-    insert into public.mst_guest (event_id, name, token_hash)
-    values (joined_event.id, btrim(guest_name), hashed_token)
-    returning id into new_guest_id;
-    return new_guest_id;
-end;
-$$;
 
 -- Holds space for one photo or video. Called by the reserve-upload Edge Function before it signs URLs.
 create function public.reserve_upload(
@@ -488,13 +372,12 @@ as $$
     select count(*)::integer from deleted;
 $$;
 
-revoke all on function public.media_size_limit(text), public.require_guest(text), public.join_event(text, text, text),
+revoke all on function public.media_size_limit(text),
     public.reserve_upload(text, uuid, text, public.photo_filter, text, integer, integer),
     public.confirm_upload(text, uuid, boolean, integer, integer), public.complete_expired_events(),
     public.claim_media_for_deletion(integer), public.finish_media_deletion(uuid[]), public.delete_media(uuid[])
 from public, anon, authenticated, service_role;
 
-grant execute on function public.join_event(text, text, text) to anon, authenticated;
 grant execute on function public.delete_media(uuid[]) to authenticated;
 grant execute on function
     public.reserve_upload(text, uuid, text, public.photo_filter, text, integer, integer),
