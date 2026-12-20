@@ -174,10 +174,44 @@ The integration suite uses disposable local identities and tests both the standa
 
 - Video is the `video` feature. It also needs `camera` or `gallery_upload`.
 - `aud_activity_log` records each new or changed package with the Admin and the values before and after. The API cannot read or change it.
-- Package changes must never affect sold events. The events migration will copy package values onto each event at booking.
+- Package changes never affect sold events, because each event has its own copy of the values.
 
 With the migrated local stack running:
 
 ```bash
 node --test supabase/tests/packages.integration.test.mjs
+```
+
+## Bookings and events
+
+| Table                 | Holds                                                               | Couple                             | Admin                            |
+| --------------------- | ------------------------------------------------------------------- | ---------------------------------- | -------------------------------- |
+| `trn_booking_request` | What a couple asked for                                             | Reads own, sends new               | Reads all                        |
+| `mst_event`           | Event details, invitation and the entitlements in effect            | Reads own, edits invitation fields | Reads all                        |
+| `trn_event_purchase`  | Each confirmed payment, with a copy of what the event then included | No rows                            | Reads all                        |
+| `cfg_event_storage`   | Storage ceiling and internal note                                   | No rows                            | Reads all, edits `internal_note` |
+
+Visitors and the server key have no access to these tables. Nobody can delete from them through the API.
+
+| Caller | Function                   | Result                                                                                                                       |
+| ------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Admin  | `create_booking`           | Returns the new event ID. Copies the package onto a draft event, records the purchase and closes the request if one is given |
+| Admin  | `upgrade_event`            | Adds a paid purchase and raises the event's entitlements, before or after publishing                                         |
+| Admin  | `extend_event`             | Gives more upload days, retention days or storage without a payment. Needs a reason. Values left out stay the same           |
+| Admin  | `update_event_date`        | Moves the event and both end dates. Needs a reason and a date from today onwards                                             |
+| Admin  | `decline_booking_request`  | Closes a submitted request                                                                                                   |
+| Couple | `withdraw_booking_request` | Closes their own submitted request                                                                                           |
+| Couple | `publish_event`            | Returns the link name. Needs names, start time, venue, theme and welcome message. Publishing again returns the same name     |
+
+Calling an Admin function without the Admin role returns `42501`. Other errors have a stable code in `details`: `EVENT_NOT_FOUND`, `CUSTOMER_NOT_FOUND`, `EVENT_COMPLETED`, `PACKAGE_UNAVAILABLE`, `DUPLICATE_BOOKING`, `REQUEST_NOT_OPEN`, `NOTHING_TO_UPGRADE`, `NOTHING_TO_CHANGE`, `CANNOT_REDUCE`, `EVENT_NOT_READY` and `UPLOAD_PERIOD_ENDED`. Invalid values return `23514` or `22023`.
+
+- **Upgrades only add.** Each value keeps the better of the event and the new package, and features, themes and filters are combined. There are no downgrades or refunds.
+- **Purchases never change.** An account that bought an event or confirmed a payment cannot be deleted.
+- **Dates** follow Malaysian time. Uploads and retention count from the event date.
+- `aud_activity_log` records bookings, upgrades, extensions, date changes and publishing.
+
+With the migrated local stack running:
+
+```bash
+node --test supabase/tests/events.integration.test.mjs
 ```

@@ -1,125 +1,8 @@
 -- DRAFT, not a migration. Design and reasoning: ../DATABASE_DESIGN.md
 -- After approval, move each section into a migration with the ticket that needs it.
--- Requires the mst_profile and packages migrations.
+-- Requires the migrations up to create_events.
 
--- 1. Booking requests and events ---------------------------------------------------------------------
-
-create table public.trn_booking_request (
-    id uuid primary key default gen_random_uuid(),
-    customer_id uuid not null references public.mst_profile (user_id) on delete cascade,
-    event_name text not null check (char_length(btrim(event_name)) between 1 and 60),
-    event_date date not null,
-    venue_name text not null check (char_length(btrim(venue_name)) between 1 and 120),
-    expected_attendance integer not null check (expected_attendance > 0),
-    features public.package_feature[] not null default '{}' check (array_position(features, null) is null),
-    status text not null default 'submitted' check (status in ('submitted', 'booked', 'declined', 'withdrawn')),
-    created_at timestamptz not null default now(),
-    -- Target of the composite key on events.
-    unique (id, customer_id)
-);
-
-create index trn_booking_request_customer_idx on public.trn_booking_request (customer_id, created_at desc);
-
--- Everything here may be read by the owning couple. Admin-only values are in the two tables below.
-create table public.mst_event (
-    id uuid primary key default gen_random_uuid(),
-    -- RESTRICT: deleting a login must not silently delete a paid event and orphan its files.
-    customer_id uuid not null references public.mst_profile (user_id) on delete restrict,
-    booking_request_id uuid unique,
-    slug text not null unique check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(slug) <= 80),
-
-    event_name text not null check (char_length(btrim(event_name)) between 1 and 60),
-    event_date date not null,
-    start_time time,
-    venue_name text check (char_length(venue_name) <= 120),
-    venue_address text check (char_length(venue_address) <= 300),
-    city text check (char_length(city) <= 60),
-    expected_attendance integer not null check (expected_attendance > 0),
-
-    bride_name text check (char_length(bride_name) <= 40),
-    groom_name text check (char_length(groom_name) <= 40),
-    heading text check (char_length(heading) <= 40),
-    welcome_message text check (char_length(welcome_message) <= 300),
-    theme public.wedding_theme,
-    decoration text not null default 'arch' check (decoration in ('arch', 'plain')),
-    language text not null default 'ms' check (language in ('ms', 'en')),
-
-    -- Purchased entitlements, copied from the package. Only a recorded draft change
-    -- or upgrade replaces them, so editing a package never changes a sold event.
-    package_id uuid not null references public.cfg_package (id) on delete restrict,
-    package_name text not null,
-    upload_days integer not null check (upload_days >= 0),
-    retention_days integer not null,
-    features public.package_feature[] not null,
-    themes public.wedding_theme[] not null,
-    photo_filters public.photo_filter[] not null,
-
-    uploads_enabled boolean not null default true,
-    wishes_enabled boolean not null default true,
-
-    published_at timestamptz,
-    completed_at timestamptz,
-    status text not null generated always as (
-        case
-            when completed_at is not null then 'completed'
-            when published_at is not null then 'published'
-            else 'draft'
-        end
-    ) stored,
-    -- Both are the last day, in Malaysian time: for guests to contribute, and for the couple's access.
-    uploads_end_on date not null generated always as (event_date + upload_days) stored,
-    retention_ends_on date not null generated always as (event_date + retention_days) stored,
-    created_at timestamptz not null default now(),
-
-    foreign key (booking_request_id, customer_id)
-    references public.trn_booking_request (id, customer_id) on delete restrict,
-    constraint mst_event_retention_after_uploads check (retention_days > upload_days),
-    constraint mst_event_theme_in_package check (theme = any (themes)),
-    constraint mst_event_completed_needs_published check (completed_at is null or published_at is not null),
-    constraint mst_event_published_is_ready check (
-        published_at is null
-        or (
-            start_time is not null
-            and theme is not null
-            and coalesce(btrim(venue_name), '') <> ''
-            and coalesce(btrim(bride_name), '') <> ''
-            and coalesce(btrim(groom_name), '') <> ''
-            and coalesce(btrim(welcome_message), '') <> ''
-        )
-    )
-);
-
-create index mst_event_customer_idx on public.mst_event (customer_id, event_date);
-
--- 2. Admin-only event records ------------------------------------------------------------------------
-
--- What was paid for an event: the original package and any later upgrade. Corrected only while the
--- event is a draft.
-create table public.trn_event_purchase (
-    id uuid primary key default gen_random_uuid(),
-    event_id uuid not null references public.mst_event (id) on delete restrict,
-    kind text not null check (kind in ('package', 'upgrade')),
-    package_id uuid not null references public.cfg_package (id) on delete restrict,
-    package_name text not null,
-    amount_sen integer not null check (amount_sen >= 0),
-    payment_reference text not null check (char_length(btrim(payment_reference)) between 1 and 120),
-    purchased_on date not null,
-    verified_by_user_id uuid references public.mst_profile (user_id) on delete set null,
-    created_at timestamptz not null default now()
-);
-
-create index trn_event_purchase_event_idx on public.trn_event_purchase (event_id);
-create unique index trn_event_purchase_one_package_idx on public.trn_event_purchase (event_id) where kind = 'package';
-
--- The event's storage ceiling, which an Admin can raise at any time. reserve_upload locks this row, so
--- one event's reservations run one at a time.
-create table public.cfg_event_storage (
-    event_id uuid primary key references public.mst_event (id) on delete cascade,
-    allocation_gb integer not null check (allocation_gb > 0),
-    internal_note text not null default '' check (char_length(internal_note) <= 500)
-);
-
--- 3. Guests and what they contribute -----------------------------------------------------------------
+-- 1. Guests and what they contribute -----------------------------------------------------------------
 
 create table public.mst_guest (
     id uuid primary key default gen_random_uuid(),
@@ -179,79 +62,27 @@ create table public.trn_wish (
 create index trn_wish_event_idx on public.trn_wish (event_id, created_at desc);
 create index trn_wish_guest_idx on public.trn_wish (event_id, guest_id);
 
--- 4. Audit log ---------------------------------------------------------------------------------------
+-- 2. Audit log ---------------------------------------------------------------------------------------
 
--- The packages migration creates this table. Events add their own actions and references.
--- Rows are written by the functions that make the change, in the same transaction.
 alter table public.aud_activity_log
     drop constraint aud_activity_log_action_check,
     add constraint aud_activity_log_action_check check (
         action in (
-            'package_created', 'package_updated', 'customer_created', 'booking_confirmed',
-            'draft_package_changed', 'package_upgraded', 'storage_changed', 'event_date_changed',
-            'event_extended', 'event_published', 'media_deleted', 'retention_ended'
+            'package_created', 'package_updated', 'event_booked', 'event_upgraded', 'event_extended',
+            'event_date_changed', 'event_published', 'media_deleted', 'retention_ended'
         )
-    ),
-    add column customer_id uuid references public.mst_profile (user_id) on delete cascade,
-    add column event_id uuid references public.mst_event (id) on delete cascade,
-    add column actor_role text check (actor_role in ('ADMIN', 'COUPLE', 'SYSTEM')),
-    add column reason text check (char_length(reason) <= 300);
+    );
 
-create index aud_activity_log_created_idx on public.aud_activity_log (created_at desc);
-create index aud_activity_log_customer_idx on public.aud_activity_log (customer_id, created_at desc);
-create index aud_activity_log_event_idx on public.aud_activity_log (event_id);
-
--- 5. Table access ------------------------------------------------------------------------------------
+-- 3. Table access ------------------------------------------------------------------------------------
 -- Couples read their own rows directly. Admin and guest access goes through checked functions, so
 -- the tables they use have no policy for them.
 
-alter table public.trn_booking_request enable row level security;
-alter table public.mst_event enable row level security;
-alter table public.trn_event_purchase enable row level security;
-alter table public.cfg_event_storage enable row level security;
 alter table public.mst_guest enable row level security;
 alter table public.trn_media enable row level security;
 alter table public.trn_wish enable row level security;
 
-revoke all on table public.trn_booking_request, public.mst_event, public.trn_event_purchase,
-    public.cfg_event_storage, public.mst_guest,
-    public.trn_media, public.trn_wish
+revoke all on table public.mst_guest, public.trn_media, public.trn_wish
 from public, anon, authenticated, service_role;
-
--- status is not granted for insert, so every request starts as submitted.
-grant select on public.trn_booking_request to authenticated;
-grant insert (event_name, event_date, venue_name, expected_attendance, features, customer_id)
-on public.trn_booking_request to authenticated;
-
-create policy "Couples can read their own booking requests"
-on public.trn_booking_request for select to authenticated
-using (customer_id = (select auth.uid()));
-
-create policy "Couples can send booking requests"
-on public.trn_booking_request for insert to authenticated
-with check (
-    customer_id = (select auth.uid())
-    and exists (
-        select 1 from public.mst_profile as profile
-        where profile.user_id = (select auth.uid()) and profile.role = 'COUPLE'
-    )
-);
-
--- event_date is not editable here: moving it would extend the paid retention period.
-grant select on public.mst_event to authenticated;
-grant update (
-    start_time, venue_name, venue_address, city, bride_name, groom_name, heading, welcome_message,
-    theme, decoration, language, uploads_enabled, wishes_enabled
-) on public.mst_event to authenticated;
-
-create policy "Couples can read their own events"
-on public.mst_event for select to authenticated
-using (customer_id = (select auth.uid()));
-
-create policy "Couples can edit their own events until completion"
-on public.mst_event for update to authenticated
-using (customer_id = (select auth.uid()) and completed_at is null)
-with check (customer_id = (select auth.uid()));
 
 -- token_hash is not granted.
 grant select (id, event_id, name, created_at) on public.mst_guest to authenticated;
@@ -275,7 +106,7 @@ create policy "Couples can read wishes of their own events"
 on public.trn_wish for select to authenticated
 using (event_id in (select event.id from public.mst_event as event where event.customer_id = (select auth.uid())));
 
--- 6. Media files and system-wide limits ----------------------------------------------------------------
+-- 4. Media files and system-wide limits ----------------------------------------------------------------
 -- The only place the server defines accepted types and sizes. Resolution, compression and video
 -- duration are browser settings. Keep the matching values in the Angular media configuration equal.
 
@@ -310,7 +141,7 @@ using (
     )
 );
 
--- 7. Functions whose limits must hold under concurrent calls ------------------------------------------
+-- 5. Functions whose limits must hold under concurrent calls ------------------------------------------
 -- The other contracts are in the design document. Errors carry a stable code in DETAIL.
 
 -- Finds the guest for a browser secret while their event is open to guests.
@@ -329,7 +160,7 @@ begin
     join public.mst_event as event on event.id = guest.event_id
     where guest.token_hash = sha256(convert_to(guest_token, 'UTF8'))
         and event.status = 'published'
-        and event.retention_ends_on >= (now() at time zone 'Asia/Kuala_Lumpur')::date;
+        and event.retention_ends_on >= public.business_today();
 
     if not found then
         raise sqlstate 'PT401' using message = 'Join the event again to continue.', detail = 'GUEST_SESSION_INVALID';
@@ -365,7 +196,7 @@ begin
     from public.mst_event as event
     where event.slug = event_slug
         and event.status = 'published'
-        and event.retention_ends_on >= (now() at time zone 'Asia/Kuala_Lumpur')::date
+        and event.retention_ends_on >= public.business_today()
     for no key update;
     if not found then
         raise sqlstate 'PT404' using message = 'Event not found.', detail = 'EVENT_NOT_FOUND';
@@ -379,7 +210,7 @@ begin
         return existing_guest.id;
     end if;
 
-    if joined_event.uploads_end_on < (now() at time zone 'Asia/Kuala_Lumpur')::date then
+    if joined_event.uploads_end_on < public.business_today() then
         raise sqlstate 'PT409' using message = 'Guest sharing has ended.', detail = 'UPLOAD_PERIOD_ENDED';
     end if;
     if (select count(*) from public.mst_guest as guest where guest.event_id = joined_event.id)
@@ -445,7 +276,7 @@ begin
 
     select event.* into strict current_event from public.mst_event as event where event.id = current_guest.event_id;
 
-    if current_event.uploads_end_on < (now() at time zone 'Asia/Kuala_Lumpur')::date then
+    if current_event.uploads_end_on < public.business_today() then
         raise sqlstate 'PT409' using message = 'Guest sharing has ended.', detail = 'UPLOAD_PERIOD_ENDED';
     end if;
     if not current_event.uploads_enabled then
@@ -578,9 +409,9 @@ as $$
             and media.status = 'uploaded'
         returning event.id as event_id, event.customer_id
     ), logged as (
-        insert into public.aud_activity_log (action, customer_id, event_id, actor_role, actor_user_id, details)
+        insert into public.aud_activity_log (action, event_id, actor_user_id, details)
         select
-            'media_deleted', deleted.customer_id, deleted.event_id, 'COUPLE', deleted.customer_id,
+            'media_deleted', deleted.event_id, deleted.customer_id,
             jsonb_build_object('files', count(*))
         from deleted
         group by deleted.event_id, deleted.customer_id
@@ -599,17 +430,17 @@ as $$
         update public.mst_event as event
         set completed_at = now()
         where event.status = 'published'
-            and event.retention_ends_on < (now() at time zone 'Asia/Kuala_Lumpur')::date
-        returning event.id, event.customer_id
+            and event.retention_ends_on < public.business_today()
+        returning event.id
     ), logged as (
-        insert into public.aud_activity_log (action, customer_id, event_id, actor_role, details)
-        select 'retention_ended', completed.customer_id, completed.id, 'SYSTEM', jsonb_build_object(
+        insert into public.aud_activity_log (action, event_id, details)
+        select 'retention_ended', completed.id, jsonb_build_object(
             'files', count(media.id),
             'bytes', coalesce(sum(media.size_bytes::bigint + media.thumbnail_size_bytes), 0)
         )
         from completed
         left join public.trn_media as media on media.event_id = completed.id and media.status = 'uploaded'
-        group by completed.id, completed.customer_id
+        group by completed.id
         returning 1
     )
     select count(*)::integer from logged;
