@@ -63,9 +63,9 @@ After the local replay and review, apply the same committed SQL files to staging
 
 ## Auth and portal roles
 
-Supabase Auth owns email/password identities. Local configuration enables email sign-in and disables public signup. The first migration creates `public.profiles` with a `user_id` primary key referencing `auth.users.id`, a required non-blank `full_name`, a role constrained to `ADMIN` or `COUPLE`, and a `created_at` timestamp. One row per user is sufficient for portal access. The profile is removed when its Auth identity is deleted. Profile editing is outside the current workflow, so the table has no update timestamp.
+Supabase Auth owns email/password identities. Local configuration enables email sign-in and disables public signup. `public.mst_profile` has a `user_id` primary key referencing `auth.users.id`, a required non-blank `full_name`, a role constrained to `ADMIN` or `COUPLE`, and a `created_at` timestamp. One row per user is sufficient for portal access. The profile is removed when its Auth identity is deleted. Profile editing is outside the current workflow, so the table has no update timestamp.
 
-Authenticated users have `SELECT` on `profiles`, and the RLS policy limits it to their own row. The anonymous role has no table access. Only trusted operators and server-side provisioning can write profiles. The database profile is the sole role source. Keep Supabase secret keys and service-role credentials outside Angular and shared logs. [Supabase RLS guide](https://supabase.com/docs/guides/database/postgres/row-level-security)
+Authenticated users have `SELECT` on `mst_profile`, and the RLS policy limits it to their own row. The anonymous role has no table access. Only trusted operators and server-side provisioning can write profiles. The database profile is the sole role source. Keep Supabase secret keys and service-role credentials outside Angular and shared logs. [Supabase RLS guide](https://supabase.com/docs/guides/database/postgres/row-level-security)
 
 ### Provision local accounts
 
@@ -74,7 +74,7 @@ Authenticated users have `SELECT` on `profiles`, and the RLS policy limits it to
 3. In the local Studio SQL editor, replace the UUID placeholders and assign each user a profile. Use the email and password from step 2 at `/login`, and keep those passwords outside Git.
 
 ```sql
-insert into public.profiles (user_id, full_name, role)
+insert into public.mst_profile (user_id, full_name, role)
 values
     ('<admin-user-uuid>', 'Local Admin', 'ADMIN'),
     ('<couple-user-uuid>', 'Local Couple', 'COUPLE');
@@ -90,11 +90,11 @@ node --test supabase/tests/profiles.integration.test.mjs
 
 The test reads the local CLI status in its Node process, verifies that the API URL is loopback, and uses the local secret key to provision and remove disposable test users. Its checks use the public key and actual Auth sessions to verify login, signup denial, own-profile reads, row isolation, and mutation denial. Database constraint checks use the trusted client. The temporary accounts and credentials are generated per run.
 
-Hosted projects need their own Auth configuration and the same migration before enabling portal access. Password recovery and production account provisioning are outside this workflow.
+Hosted projects need their own Auth configuration and the same migrations before enabling portal access. Password recovery and production account provisioning are outside this workflow.
 
 ## Customer management
 
-A customer is a `COUPLE` profile linked to a Supabase Auth identity. The profile owns the name and application role. Auth owns the email. Customer responses join those values at read time. A database role check reads the caller's own profile, and the customer RPCs expose only the customer fields listed below. Existing own-profile access stays on the `profiles` table.
+A customer is a `COUPLE` profile linked to a Supabase Auth identity. The profile owns the name and application role. Auth owns the email. Customer responses join those values at read time. A database role check reads the caller's own profile, and the customer RPCs expose only the customer fields listed below. Existing own-profile access stays on the `mst_profile` table.
 
 ### API contract
 

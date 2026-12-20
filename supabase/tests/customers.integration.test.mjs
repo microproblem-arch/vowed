@@ -64,7 +64,7 @@ test('local customer management', async (t) => {
     }
 
     const profile = await trusted
-      .from('profiles')
+      .from('mst_profile')
       .insert({ user_id: data.user.id, full_name: `Fixture ${label}`, role });
     assert.equal(profile.error, null);
     const client = createClient(localUrl, publishableKey, clientOptions);
@@ -133,7 +133,7 @@ test('local customer management', async (t) => {
       const original = await trusted.auth.admin.getUserById(existing.id);
       assert.equal(original.data.user?.email, existing.email);
       assert.deepEqual(
-        (await trusted.from('profiles').select('user_id').eq('user_id', existing.id)).data,
+        (await trusted.from('mst_profile').select('user_id').eq('user_id', existing.id)).data,
         [],
       );
     },
@@ -156,7 +156,7 @@ test('local customer management', async (t) => {
     assert.equal(result.body.invitation_status, 'invited');
 
     const profile = await trusted
-      .from('profiles')
+      .from('mst_profile')
       .select('role')
       .eq('user_id', customerId)
       .single();
@@ -257,7 +257,7 @@ test('local customer management', async (t) => {
         403,
       );
       assert.deepEqual(
-        (await couple.client.from('profiles').select('user_id').eq('user_id', customerId)).data,
+        (await couple.client.from('mst_profile').select('user_id').eq('user_id', customerId)).data,
         [],
       );
     },
@@ -287,7 +287,7 @@ test('local customer management', async (t) => {
       assert.equal(updated.body[0].full_name, 'Updated Couple');
       assert.equal(updated.body[0].email, customerEmail);
       const stored = await trusted
-        .from('profiles')
+        .from('mst_profile')
         .select('role')
         .eq('user_id', customerId)
         .single();
@@ -295,7 +295,7 @@ test('local customer management', async (t) => {
       assert.equal(
         (
           await admin.client
-            .from('profiles')
+            .from('mst_profile')
             .update({ full_name: 'Bypass' })
             .eq('user_id', customerId)
         ).error?.code,
@@ -349,7 +349,8 @@ test('local customer management', async (t) => {
       assert.equal(result.status, 201);
       assert.equal(result.body.user_id, userId);
       assert.equal(
-        (await trusted.from('profiles').select('role').eq('user_id', userId).single()).data?.role,
+        (await trusted.from('mst_profile').select('role').eq('user_id', userId).single()).data
+          ?.role,
         'COUPLE',
       );
     },
@@ -359,7 +360,7 @@ test('local customer management', async (t) => {
     const userId = randomUUID();
     userIds.add(userId);
     const client = simulateUpstreamFailure((path, method, send) => {
-      return path === '/rest/v1/profiles' && method === 'POST' ? simulatedError() : send();
+      return path === '/rest/v1/mst_profile' && method === 'POST' ? simulatedError() : send();
     });
     const result = await provisionCustomer(
       client,
@@ -381,7 +382,7 @@ test('local customer management', async (t) => {
       const userId = randomUUID();
       userIds.add(userId);
       const client = simulateUpstreamFailure(async (path, method, send) => {
-        if (path === '/rest/v1/profiles' && method === 'POST') {
+        if (path === '/rest/v1/mst_profile' && method === 'POST') {
           assert.ok(
             (await send()).ok,
             'The test profile insert must commit before simulating a lost response',
@@ -398,7 +399,8 @@ test('local customer management', async (t) => {
       assert.equal(result.status, 201);
       assert.equal(result.body.invitation_status, 'pending');
       assert.equal(
-        (await trusted.from('profiles').select('role').eq('user_id', userId).single()).data?.role,
+        (await trusted.from('mst_profile').select('role').eq('user_id', userId).single()).data
+          ?.role,
         'COUPLE',
       );
       assert.equal((await trusted.auth.admin.getUserById(userId)).data.user?.id, userId);
@@ -412,7 +414,7 @@ test('local customer management', async (t) => {
       userIds.add(userId);
       const client = simulateUpstreamFailure((path, method, send) => {
         if (
-          (path === '/rest/v1/profiles' && method === 'POST') ||
+          (path === '/rest/v1/mst_profile' && method === 'POST') ||
           (path === `/auth/v1/admin/users/${userId}` && method === 'DELETE')
         ) {
           return simulatedError();
@@ -429,7 +431,7 @@ test('local customer management', async (t) => {
       assert.equal(result.body.request_id, userId);
       assert.equal((await trusted.auth.admin.getUserById(userId)).data.user?.id, userId);
       assert.deepEqual(
-        (await trusted.from('profiles').select('role').eq('user_id', userId)).data,
+        (await trusted.from('mst_profile').select('role').eq('user_id', userId)).data,
         [],
       );
     },

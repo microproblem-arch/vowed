@@ -181,7 +181,7 @@ export class AuthService {
 
     try {
       const { data, error } = await client
-        .from('profiles')
+        .from('mst_profile')
         .select('full_name, role')
         .eq('user_id', userId)
         .maybeSingle<{ full_name: string; role: string }>();
