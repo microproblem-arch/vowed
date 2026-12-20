@@ -28,7 +28,7 @@ Snapshot from 20 December 2026. Check it against `git status`, `git log` and `np
 
 The later commits link rebookings to cancelled events, connect the guest pages to the database, and add guest photos. The events rules, guest sessions and connected guest pages are **approved**. Guest photos await review.
 
-**Database:** all nine migrations are applied to the local database only. Nothing from this branch is on staging or production. The local database has the three sample packages and no events.
+**Database:** all nine migrations are applied locally and on the hosted project `vowed-staging`, together with both Edge Functions. Staging has no users, packages or events yet. The local database has the three sample packages and no events.
 
 **Last test results**, on the local Supabase stack:
 
@@ -42,7 +42,7 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Next steps**
 
-1. Deploy staging. See [DEPLOYMENT_READINESS.md](DEPLOYMENT_READINESS.md). Feature work is paused until then.
+1. Finish the staging deployment: test accounts, Auth settings and website. See [DEPLOYMENT_READINESS.md](DEPLOYMENT_READINESS.md). Feature work is paused until then.
 2. Review the photo module, then test it on real phones with the list below.
 3. Build deleting media, retention and cleanup. The order and drafts are in the [migration sequence](supabase/DATABASE_DESIGN.md#migration-sequence). Ask before running `db reset`, because it erases local data.
 4. Build [downloads](supabase/DATABASE_DESIGN.md#downloads) and videos as separate tasks.
@@ -212,8 +212,8 @@ Do not build these without explicit scope approval:
 **Proposed deployment:**
 
 - `duadara.com` hosts the main Dua Dara website. It is not part of Vowed.
-- `vowed.duadara.com` is the requested staging address. It currently serves the demo build of `main`, also at https://vowed-2q2.pages.dev.
-- A hosted Supabase project, `vowed-staging`, exists. Its contents have not been checked.
+- `vowed.duadara.com` is the requested staging address. It currently serves the demo build of `dev`, also at https://vowed-2q2.pages.dev.
+- The hosted Supabase project `vowed-staging` has the database and functions. The website is not connected to it yet.
 - Steps, settings and open points are in [DEPLOYMENT_READINESS.md](DEPLOYMENT_READINESS.md).
 
 ## Outstanding business decisions

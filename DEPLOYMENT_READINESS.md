@@ -1,27 +1,29 @@
 # Vowed staging deployment
 
-**Reviewed 20 December 2026. Status: prepared, not deployed.** The steps below need access to Supabase, Cloudflare and the DNS of `duadara.com`.
+**20 December 2026. Status: the database and functions are on `vowed-staging`. The website is not deployed yet.** Steps 1 and 2 are done. Steps 3 to 6 are open.
 
 ## What is live today
 
-| Address                   | Serves                                                                                               |
-| ------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `vowed.duadara.com`       | The **production** deployment of the Cloudflare Pages project `vowed`, built from `main`. Demo build |
-| `vowed-2q2.pages.dev`     | The same deployment                                                                                  |
-| `dev.vowed-2q2.pages.dev` | A preview of `dev`. Cloudflare builds a preview for pushed branches                                  |
+| Address                   | Serves                                                                                        |
+| ------------------------- | --------------------------------------------------------------------------------------------- |
+| `vowed.duadara.com`       | The **production** deployment of the Cloudflare Pages project `vowed`. Demo build, from `dev` |
+| `vowed-2q2.pages.dev`     | The same deployment                                                                           |
+| `dev.vowed-2q2.pages.dev` | A preview of `dev`. Cloudflare builds a preview for pushed branches                           |
+
+The live site changed when pull request #18 was merged into `dev`, while `main` did not change. The production branch of the project therefore appears to be `dev` now. Confirm it in Cloudflare.
 
 The demo build has no backend. DNS for `duadara.com` is at Squarespace.
 
-**The conflict:** staging wants an address that a production deployment uses. Do not point that Pages project at staging, because it builds from `main`.
+**The conflict:** staging wants an address that a production deployment uses. Keep that Pages project for the demo, because a merge there goes live at once.
 
 ## Plan
 
-Use a second Pages project for staging. It keeps `main` and the demo untouched, and staging and production never share settings.
+Use a second Pages project for staging. It keeps the demo untouched, and staging and production never share settings.
 
 |                   | Demo (unchanged)      | Staging                                        |
 | ----------------- | --------------------- | ---------------------------------------------- |
 | Pages project     | `vowed`               | `vowed-staging` (new)                          |
-| Production branch | `main`                | `staging`                                      |
+| Production branch | `dev` (to confirm)    | `staging`                                      |
 | Build command     | `npm run build:demo`  | `npm run build:staging`                        |
 | Output folder     | `dist/vowed/browser`  | `dist/vowed/browser`                           |
 | Supabase          | None                  | `vowed-staging`                                |
@@ -35,7 +37,7 @@ In the new project, turn off preview deployments for other branches. A Pages pro
 
 Do them in this order. The database, functions and website must come from the same commit.
 
-### 1. Review the hosted database
+### 1. Review the hosted database (done)
 
 ```bash
 npx supabase login
@@ -48,7 +50,7 @@ Check that the project is `vowed-staging`, and that it holds only test data. Eve
 
 If `profiles` exists there, the migrations rename it to `mst_profile` and keep its rows. Until step 2 is complete, an older app or `create-customer` function cannot read profiles.
 
-### 2. Deploy the database and functions
+### 2. Deploy the database and functions (done)
 
 ```bash
 npx supabase db push --remote
@@ -60,14 +62,14 @@ Both functions read `SUPABASE_PUBLISHABLE_KEYS` and `SUPABASE_SECRET_KEYS`, whic
 
 ### 3. Set up Auth in the Supabase dashboard
 
-Do not use `supabase config push`, because the file in the repository holds local addresses.
+Do not run `supabase config push` from the repository, because its file holds local addresses. Sign-up and anonymous sign-ins are already off. The other rows are open.
 
 | Setting                    | Value                                                                                     |
 | -------------------------- | ----------------------------------------------------------------------------------------- |
 | Site URL                   | `https://vowed.duadara.com`. Use the `pages.dev` address until the domain moves           |
 | Redirect URLs              | None needed. The invitation link is built from the Site URL                               |
-| Allow new users to sign up | Off                                                                                       |
-| Anonymous sign-ins         | Off. Guests do not use them                                                               |
+| Allow new users to sign up | Off (done)                                                                                |
+| Anonymous sign-ins         | Off (done). Guests do not use them                                                        |
 | Minimum password length    | At least 8. The address is public                                                         |
 | SMTP                       | A custom provider. The built-in one sends only to the project's own team                  |
 | Invite email               | Subject and content of [`supabase/templates/invite.html`](supabase/templates/invite.html) |
@@ -76,7 +78,23 @@ Without the custom invite email, an invitation signs the customer in without ask
 
 ### 4. Create the first test accounts
 
-Create two confirmed users under **Authentication → Users**, then add their profiles in the SQL editor. The statement is in the [local account guide](supabase/README.md#provision-local-accounts). Use new passwords, and keep them out of Git.
+1. In the `vowed-staging` dashboard, open **Authentication → Users → Add user → Create new user**. Create one user for each role, with **Auto Confirm User** on. Use new passwords, and keep them out of Git.
+2. Put the two email addresses in this statement and run it in the SQL editor:
+
+```sql
+insert into public.mst_profile (user_id, full_name, role)
+select users.id, account.full_name, account.role
+from (
+    values
+        ('<admin-email>', 'Staging Admin', 'ADMIN'),
+        ('<couple-email>', 'Staging Couple', 'COUPLE')
+) as account (email, full_name, role)
+join auth.users as users on users.email = lower(account.email)
+where users.email_confirmed_at is not null
+returning full_name, role;
+```
+
+It must return two rows. A missing row means that the email is wrong or the user is not confirmed.
 
 ### 5. Deploy the website
 
@@ -92,9 +110,20 @@ Create two confirmed users under **Authentication → Users**, then add their pr
 - [ ] Each is refused in the other portal, and a visitor is sent to the login page.
 - [ ] An Admin creates a customer. The email arrives, and the customer sets a password and opens the Couple portal.
 - [ ] Browser requests go to the staging project only.
-- [ ] `guest-media` answers a `POST` of `{}` with `400`, and `create-customer` with `401`.
+- [x] `guest-media` answers a `POST` of `{}` with `400`, and `create-customer` with `401`.
 
 **To undo the website,** move the domain back to the project `vowed`, which keeps serving the demo. Database migrations are not undone. Correct them with a new migration.
+
+## Verified on staging
+
+| Check                                                                         | Result                   |
+| ----------------------------------------------------------------------------- | ------------------------ |
+| All nine migrations are recorded. Row-level security is on for all ten tables | Passed                   |
+| No development packages, users or events were added                           | Passed                   |
+| The photo bucket is private, and visitors have no direct access to any table  | Passed                   |
+| Both functions are active and refuse invalid or signed-out requests           | Passed                   |
+| Sign-up and anonymous sign-in are refused                                     | Passed                   |
+| Admin and Couple login                                                        | Not run. It needs step 4 |
 
 ## Verified locally
 
