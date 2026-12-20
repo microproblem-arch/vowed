@@ -47,7 +47,7 @@ When seeding is enabled, reset loads the configured seed data after running migr
 
 ### Development seed data
 
-Seeding is disabled because the project has no fixtures to load. When a feature needs repeatable local data, add `supabase/seed.sql` and enable `db.seed.enabled` in [`config.jsonc`](config.jsonc) in the same change. Keep schema changes in migrations and keep the seed file limited to synthetic development records. Use stable fixture values where tests need predictable results. Keep production data, personal information, and credentials out of seed files. [Supabase seeding guide](https://supabase.com/docs/guides/local-development/seeding-your-database)
+`supabase/seed.sql` holds three sample packages with placeholder prices and entitlements. It loads after a local reset. To add the packages without a reset, run `npx supabase db query -f supabase/seed.sql`, which is safe to repeat. Never push it to a hosted project. Keep schema changes in migrations and keep the seed file limited to synthetic development records. Use stable fixture values where tests need predictable results. Keep production data, personal information, and credentials out of seed files. [Supabase seeding guide](https://supabase.com/docs/guides/local-development/seeding-your-database)
 
 ### Database conventions
 
@@ -63,9 +63,9 @@ After the local replay and review, apply the same committed SQL files to staging
 
 ## Auth and portal roles
 
-Supabase Auth owns email/password identities. Local configuration enables email sign-in and disables public signup. The first migration creates `public.profiles` with a `user_id` primary key referencing `auth.users.id`, a required non-blank `full_name`, a role constrained to `ADMIN` or `COUPLE`, and a `created_at` timestamp. One row per user is sufficient for portal access. The profile is removed when its Auth identity is deleted. Profile editing is outside the current workflow, so the table has no update timestamp.
+Supabase Auth owns email/password identities. Local configuration enables email sign-in and disables public signup. `public.mst_profile` has a `user_id` primary key referencing `auth.users.id`, a required non-blank `full_name`, a role constrained to `ADMIN` or `COUPLE`, and a `created_at` timestamp. One row per user is sufficient for portal access. The profile is removed when its Auth identity is deleted. Profile editing is outside the current workflow, so the table has no update timestamp.
 
-Authenticated users have `SELECT` on `profiles`, and the RLS policy limits it to their own row. The anonymous role has no table access. Only trusted operators and server-side provisioning can write profiles. The database profile is the sole role source. Keep Supabase secret keys and service-role credentials outside Angular and shared logs. [Supabase RLS guide](https://supabase.com/docs/guides/database/postgres/row-level-security)
+Authenticated users have `SELECT` on `mst_profile`, and the RLS policy limits it to their own row. The anonymous role has no table access. Only trusted operators and server-side provisioning can write profiles. The database profile is the sole role source. Keep Supabase secret keys and service-role credentials outside Angular and shared logs. [Supabase RLS guide](https://supabase.com/docs/guides/database/postgres/row-level-security)
 
 ### Provision local accounts
 
@@ -74,7 +74,7 @@ Authenticated users have `SELECT` on `profiles`, and the RLS policy limits it to
 3. In the local Studio SQL editor, replace the UUID placeholders and assign each user a profile. Use the email and password from step 2 at `/login`, and keep those passwords outside Git.
 
 ```sql
-insert into public.profiles (user_id, full_name, role)
+insert into public.mst_profile (user_id, full_name, role)
 values
     ('<admin-user-uuid>', 'Local Admin', 'ADMIN'),
     ('<couple-user-uuid>', 'Local Couple', 'COUPLE');
@@ -90,11 +90,11 @@ node --test supabase/tests/profiles.integration.test.mjs
 
 The test reads the local CLI status in its Node process, verifies that the API URL is loopback, and uses the local secret key to provision and remove disposable test users. Its checks use the public key and actual Auth sessions to verify login, signup denial, own-profile reads, row isolation, and mutation denial. Database constraint checks use the trusted client. The temporary accounts and credentials are generated per run.
 
-Hosted projects need their own Auth configuration and the same migration before enabling portal access. Password recovery and production account provisioning are outside this workflow.
+Hosted projects need their own Auth configuration and the same migrations before enabling portal access. Password recovery and production account provisioning are outside this workflow.
 
 ## Customer management
 
-A customer is a `COUPLE` profile linked to a Supabase Auth identity. The profile owns the name and application role. Auth owns the email. Customer responses join those values at read time. A database role check reads the caller's own profile, and the customer RPCs expose only the customer fields listed below. Existing own-profile access stays on the `profiles` table.
+A customer is a `COUPLE` profile linked to a Supabase Auth identity. The profile owns the name and application role. Auth owns the email. Customer responses join those values at read time. A database role check reads the caller's own profile, and the customer RPCs expose only the customer fields listed below. Existing own-profile access stays on the `mst_profile` table.
 
 ### API contract
 
@@ -160,3 +160,58 @@ node --test supabase/tests/customers.integration.test.mjs
 ```
 
 The integration suite uses disposable local identities and tests both the standard API and failure recovery. Keep real tokens and server keys out of Insomnia exports and Git.
+
+## Packages
+
+`cfg_package` holds what Dua Dara sells: price and promotion, features, themes, photo filters, upload and retention days, and internal storage. Media quality, file sizes and the 30-second video limit are application settings, so they have no columns. There are no photo, video or guest limits. The reasons are in [DATABASE_DESIGN.md](DATABASE_DESIGN.md).
+
+| Caller   | Operation                            | Rules                                                                                              |
+| -------- | ------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Anyone   | `rpc('list_public_packages')`        | Active packages in display order. Promotion fields are `null` unless it is running. Omits storage  |
+| Admin    | Select, insert, update `cfg_package` | New packages start as `hidden`. Invalid values return `23514`, and a repeated name returns `23505` |
+| Couple   | None on the table                    | Reads return no rows, updates change none, and inserts return `42501`                              |
+| Everyone | Delete                               | Not allowed. Set `status` to `inactive` instead                                                    |
+
+- Video is the `video` feature. It also needs `camera` or `gallery_upload`.
+- `aud_activity_log` records each new or changed package with the Admin and the values before and after. The API cannot read or change it.
+- Package changes never affect sold events, because each event has its own copy of the values.
+
+With the migrated local stack running:
+
+```bash
+node --test supabase/tests/packages.integration.test.mjs
+```
+
+## Bookings and events
+
+| Table                 | Holds                                                               | Couple                             | Admin                            |
+| --------------------- | ------------------------------------------------------------------- | ---------------------------------- | -------------------------------- |
+| `trn_booking_request` | What a couple asked for                                             | Reads own, sends new               | Reads all                        |
+| `mst_event`           | Event details, invitation and the entitlements in effect            | Reads own, edits invitation fields | Reads all                        |
+| `trn_event_purchase`  | Each confirmed payment, with a copy of what the event then included | No rows                            | Reads all                        |
+| `cfg_event_storage`   | Storage ceiling and internal note                                   | No rows                            | Reads all, edits `internal_note` |
+
+Visitors and the server key have no access to these tables. Nobody can delete from them through the API.
+
+| Caller | Function                   | Result                                                                                                                       |
+| ------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Admin  | `create_booking`           | Returns the new event ID. Copies the package onto a draft event, records the purchase and closes the request if one is given |
+| Admin  | `upgrade_event`            | Adds a paid purchase and raises the event's entitlements, before or after publishing                                         |
+| Admin  | `extend_event`             | Gives more upload days, retention days or storage without a payment. Needs a reason. Values left out stay the same           |
+| Admin  | `update_event_date`        | Moves the event and both end dates. Needs a reason and a date from today onwards                                             |
+| Admin  | `decline_booking_request`  | Closes a submitted request                                                                                                   |
+| Couple | `withdraw_booking_request` | Closes their own submitted request                                                                                           |
+| Couple | `publish_event`            | Returns the link name. Needs names, start time, venue, theme and welcome message. Publishing again returns the same name     |
+
+Calling an Admin function without the Admin role returns `42501`. Other errors have a stable code in `details`: `EVENT_NOT_FOUND`, `CUSTOMER_NOT_FOUND`, `EVENT_COMPLETED`, `PACKAGE_UNAVAILABLE`, `DUPLICATE_BOOKING`, `REQUEST_NOT_OPEN`, `NOTHING_TO_UPGRADE`, `NOTHING_TO_CHANGE`, `CANNOT_REDUCE`, `EVENT_NOT_READY` and `UPLOAD_PERIOD_ENDED`. Invalid values return `23514` or `22023`.
+
+- **Upgrades only add.** Each value keeps the better of the event and the new package, and features, themes and filters are combined. There are no downgrades or refunds.
+- **Purchases never change.** An account that bought an event or confirmed a payment cannot be deleted.
+- **Dates** follow Malaysian time. Uploads and retention count from the event date.
+- `aud_activity_log` records bookings, upgrades, extensions, date changes and publishing.
+
+With the migrated local stack running:
+
+```bash
+node --test supabase/tests/events.integration.test.mjs
+```

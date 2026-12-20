@@ -39,13 +39,13 @@ Each file in `screens/` is a static HTML mock. Open it in a browser to see the s
 ## Business rules the UI must respect
 
 **Booking and packages**
-1. Each package covers **one event**. A customer account can have several independent event bookings, each with its own fixed guest capacity, photos per guest, features and album retention.
+1. Each package covers **one event**. A customer account can have several independent event bookings, each with its own features, guest upload period and album retention. Guest numbers are guidance only, and there is no fixed limit on photos, videos or guests.
 2. **Booking flow:**
    - The customer sends requirements, including expected attendance.
    - Admin recommends and assigns a package.
    - Payment is **confirmed manually**. No payment gateway.
-3. Once an event is **published, its package is locked**. There is no upgrade, top-up, extra storage or moving capacity between events.
-4. **Storage is internal to admin.** Couples never see GB figures; they see guests, photos and percentages.
+3. Editing a package never changes an event that was already sold. After publishing, couples can't change their package. An Admin can increase storage or extend the upload or retention period. An Admin can also apply a paid upgrade after confirming the payment. It only adds to what the couple has. There are no downgrades.
+4. **Storage is internal to admin.** Couples never see GB figures; they see guests, photos and videos. Describe unlimited uploads as subject to fair use.
 5. All prices, limits and figures in the mocks are **sample values**. Keep them configurable and never hard-code them.
 
 **Accounts and guests**
@@ -53,6 +53,13 @@ Each file in `screens/` is a static HTML mock. Open it in a browser to see the s
 7. **RSVP** is optional and not required to use the camera.
 8. **Photo access:** guests see only their own photos. Admin has no unrestricted access to private wedding photos.
 9. **Voice messages** are out of scope.
+
+**Media**
+10. **Photos** look the same quality in every package.
+11. **Short videos** appear only when the event's package includes them, and recording stops at 30 seconds.
+12. **Upload period:** guests can contribute from publishing until it ends, unless the couple switches uploads off. The couple keeps the album until retention ends.
+
+Some mocks in `screens/` still show photos per guest, "photos left", guest capacity and retention in months. The rules above replace them.
 
 ## Screen map
 

@@ -75,8 +75,8 @@
     },
 
     "seed": {
-      // Enable when the project adds development fixtures in seed.sql.
-      "enabled": false,
+      // Loads the sample packages after a local reset. Never push seed data to a hosted project.
+      "enabled": true,
       // Specifies an ordered list of seed files to load during db reset.
       // Supports glob patterns relative to supabase directory: "./seeds/*.sql"
       "sql_paths": ["./seed.sql"]

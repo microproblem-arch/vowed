@@ -48,7 +48,7 @@ test('local Auth and profile permissions', async (t) => {
   const admin = await provisionUser('admin');
   const couple = await provisionUser('couple');
   const unassigned = await provisionUser('unassigned');
-  const { error: profileError } = await provisioner.from('profiles').insert([
+  const { error: profileError } = await provisioner.from('mst_profile').insert([
     { user_id: admin.id, full_name: 'Test Admin', role: 'ADMIN' },
     { user_id: couple.id, full_name: 'Test Couple', role: 'COUPLE' },
   ]);
@@ -78,23 +78,23 @@ test('local Auth and profile permissions', async (t) => {
   await t.test(
     'anon is denied and each authenticated identity can read only its own profile',
     async () => {
-      assert.equal((await anonymous.from('profiles').select('user_id')).error?.code, '42501');
+      assert.equal((await anonymous.from('mst_profile').select('user_id')).error?.code, '42501');
       for (const [client, user, role] of [
         [adminClient, admin, 'ADMIN'],
         [coupleClient, couple, 'COUPLE'],
       ]) {
-        const { data, error } = await client.from('profiles').select('user_id, role');
+        const { data, error } = await client.from('mst_profile').select('user_id, role');
         assert.equal(error, null);
         assert.deepEqual(data, [{ user_id: user.id, role }]);
       }
-      const { data, error } = await unassignedClient.from('profiles').select('user_id, role');
+      const { data, error } = await unassignedClient.from('mst_profile').select('user_id, role');
       assert.equal(error, null);
       assert.deepEqual(data, []);
     },
   );
 
   await t.test('browser clients cannot insert, update, or delete profiles', async () => {
-    const insert = await unassignedClient.from('profiles').insert({
+    const insert = await unassignedClient.from('mst_profile').insert({
       user_id: unassigned.id,
       full_name: 'Unassigned Fixture',
       role: 'ADMIN',
@@ -102,40 +102,40 @@ test('local Auth and profile permissions', async (t) => {
     assert.equal(insert.error?.code, '42501');
 
     const update = await coupleClient
-      .from('profiles')
+      .from('mst_profile')
       .update({ role: 'ADMIN' })
       .eq('user_id', couple.id);
     assert.equal(update.error?.code, '42501');
 
-    const deletion = await adminClient.from('profiles').delete().eq('user_id', admin.id);
+    const deletion = await adminClient.from('mst_profile').delete().eq('user_id', admin.id);
     assert.equal(deletion.error?.code, '42501');
   });
 
   await t.test(
     'PostgreSQL enforces valid roles, names, and a unique identity reference',
     async () => {
-      const invalidRole = await provisioner.from('profiles').insert({
+      const invalidRole = await provisioner.from('mst_profile').insert({
         user_id: unassigned.id,
         full_name: 'Test Name',
         role: 'OWNER',
       });
       assert.equal(invalidRole.error?.code, '23514');
 
-      const blankName = await provisioner.from('profiles').insert({
+      const blankName = await provisioner.from('mst_profile').insert({
         user_id: unassigned.id,
         full_name: '   ',
         role: 'COUPLE',
       });
       assert.equal(blankName.error?.code, '23514');
 
-      const duplicate = await provisioner.from('profiles').insert({
+      const duplicate = await provisioner.from('mst_profile').insert({
         user_id: admin.id,
         full_name: 'Test Name',
         role: 'ADMIN',
       });
       assert.equal(duplicate.error?.code, '23505');
 
-      const noUser = await provisioner.from('profiles').insert({
+      const noUser = await provisioner.from('mst_profile').insert({
         user_id: randomUUID(),
         full_name: 'Test Name',
         role: 'COUPLE',
