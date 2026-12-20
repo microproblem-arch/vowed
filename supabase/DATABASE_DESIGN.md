@@ -2,11 +2,11 @@
 
 **Status on 20 December 2026**
 
-| Area                                                      | State                                                                                                          |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Profiles and packages                                     | Approved, committed and applied locally                                                                        |
-| Booking requests, events, purchases, storage and upgrades | **Conditionally approved.** Applied locally, committed as a checkpoint. Additional business rules await review |
-| Guests, wishes, media, retention and cleanup              | Draft only. No tables, Storage buckets or Edge Functions exist                                                 |
+| Area                                                      | State                                                                                                           |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Profiles and packages                                     | Approved, committed and applied locally                                                                         |
+| Booking requests, events, purchases, storage and upgrades | **Conditionally approved.** Applied locally. The business rules from the review are added in a second migration |
+| Guests, wishes, media, retention and cleanup              | Draft only. No tables, Storage buckets or Edge Functions exist                                                  |
 
 Nothing is on staging or production. Branch, commits and test results are in [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md#current-state).
 
@@ -37,6 +37,8 @@ Nothing is on staging or production. Branch, commits and test results are in [PR
 - An upgrade keeps the better value of the current event and the new package, and combines their lists.
 - Admins read events, purchases and storage directly, under row policies, instead of through list functions.
 - An event gets its link when it is published, because the couple's names are not known at booking.
+- A published event keeps its deadlines in two columns when it moves earlier. Adding the lost days to `upload_days` would have inflated the entitlement each time the date moved.
+- A booking request can name a package, so an Admin can correct it before confirming the purchase. The couple may leave it empty.
 - The audit log stores the event, the account and a reason. The customer and role are found through those.
 - `trn_media` has a `storage_key`, calculated from the event and media IDs.
 
@@ -117,7 +119,10 @@ erDiagram
 | Column                                                                                              | Reason                                                                                |
 | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `mst_event`: `package_name`, `upload_days`, `retention_days`, `features`, `themes`, `photo_filters` | Copied at booking, so package edits cannot change a sold event                        |
-| `mst_event`: `uploads_end_on`, `retention_ends_on`                                                  | Calculated from the event date, so they are always correct                            |
+| `mst_event`: `uploads_end_on`, `retention_ends_on`                                                  | Calculated from the event date and the kept deadlines, so they are always correct     |
+| `mst_event`: `kept_uploads_end_on`, `kept_retention_ends_on`                                        | Minimum deadlines of a published event that has moved                                 |
+| `mst_event`: `cancelled_at`                                                                         | A cancelled event stays on record. The reason is in the audit log                     |
+| `trn_booking_request`: `package_id`                                                                 | The package the couple chose, if any                                                  |
 | `mst_event`: `uploads_enabled`, `wishes_enabled`                                                    | Switches for the couple during the upload period                                      |
 | `trn_event_purchase`: `package_name`, `entitlements`, `amount_sen`                                  | What was actually sold, even if the event or package later changes                    |
 | `trn_media`: `kind`, `storage_key`                                                                  | Calculated, so they always match the file type and IDs                                |
@@ -139,33 +144,36 @@ Promotional prices and badges could also be left out of the first release. They 
 
 ## 4. Business rules and constraints
 
-| Rule                                                                            | Enforced by                                 | State                       |
-| ------------------------------------------------------------------------------- | ------------------------------------------- | --------------------------- |
-| Retention is longer than the upload period                                      | Constraint on packages and events           | Enforced                    |
-| A promotion needs a price, start and end, and must be cheaper                   | Constraints                                 | Enforced                    |
-| A package with video includes the camera or gallery upload                      | Constraint                                  | Enforced                    |
-| Only Admins change packages, and every change is recorded                       | Row policy and trigger                      | Enforced                    |
-| The chosen theme is in the purchased package                                    | Constraint                                  | Enforced                    |
-| A published event has names, time, venue, theme and welcome message             | Constraint                                  | Enforced                    |
-| A booking request and its event have the same customer                          | Foreign key                                 | Enforced                    |
-| Each event has one original package purchase                                    | Unique index                                | Enforced                    |
-| A booking sent twice creates one event                                          | `create_booking`                            | Enforced                    |
-| Upgrades are paid, only add entitlements, and leave earlier purchases unchanged | `upgrade_event`, constraint                 | Enforced                    |
-| Extensions and date changes need a reason                                       | Constraint                                  | Enforced                    |
-| A couple cannot change dates, package values or status                          | Column permissions                          | Enforced                    |
-| Sold packages, buyers, and Admins who confirmed a payment cannot be deleted     | Foreign keys                                | Enforced                    |
-| Media and wishes belong to a guest of the same event                            | Foreign key                                 | Drafted                     |
-| Guests contribute only during the upload period                                 | `join_event`, `reserve_upload`, `send_wish` | Drafted, except `send_wish` |
-| Package features, file types, file sizes and the storage ceiling                | `reserve_upload`, Storage buckets           | Drafted                     |
-| Filters apply only to camera photos                                             | Constraint                                  | Drafted                     |
-| Guests with media cannot be deleted                                             | Foreign key                                 | Drafted                     |
-| Events complete after retention, and media is deleted 7 days later              | Daily job                                   | Drafted                     |
+| Rule                                                                             | Enforced by                                         | State                       |
+| -------------------------------------------------------------------------------- | --------------------------------------------------- | --------------------------- |
+| Retention is longer than the upload period                                       | Constraint on packages and events                   | Enforced                    |
+| A promotion needs a price, start and end, and must be cheaper                    | Constraints                                         | Enforced                    |
+| A package with video includes the camera or gallery upload                       | Constraint                                          | Enforced                    |
+| Only Admins change packages, and every change is recorded                        | Row policy and trigger                              | Enforced                    |
+| The chosen theme is in the purchased package                                     | Constraint                                          | Enforced                    |
+| A published event has names, time, venue, theme and welcome message              | Constraint                                          | Enforced                    |
+| A booking request and its event have the same customer                           | Foreign key                                         | Enforced                    |
+| Each event has one original package purchase                                     | Unique index                                        | Enforced                    |
+| A booking sent twice creates one event                                           | `create_booking`                                    | Enforced                    |
+| Upgrades are paid, only add entitlements, and leave earlier purchases unchanged  | `upgrade_event`, constraint                         | Enforced                    |
+| Extensions, date changes and cancellations need a reason                         | Constraint                                          | Enforced                    |
+| A couple cannot change dates, package values or status                           | Column permissions                                  | Enforced                    |
+| Moving a published event never shortens its deadlines, unless an Admin allows it | `update_event_date`                                 | Enforced                    |
+| The booked package is the one on the request                                     | `create_booking`                                    | Enforced                    |
+| A cancelled event cannot be edited, upgraded, moved or published                 | `lock_event_for_admin`, `publish_event`, row policy | Enforced                    |
+| Sold packages, buyers, and Admins who confirmed a payment cannot be deleted      | Foreign keys                                        | Enforced                    |
+| Media and wishes belong to a guest of the same event                             | Foreign key                                         | Drafted                     |
+| Guests contribute only during the upload period                                  | `join_event`, `reserve_upload`, `send_wish`         | Drafted, except `send_wish` |
+| Package features, file types, file sizes and the storage ceiling                 | `reserve_upload`, Storage buckets                   | Drafted                     |
+| Filters apply only to camera photos                                              | Constraint                                          | Drafted                     |
+| Guests with media cannot be deleted                                              | Foreign key                                         | Drafted                     |
+| Events complete after retention, and media is deleted 7 days later               | Daily job                                           | Drafted                     |
 
-Rules for events are conditionally approved and may change after the review.
+Rules for events are conditionally approved.
 
-- **Event states:** `draft` → `published` → `completed`. Publishing cannot be undone. Nothing sets `completed` until the cleanup job exists.
+- **Event states:** `draft` → `published` → `completed`. An Admin can cancel a draft or published event, which is final. Publishing cannot be undone. Nothing sets `completed` until the cleanup job exists.
 - **Booking requests:** `submitted` becomes `booked`, `declined` or `withdrawn`.
-- **The event date** is changed only by an Admin, with a reason, because both periods count from it. Moving an event earlier also brings its end dates forward.
+- **The event date** is changed only by an Admin, with a reason, because both periods count from it. A published event keeps its end dates when it moves earlier, unless the Admin explicitly allows shorter ones.
 
 ## 5. Packages and event configuration
 
@@ -282,17 +290,17 @@ The guest, media and wish rows above, and the guest and upload points below, are
 
 Errors use an HTTP status and a stable code in `details`. Admin functions call the existing `require_customer_admin()` and write to the audit log in the same transaction, except when declining a request. "Done" means applied locally. Parameters and errors are in [README.md](README.md#bookings-and-events).
 
-| Caller         | Function                                                                                                          | State    |
-| -------------- | ----------------------------------------------------------------------------------------------------------------- | -------- |
-| Public         | `list_public_packages`: no storage fields                                                                         | Done     |
-| Admin          | `create_booking`, `upgrade_event`, `extend_event`, `update_event_date`, `decline_booking_request`                 | Done     |
-| Admin          | `get_event_storage_report`: comes with media. Reopening an event during the 7-day grace period comes with cleanup | To build |
-| Couple         | `publish_event`: rejected after the upload period. `withdraw_booking_request`                                     | Done     |
-| Couple         | `delete_media`                                                                                                    | Drafted  |
-| Guest          | `get_invitation`, `get_guest_session`, `rename_guest`, `send_wish`: wishes follow the upload period               | To build |
-| Guest          | `join_event`                                                                                                      | Drafted  |
-| Edge Functions | `reserve_upload`, `confirm_upload`                                                                                | Drafted  |
-| Daily job      | `complete_expired_events`, `claim_media_for_deletion`, `finish_media_deletion`                                    | Drafted  |
+| Caller         | Function                                                                                                                                     | State    |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Public         | `list_public_packages`: no storage fields                                                                                                    | Done     |
+| Admin          | `create_booking`, `upgrade_event`, `extend_event`, `update_event_date`, `cancel_event`, `correct_request_package`, `decline_booking_request` | Done     |
+| Admin          | `get_event_storage_report`: comes with media. Reopening an event during the 7-day grace period comes with cleanup                            | To build |
+| Couple         | `publish_event`: rejected after the upload period. `withdraw_booking_request`                                                                | Done     |
+| Couple         | `delete_media`                                                                                                                               | Drafted  |
+| Guest          | `get_invitation`, `get_guest_session`, `rename_guest`, `send_wish`: wishes follow the upload period                                          | To build |
+| Guest          | `join_event`                                                                                                                                 | Drafted  |
+| Edge Functions | `reserve_upload`, `confirm_upload`                                                                                                           | Drafted  |
+| Daily job      | `complete_expired_events`, `claim_media_for_deletion`, `finish_media_deletion`                                                               | Drafted  |
 
 Four Edge Functions are needed: `reserve-upload`, `confirm-upload`, `my-media` and `media-cleanup`. Building one ZIP in an Edge Function is not realistic, because hosted functions [are limited](https://supabase.com/docs/guides/functions/limits) to 256 MB of memory and 2 seconds of CPU time. Test browser downloads before promising a ZIP.
 
@@ -309,18 +317,16 @@ Four Edge Functions are needed: `reserve-upload`, `confirm-upload`, `my-media` a
 
 ## Still open
 
-Events are conditionally approved. The additional business rules were not specified when this was written, so ask for them. These questions are also open:
+Events are conditionally approved. These questions are open:
 
-| Question                                                  | Current behaviour                    | Recommendation                                          |
-| --------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------- |
-| How does an Admin fix a booking with the wrong package?   | Only a better package can be applied | Agree on a rule for drafts, with a record of the change |
-| Can an event be cancelled?                                | No                                   | Agree on a rule, even without refunds                   |
-| May moving an event earlier shorten its end dates?        | Yes, with a reason                   | Keep                                                    |
-| May an Admin extend storage or time for free?             | Yes, with a reason                   | Keep                                                    |
-| Must an upgrade cost more than zero?                      | Yes                                  | Keep. Use an extension for free changes                 |
-| Is 14 days of retention enough on the smallest package?   | Sample value                         | Consider 30                                             |
-| How long are guest names and wishes kept after retention? | The draft keeps them                 | Agree on a period                                       |
-| Package prices, storage, periods and contents             | Sample values                        | Dua Dara to confirm                                     |
+| Question                                                  | Current behaviour                                     | Recommendation                          |
+| --------------------------------------------------------- | ----------------------------------------------------- | --------------------------------------- |
+| When is the media of a cancelled event deleted?           | Never. The cleanup draft covers only completed events | Agree on a period before media is built |
+| May an Admin extend storage or time for free?             | Yes, with a reason                                    | Keep                                    |
+| Must an upgrade cost more than zero?                      | Yes                                                   | Keep. Use an extension for free changes |
+| Is 14 days of retention enough on the smallest package?   | Sample value                                          | Consider 30                             |
+| How long are guest names and wishes kept after retention? | The draft keeps them                                  | Agree on a period                       |
+| Package prices, storage, periods and contents             | Sample values                                         | Dua Dara to confirm                     |
 
 ## Migration sequence
 
@@ -328,7 +334,7 @@ Each step is one ticket with its functions, tests and README update.
 
 1. Rename `profiles` to `mst_profile`. **Committed:** `20261220100051_rename_profiles_to_mst_profile.sql`
 2. Types, packages and the audit log. **Committed:** `20261220100922_create_packages.sql`
-3. Booking requests, events, purchases, event storage and upgrades. **Conditionally approved, committed as a checkpoint:** `20261220101804_create_events.sql`
+3. Booking requests, events, purchases, event storage and upgrades. **Conditionally approved:** `20261220101804_create_events.sql`, then the reviewed rules in `20261220104223_events_business_rules.sql`
 4. Guests and wishes: invitation, joining, guest session and sending wishes. Partly drafted.
 5. Media, Storage buckets and Edge Functions. The database part is drafted.
 6. Retention and cleanup jobs. The database part is drafted. **Must be live before the first paid event's retention ends.**
@@ -337,7 +343,7 @@ The remaining steps add tables and functions, and extend the list of audit actio
 
 ## Verification
 
-**Implemented tables:** 37 integration tests pass on the local Supabase stack, using real sign-ins and the API: 13 for events, 9 for packages, 10 for customers and 5 for profiles. They cover access for each role, package edits after a sale, duplicate and simultaneous bookings, upgrades, and audit records. Commands are in [README.md](README.md).
+**Implemented tables:** 43 integration tests pass on the local Supabase stack, using real sign-ins and the API: 19 for events, 9 for packages, 10 for customers and 5 for profiles. They cover access for each role, package edits after a sale, duplicate and simultaneous bookings, upgrades, and audit records. Commands are in [README.md](README.md).
 
 **Draft for guests and media:** 146 checks passed on a scratch PostgreSQL 17, on top of the real migrations, with simplified stand-ins for Supabase Auth and Storage. They covered simultaneous joins and uploads, storage limits, retries, deadlines and cleanup. **That script is not in the repository.** Write these cases as integration tests when each draft becomes a migration.
 

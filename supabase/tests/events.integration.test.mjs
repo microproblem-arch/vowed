@@ -1,91 +1,26 @@
 import assert from 'node:assert/strict';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { createClient } from '@supabase/supabase-js';
+import { INVITATION, createEventFixtures, dateFromToday } from './event-fixtures.mjs';
 import { clientOptions, localUrl, queryLocalDatabase, readLocalKeys } from './local-supabase.mjs';
 
-const INVITATION = {
-  bride_name: 'Sofea',
-  groom_name: 'Irfan',
-  start_time: '11:00',
-  venue_name: 'Dewan Seri',
-  theme: 'ivory',
-  welcome_message: 'Jemput datang',
-};
-
-const dateFromToday = (days) => {
-  const date = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
-  return date.toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
-};
-
 test('local bookings, events and upgrades', async (t) => {
-  const { publishableKey, secretKey } = await readLocalKeys();
-  const trusted = createClient(localUrl, secretKey, clientOptions);
-  const anonymous = createClient(localUrl, publishableKey, clientOptions);
-  const runId = randomUUID();
-  const userIds = [];
-
-  t.after(async () => {
-    // Events, purchases and history cannot be deleted through the API, so fixtures are removed here.
-    const events = `(select id from public.mst_event where package_name like '%${runId}')`;
-    const packages = `(select id from public.cfg_package where name like '%${runId}')`;
-    for (const statement of [
-      `public.aud_activity_log where event_id in ${events} or package_id in ${packages}`,
-      `public.trn_event_purchase where event_id in ${events}`,
-      `public.cfg_event_storage where event_id in ${events}`,
-      `public.mst_event where id in ${events}`,
-      `public.cfg_package where id in ${packages}`,
-    ]) {
-      await queryLocalDatabase(`delete from ${statement} returning 1`);
-    }
-    const deletions = await Promise.all(userIds.map((id) => trusted.auth.admin.deleteUser(id)));
-    assert.ok(deletions.every(({ error }) => error === null));
-  });
-
-  async function signInAs(role, label) {
-    const email = `events-${label}-${runId}@example.test`;
-    const password = randomBytes(24).toString('base64url');
-    const { data, error } = await trusted.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-    });
-    assert.equal(error, null);
-    userIds.push(data.user.id);
-    const profile = { user_id: data.user.id, full_name: `Test ${label}`, role };
-    assert.equal((await trusted.from('mst_profile').insert(profile)).error, null);
-
-    const client = createClient(localUrl, publishableKey, clientOptions);
-    assert.equal((await client.auth.signInWithPassword({ email, password })).error, null);
-    t.after(() => client.auth.dispose());
-    return { client, id: data.user.id };
-  }
-
-  const admin = await signInAs('ADMIN', 'admin');
-  const couple = await signInAs('COUPLE', 'couple');
-  const otherCouple = await signInAs('COUPLE', 'other');
-
-  async function createPackage(label, changes = {}) {
-    const { data, error } = await admin.client
-      .from('cfg_package')
-      .insert({
-        name: `${label} ${runId}`,
-        price_sen: 4900,
-        upload_days: 3,
-        retention_days: 14,
-        features: ['invitation', 'camera'],
-        themes: ['ivory'],
-        photo_filters: ['original', 'cinema'],
-        storage_allocation_gb: 10,
-        ...changes,
-      })
-      .select()
-      .single();
-    assert.equal(error, null);
-    return data;
-  }
-
-  const basic = await createPackage('Basic');
+  const {
+    admin,
+    couple,
+    otherCouple,
+    anonymous,
+    trusted,
+    basic,
+    createPackage,
+    bookingFor,
+    book,
+    bookAndPublish,
+    readEvent,
+    historyOf,
+    signInAs,
+  } = await createEventFixtures(t, 'events');
   // Better in most ways, but with a shorter upload period and without the cinema filter.
   const premium = await createPackage('Premium', {
     upload_days: 1,
@@ -96,22 +31,6 @@ test('local bookings, events and upgrades', async (t) => {
     storage_allocation_gb: 60,
   });
 
-  const bookingFor = (customer, changes = {}) => ({
-    target_customer_id: customer.id,
-    target_package_id: basic.id,
-    new_event_name: 'Sanding',
-    new_event_date: dateFromToday(30),
-    attendance: 300,
-    paid_amount_sen: 4900,
-    paid_reference: `REF-${randomUUID()}`,
-    paid_on: dateFromToday(0),
-    ...changes,
-  });
-  async function book(customer, changes) {
-    const { data, error } = await admin.client.rpc('create_booking', bookingFor(customer, changes));
-    assert.equal(error, null);
-    return data;
-  }
   const upgrade = (client, eventId, packageId = premium.id, amount = 3000) =>
     client.rpc('upgrade_event', {
       target_event_id: eventId,
@@ -120,21 +39,6 @@ test('local bookings, events and upgrades', async (t) => {
       paid_reference: 'UPGRADE-1',
       paid_on: dateFromToday(0),
     });
-  async function readEvent(eventId) {
-    const { data, error } = await admin.client
-      .from('mst_event')
-      .select('*, cfg_event_storage(allocation_gb), trn_event_purchase(*)')
-      .eq('id', eventId)
-      .order('created_at', { referencedTable: 'trn_event_purchase' })
-      .single();
-    assert.equal(error, null);
-    return data;
-  }
-  const historyOf = (eventId) =>
-    queryLocalDatabase(
-      `select action, actor_user_id, reason, details from public.aud_activity_log
-       where event_id = '${eventId}' order by id`,
-    );
 
   await t.test('only an Admin can book, upgrade, extend or move an event', async () => {
     const eventId = await book(couple);
@@ -153,6 +57,11 @@ test('local bookings, events and upgrades', async (t) => {
           change_reason: 'Later',
         }),
         client.rpc('decline_booking_request', { target_request_id: randomUUID() }),
+        client.rpc('correct_request_package', {
+          target_request_id: randomUUID(),
+          new_package_id: basic.id,
+        }),
+        client.rpc('cancel_event', { target_event_id: eventId, change_reason: 'Stop' }),
       ]) {
         assert.equal((await attempt).error?.code, '42501');
       }
@@ -160,6 +69,7 @@ test('local bookings, events and upgrades', async (t) => {
     const event = await readEvent(eventId);
     assert.equal(event.trn_event_purchase.length, 1);
     assert.equal(event.cfg_event_storage.allocation_gb, 10);
+    assert.equal(event.status, 'draft');
   });
 
   await t.test('a request becomes one event for the same customer', async () => {
@@ -376,11 +286,9 @@ test('local bookings, events and upgrades', async (t) => {
 
     const record = (await historyOf(eventId)).find((row) => row.action === 'event_upgraded');
     assert.equal(record.actor_user_id, admin.id);
-    const details =
-      typeof record.details === 'string' ? JSON.parse(record.details) : record.details;
-    assert.equal(details.amount_sen, 3000);
-    assert.equal(details.before.storage_gb, 10);
-    assert.equal(details.after.storage_gb, 60);
+    assert.equal(record.details.amount_sen, 3000);
+    assert.equal(record.details.before.storage_gb, 10);
+    assert.equal(record.details.after.storage_gb, 60);
   });
 
   await t.test('an extension needs a reason and cannot reduce anything', async () => {
@@ -408,21 +316,215 @@ test('local bookings, events and upgrades', async (t) => {
     assert.equal(last.reason, 'Album nearly full');
   });
 
-  await t.test('moving an event moves both end dates and is recorded', async () => {
+  const move = (eventId, new_event_date, changes = {}) =>
+    admin.client.rpc('update_event_date', {
+      target_event_id: eventId,
+      new_event_date,
+      change_reason: 'Date changed',
+      ...changes,
+    });
+  const deadlinesOf = ({ event_date, uploads_end_on, retention_ends_on }) => ({
+    event_date,
+    uploads_end_on,
+    retention_ends_on,
+  });
+  // Days from today to the event date and to both deadlines.
+  const deadlines = (event, uploads, retention) => ({
+    event_date: dateFromToday(event),
+    uploads_end_on: dateFromToday(uploads),
+    retention_ends_on: dateFromToday(retention),
+  });
+
+  await t.test('deadlines of a draft follow the event date both ways', async () => {
     const eventId = await book(couple);
-    const move = (new_event_date, change_reason = 'Postponed') =>
-      admin.client.rpc('update_event_date', {
-        target_event_id: eventId,
-        new_event_date,
-        change_reason,
+    assert.equal((await move(eventId, dateFromToday(-1))).error?.code, '22023');
+    const withoutReason = await move(eventId, dateFromToday(60), { change_reason: null });
+    assert.equal(withoutReason.error?.code, '23514');
+    assert.equal((await move(eventId, dateFromToday(30))).error?.details, 'NOTHING_TO_CHANGE');
+
+    assert.equal((await move(eventId, dateFromToday(60))).error, null);
+    assert.deepEqual(deadlinesOf(await readEvent(eventId)), deadlines(60, 63, 74));
+    assert.equal((await move(eventId, dateFromToday(10))).error, null);
+    assert.deepEqual(deadlinesOf(await readEvent(eventId)), deadlines(10, 13, 24));
+    assert.equal((await historyOf(eventId)).at(-1).reason, 'Date changed');
+  });
+
+  await t.test('moving a published event never shortens its deadlines by default', async () => {
+    const { id } = await bookAndPublish(couple);
+    assert.equal((await move(id, dateFromToday(10))).error, null);
+    assert.deepEqual(deadlinesOf(await readEvent(id)), deadlines(10, 33, 44));
+    const earlier = (await historyOf(id)).at(-1);
+    assert.deepEqual(earlier.details, {
+      before: deadlines(30, 33, 44),
+      after: deadlines(10, 33, 44),
+      shorter_deadlines_allowed: false,
+    });
+
+    assert.equal((await move(id, dateFromToday(50))).error, null);
+    assert.deepEqual(deadlinesOf(await readEvent(id)), deadlines(50, 53, 64));
+    assert.equal((await move(id, dateFromToday(45))).error, null);
+    assert.deepEqual(deadlinesOf(await readEvent(id)), deadlines(45, 53, 64));
+
+    // Extra days still count from the event date, and can only move a kept deadline later.
+    const extended = await admin.client.rpc('extend_event', {
+      target_event_id: id,
+      change_reason: 'More time',
+      new_retention_days: 60,
+    });
+    assert.equal(extended.error, null);
+    assert.deepEqual(deadlinesOf(await readEvent(id)), deadlines(45, 53, 105));
+  });
+
+  await t.test('an Admin can allow shorter deadlines, with a recorded reason', async () => {
+    const { id } = await bookAndPublish(couple);
+    const allowed = { allow_shorter_deadlines: true };
+    const withoutReason = await move(id, dateFromToday(10), { ...allowed, change_reason: ' ' });
+    assert.equal(withoutReason.error?.code, '23514');
+    assert.deepEqual(deadlinesOf(await readEvent(id)), deadlines(30, 33, 44));
+
+    const reason = { ...allowed, change_reason: 'Agreed with the couple' };
+    assert.equal((await move(id, dateFromToday(10), reason)).error, null);
+    assert.deepEqual(deadlinesOf(await readEvent(id)), deadlines(10, 13, 24));
+    const record = (await historyOf(id)).at(-1);
+    assert.equal(record.actor_user_id, admin.id);
+    assert.equal(record.reason, 'Agreed with the couple');
+    assert.equal(record.details.shorter_deadlines_allowed, true);
+  });
+
+  await t.test('an Admin corrects the package on a request before confirming it', async () => {
+    const [chosen, right, hidden, inactive] = await Promise.all([
+      createPackage('Chosen', { status: 'active' }),
+      createPackage('Right', { status: 'active' }),
+      createPackage('Hidden'),
+      createPackage('Retired', { status: 'inactive' }),
+    ]);
+    const send = (package_id) =>
+      couple.client
+        .from('trn_booking_request')
+        .insert({
+          customer_id: couple.id,
+          event_name: 'Tandang',
+          event_date: dateFromToday(50),
+          venue_name: 'Dewan',
+          expected_attendance: 200,
+          package_id,
+        })
+        .select('id')
+        .single();
+    for (const unavailable of [hidden, inactive]) {
+      assert.equal((await send(unavailable.id)).error?.code, '42501');
+    }
+    const { data: request, error } = await send(chosen.id);
+    assert.equal(error, null);
+    const correct = (new_package_id) =>
+      admin.client.rpc('correct_request_package', {
+        target_request_id: request.id,
+        new_package_id,
       });
-    assert.equal((await move(dateFromToday(-1))).error?.code, '22023');
-    assert.equal((await move(dateFromToday(60), null)).error?.code, '23514');
-    assert.equal((await move(dateFromToday(60))).error, null);
-    const event = await readEvent(eventId);
-    assert.equal(event.uploads_end_on, dateFromToday(63));
-    assert.equal(event.retention_ends_on, dateFromToday(74));
-    assert.equal((await historyOf(eventId)).at(-1).reason, 'Postponed');
+    const confirm = (packageId) =>
+      admin.client.rpc(
+        'create_booking',
+        bookingFor(couple, { target_request_id: request.id, target_package_id: packageId }),
+      );
+
+    assert.equal((await confirm(right.id)).error?.details, 'PACKAGE_NOT_REQUESTED');
+    assert.equal((await correct(inactive.id)).error?.details, 'PACKAGE_UNAVAILABLE');
+    assert.equal((await correct(chosen.id)).error?.details, 'NOTHING_TO_CHANGE');
+    assert.equal((await correct(right.id)).error, null);
+    const direct = await admin.client
+      .from('trn_booking_request')
+      .update({ package_id: chosen.id })
+      .eq('id', request.id);
+    assert.equal(direct.error?.code, '42501', 'Corrections cannot skip the history');
+
+    const booked = await confirm(right.id);
+    assert.equal(booked.error, null);
+    assert.equal((await readEvent(booked.data)).package_id, right.id);
+    assert.equal((await correct(chosen.id)).error?.details, 'REQUEST_NOT_OPEN');
+
+    const [record] = await queryLocalDatabase(
+      `select actor_user_id, details->>'before' as before, details->>'after' as after
+       from public.aud_activity_log where details->>'booking_request_id' = '${request.id}'`,
+    );
+    assert.deepEqual(record, { actor_user_id: admin.id, before: chosen.id, after: right.id });
+  });
+
+  await t.test('cancelling needs a reason, stops changes and keeps every record', async () => {
+    const { id } = await bookAndPublish(couple);
+    const before = await readEvent(id);
+    const cancel = (change_reason) =>
+      admin.client.rpc('cancel_event', { target_event_id: id, change_reason });
+    for (const reason of [null, ' ']) {
+      assert.equal((await cancel(reason)).error?.code, '23514');
+    }
+    assert.equal((await readEvent(id)).status, 'published', 'A failed cancellation is undone');
+
+    const attempts = await Promise.all([1, 2, 3].map(() => cancel('Wedding called off')));
+    assert.equal(attempts.filter(({ error }) => error === null).length, 1);
+    assert.ok(attempts.every(({ error }) => error === null || error.details === 'EVENT_CANCELLED'));
+
+    const after = await readEvent(id);
+    assert.equal(after.status, 'cancelled');
+    assert.deepEqual({ ...after, status: before.status, cancelled_at: null }, before);
+
+    for (const attempt of [
+      upgrade(admin.client, id),
+      move(id, dateFromToday(60)),
+      admin.client.rpc('extend_event', {
+        target_event_id: id,
+        change_reason: 'More',
+        new_storage_gb: 99,
+      }),
+      couple.client.rpc('publish_event', { target_event_id: id }),
+    ]) {
+      assert.equal((await attempt).error?.details, 'EVENT_CANCELLED');
+    }
+    const edit = await couple.client
+      .from('mst_event')
+      .update({ heading: 'Changed' })
+      .eq('id', id)
+      .select('id');
+    assert.deepEqual(edit.data, []);
+    const own = await couple.client.from('mst_event').select('status').eq('id', id).single();
+    assert.equal(own.data.status, 'cancelled', 'The couple can still see the event');
+
+    const records = (await historyOf(id)).filter((row) => row.action === 'event_cancelled');
+    assert.equal(records.length, 1);
+    assert.equal(records[0].actor_user_id, admin.id);
+    assert.equal(records[0].reason, 'Wedding called off');
+    assert.equal(records[0].details.status_before, 'published');
+  });
+
+  await t.test('a wrong booking is cancelled and booked again with the same payment', async () => {
+    const booking = bookingFor(couple, { new_event_name: 'Wrong package' });
+    const wrong = await admin.client.rpc('create_booking', booking);
+    assert.equal(wrong.error, null);
+    const corrected = { ...booking, target_package_id: premium.id };
+    const tooSoon = await admin.client.rpc('create_booking', corrected);
+    assert.equal(tooSoon.error?.details, 'DUPLICATE_BOOKING');
+
+    const cancelled = await admin.client.rpc('cancel_event', {
+      target_event_id: wrong.data,
+      change_reason: 'Wrong package',
+    });
+    assert.equal(cancelled.error, null);
+    const right = await admin.client.rpc('create_booking', corrected);
+    assert.equal(right.error, null);
+    assert.equal((await readEvent(right.data)).package_id, premium.id);
+    const [original] = (await readEvent(wrong.data)).trn_event_purchase;
+    assert.equal(original.package_id, basic.id, 'The first purchase is unchanged');
+  });
+
+  await t.test('a deactivated customer cannot sign in, and their purchases remain', async () => {
+    const customer = await signInAs('COUPLE', 'deactivated');
+    const eventId = await book(customer);
+    const ban = await trusted.auth.admin.updateUserById(customer.id, { ban_duration: '876000h' });
+    assert.equal(ban.error, null);
+    const { publishableKey } = await readLocalKeys();
+    const browser = createClient(localUrl, publishableKey, clientOptions);
+    const signIn = await browser.auth.signInWithPassword(customer.credentials);
+    assert.equal(signIn.error?.code, 'user_banned');
+    assert.equal((await readEvent(eventId)).trn_event_purchase.length, 1);
   });
 
   await t.test('records of a sold event cannot be lost by deleting an account', async () => {
