@@ -19,7 +19,8 @@ import { GUEST_PAGE_STYLES } from './guest-page.styles';
       </h1>
       <div class="vw-pane summary">
         <span
-          ><b>{{ session.photosUsed() }}</b> {{ text().thanks.photos(session.photosUsed()) }}</span
+          ><b>{{ session.photosShared() }}</b>
+          {{ text().thanks.photos(session.photosShared()) }}</span
         >
         <span
           ><b>{{ session.wishesSent() }}</b> {{ text().thanks.wishes(session.wishesSent()) }}</span

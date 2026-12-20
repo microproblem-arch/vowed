@@ -186,32 +186,159 @@ node --test supabase/tests/packages.integration.test.mjs
 
 | Table                 | Holds                                                               | Couple                             | Admin                            |
 | --------------------- | ------------------------------------------------------------------- | ---------------------------------- | -------------------------------- |
-| `trn_booking_request` | What a couple asked for                                             | Reads own, sends new               | Reads all                        |
+| `trn_booking_request` | What a couple asked for, and the package if they chose one          | Reads own, sends new               | Reads all                        |
 | `mst_event`           | Event details, invitation and the entitlements in effect            | Reads own, edits invitation fields | Reads all                        |
 | `trn_event_purchase`  | Each confirmed payment, with a copy of what the event then included | No rows                            | Reads all                        |
 | `cfg_event_storage`   | Storage ceiling and internal note                                   | No rows                            | Reads all, edits `internal_note` |
 
 Visitors and the server key have no access to these tables. Nobody can delete from them through the API.
 
-| Caller | Function                   | Result                                                                                                                       |
-| ------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Admin  | `create_booking`           | Returns the new event ID. Copies the package onto a draft event, records the purchase and closes the request if one is given |
-| Admin  | `upgrade_event`            | Adds a paid purchase and raises the event's entitlements, before or after publishing                                         |
-| Admin  | `extend_event`             | Gives more upload days, retention days or storage without a payment. Needs a reason. Values left out stay the same           |
-| Admin  | `update_event_date`        | Moves the event and both end dates. Needs a reason and a date from today onwards                                             |
-| Admin  | `decline_booking_request`  | Closes a submitted request                                                                                                   |
-| Couple | `withdraw_booking_request` | Closes their own submitted request                                                                                           |
-| Couple | `publish_event`            | Returns the link name. Needs names, start time, venue, theme and welcome message. Publishing again returns the same name     |
+| Caller | Function                   | Result                                                                                                                                                                                                                                               |
+| ------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Admin  | `create_booking`           | Returns the new event ID. Copies the package onto a draft event, records the purchase and closes the request if one is given. The package must match the one on the request. `replaced_event_id` names the cancelled event that a rebooking replaces |
+| Admin  | `upgrade_event`            | Adds a paid purchase and raises the event's entitlements, before or after publishing                                                                                                                                                                 |
+| Admin  | `extend_event`             | Gives more upload days, retention days or storage without a payment. Needs a reason. Values left out stay the same                                                                                                                                   |
+| Admin  | `update_event_date`        | Moves the event. Needs a reason and a date from today onwards. See [deadlines](#deadlines-when-an-event-moves)                                                                                                                                       |
+| Admin  | `cancel_event`             | Cancels a draft or published event for good. Needs a reason                                                                                                                                                                                          |
+| Admin  | `correct_request_package`  | Changes the package on a submitted request, before the purchase is confirmed                                                                                                                                                                         |
+| Admin  | `decline_booking_request`  | Closes a submitted request                                                                                                                                                                                                                           |
+| Couple | `withdraw_booking_request` | Closes their own submitted request                                                                                                                                                                                                                   |
+| Couple | `publish_event`            | Returns the link name. Needs names, start time, venue, theme and welcome message. Publishing again returns the same name                                                                                                                             |
 
-Calling an Admin function without the Admin role returns `42501`. Other errors have a stable code in `details`: `EVENT_NOT_FOUND`, `CUSTOMER_NOT_FOUND`, `EVENT_COMPLETED`, `PACKAGE_UNAVAILABLE`, `DUPLICATE_BOOKING`, `REQUEST_NOT_OPEN`, `NOTHING_TO_UPGRADE`, `NOTHING_TO_CHANGE`, `CANNOT_REDUCE`, `EVENT_NOT_READY` and `UPLOAD_PERIOD_ENDED`. Invalid values return `23514` or `22023`.
+Calling an Admin function without the Admin role returns `42501`. Other errors have a stable code in `details`: `EVENT_NOT_FOUND`, `CUSTOMER_NOT_FOUND`, `EVENT_COMPLETED`, `EVENT_CANCELLED`, `PACKAGE_UNAVAILABLE`, `PACKAGE_NOT_REQUESTED`, `REPLACEMENT_REQUIRED`, `EVENT_NOT_REPLACEABLE`, `DUPLICATE_BOOKING`, `REQUEST_NOT_OPEN`, `NOTHING_TO_UPGRADE`, `NOTHING_TO_CHANGE`, `CANNOT_REDUCE`, `EVENT_NOT_READY` and `UPLOAD_PERIOD_ENDED`. Invalid values return `23514` or `22023`.
 
 - **Upgrades only add.** Each value keeps the better of the event and the new package, and features, themes and filters are combined. There are no downgrades or refunds.
-- **Purchases never change.** An account that bought an event or confirmed a payment cannot be deleted.
+- **Purchases never change.** After a purchase, fix a wrong package with `upgrade_event`, or with `cancel_event` and a new booking. The old request stays linked to the cancelled event, so book without it.
+- **Revenue:** read `revenue_purchase`, never `trn_event_purchase`. Rebooking with the payment reference of a cancelled event requires `replaced_event_id`, and the view then leaves out the replaced purchases. `paid_amount_sen` is everything paid for the new event, including what was paid before. A cancelled event that was not replaced still counts, because refunds are handled outside Vowed.
+- **Cancelling** closes the event to guests and stops all edits, upgrades and publishing. The couple and Admin can still read it, and its purchases and history stay. It refunds nothing, deletes nothing, and cannot be undone.
 - **Dates** follow Malaysian time. Uploads and retention count from the event date.
-- `aud_activity_log` records bookings, upgrades, extensions, date changes and publishing.
+- `aud_activity_log` records bookings, package corrections, upgrades, extensions, date changes, publishing and cancellations.
+
+### Deadlines when an event moves
+
+| Event     | Moved later        | Moved earlier                                                                                    |
+| --------- | ------------------ | ------------------------------------------------------------------------------------------------ |
+| Draft     | Deadlines move too | Deadlines move too                                                                               |
+| Published | Deadlines move too | Deadlines stay. They become earlier only with `allow_shorter_deadlines: true`, which is recorded |
+
+`kept_uploads_end_on` and `kept_retention_ends_on` hold the minimum for a published event that has moved. Upgrades and extensions still count days from the event date, so they change a kept deadline only when the result is later.
+
+### Deactivate an account
+
+An account that bought an event or confirmed a payment cannot be deleted. Deactivate it with trusted server tooling instead. Auth then rejects sign-in and the records stay. There is no screen for this.
+
+```js
+await trusted.auth.admin.updateUserById(userId, { ban_duration: '876000h' }); // 'none' reactivates
+```
+
+A session that is already open keeps working until its access token expires, at most one hour with the current settings.
+
+### Run the events tests
 
 With the migrated local stack running:
 
 ```bash
 node --test supabase/tests/events.integration.test.mjs
+```
+
+## Guests and wishes
+
+The guest pages at `/e/:eventSlug` use these functions through [`supabase-guest-api.service.ts`](../src/app/features/guest/supabase-guest-api.service.ts). QR codes will contain the event link, so they need nothing here.
+
+A guest has no account. The browser creates a random secret for one event, keeps it in `localStorage`, and sends it with every call. Only its SHA-256 hash is stored. Names are not verified and need not be unique: each secret is its own guest, with its own ID.
+
+```js
+const bytes = crypto.getRandomValues(new Uint8Array(32));
+const guestToken = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+```
+
+| Function            | Arguments                                 | Result                                                                                                                         |
+| ------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `get_invitation`    | `event_slug`                              | One row with the invitation, `contributions_end_on`, `accepts_wishes`, `accepts_camera`, `accepts_gallery` and `photo_filters` |
+| `join_event`        | `event_slug`, `guest_name`, `guest_token` | Nothing. Calling it again with the same secret updates the name, so it is safe to retry                                        |
+| `get_guest_session` | `guest_token`                             | One row: `event_slug`, `guest_name`, `wishes_sent`, `photos_shared`, `session_ends_on`                                         |
+| `send_wish`         | `guest_token`, `wish_id`, `wish_message`  | Nothing. The browser chooses the `wish_id`. Repeating the same wish with the same ID stores it once                            |
+
+Anyone can call these, signed in or not. Guests cannot read or change any table. Couples read `mst_guest` (without the hash) and `trn_wish` for their own events only. Admins and the server key cannot read either table.
+
+| Code in `details`                   | Status       | Meaning                                                                                     |
+| ----------------------------------- | ------------ | ------------------------------------------------------------------------------------------- |
+| `EVENT_NOT_FOUND`                   | `404`        | Unknown, draft, cancelled, completed or expired event. Guests cannot tell which             |
+| `GUEST_SESSION_INVALID`             | `401`        | Unknown secret, or the event has closed. Discard the secret                                 |
+| `UPLOAD_PERIOD_ENDED`               | `409`        | The contribution deadline has passed. Nobody new can join or send wishes                    |
+| `WISHES_DISABLED`, `NOT_IN_PACKAGE` | `409`, `403` | The couple switched wishes off, or the package has none                                     |
+| `TOKEN_IN_USE`, `WISH_ID_IN_USE`    | `409`        | Create a new secret for each event, and a new ID for each wish                              |
+| `TOO_MANY_JOINS`, `TOO_MANY_WISHES` | `429`        | Over 1,000 new guests in an event within 10 minutes, or 10 wishes from one guest in an hour |
+
+Invalid input returns `400` with code `22023`. Names have 1 to 40 characters on one line, and wishes 1 to 500.
+
+- **Sessions end with the event:** after the last day of retention, or at once when an Admin cancels it. There is no shorter expiry, because a guest has no way to sign in again.
+- **Use `POST`**, as `supabase.rpc` does by default. `GET` is refused for calls that act on a secret, because the secret would appear in URLs and logs.
+- **Text is stored as written.** Escape names and wishes when showing them. Angular templates do this.
+
+With the migrated local stack running:
+
+```bash
+node --test supabase/tests/guests.integration.test.mjs
+```
+
+The browser smoke test opens the guest pages and the couple's guest albums in headless Edge or Chrome, with a simulated camera. Keep `npm start` and `npx supabase functions serve` running in other terminals.
+
+```bash
+node --test supabase/tests/guest-browser.smoke.test.mjs
+```
+
+## Guest photos
+
+Photos are private JPEG files in the `event-photo` bucket: `<event_id>/<media_id>/original` and `<event_id>/<media_id>/thumbnail`. The table `trn_media` has one row per photo. Design and reasons are in [DATABASE_DESIGN.md](DATABASE_DESIGN.md#6-media-lifecycle-and-storage). Videos, deleting and downloading are not built.
+
+### Guests: the `guest-media` Edge Function
+
+Send a `POST` to `/functions/v1/guest-media` with `action`, `guest_token` and the values below. No sign-in is needed, because the function checks the guest's secret on every call. It never accepts a file path.
+
+| `action`  | Other values                                                                                                    | Result                                                                                            |
+| --------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `reserve` | `media_id`, `source` (`camera` or `gallery`), `photo_filter`, `mime_type`, `size_bytes`, `thumbnail_size_bytes` | `status`, and for `original` and `thumbnail` a `path` and `token`, or `null` if that file arrived |
+| `confirm` | `media_id`                                                                                                      | `status: "uploaded"`, after the function has checked the real files                               |
+| `list`    | `before_media_id`, or nothing for the first page                                                                | `media`: up to 30 of the guest's own photos with links, newest first. `has_more`                  |
+
+1. Choose a random UUID for the photo and call `reserve`.
+2. `PUT` each file to `/storage/v1/object/upload/sign/event-photo/<path>?token=<token>` with its `Content-Type`.
+3. Call `confirm`. The photo appears in albums only after this.
+
+After a lost connection, repeat all steps with the **same ID and the same files**. Nothing is stored twice. Upload links last 2 hours, and view links 1 hour. Links in `list` are paths on the API address.
+
+Errors have a JSON body with `code` and `message`:
+
+| Code                                                  | Status              | Meaning                                                               |
+| ----------------------------------------------------- | ------------------- | --------------------------------------------------------------------- |
+| `GUEST_SESSION_INVALID`                               | `401`               | Unknown secret, or the event has closed                               |
+| `UPLOAD_PERIOD_ENDED`, `UPLOADS_DISABLED`             | `409`               | The deadline has passed, or the couple switched uploads off           |
+| `NOT_IN_PACKAGE`                                      | `403`               | The event does not include this source or filter                      |
+| `UNSUPPORTED_TYPE`, `FILE_TOO_LARGE`                  | `415`, `413`        | Only JPEG up to 5 MB, with a thumbnail up to 200 KB                   |
+| `ALBUM_FULL`                                          | `409`               | The photo does not fit in the event's storage                         |
+| `TOO_MANY_UPLOADS`                                    | `429`               | 20 unfinished uploads, or 300 photos in an hour, from one guest       |
+| `FILES_MISSING`, `RESERVATION_EXPIRED`                | `409`               | Start again from `reserve` with the same ID                           |
+| `FILE_REJECTED`, `MEDIA_ID_IN_USE`                    | `422`, `409`        | The files are not what was reserved, or the ID is taken. Use a new ID |
+| `MEDIA_NOT_FOUND`                                     | `404`               | The guest has no photo with this ID                                   |
+| `INVALID_INPUT`, `METHOD_NOT_ALLOWED`, `SERVER_ERROR` | `400`, `405`, `500` | Missing or wrong values, not a `POST`, or a temporary problem         |
+
+The function uses the server key to call `reserve_upload`, `find_guest_upload`, `confirm_upload` and `list_guest_media`. Browsers cannot call these directly.
+
+### Couples
+
+| Data              | Access                                                                                                                                                                                          |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Albums            | `list_guest_albums(target_event_id, page_limit, page_offset)`: `guest_id`, `guest_name`, `photo_count`, `video_count`, `preview_folders` (up to three) and `total_albums`. At most 100 per page |
+| One guest's media | Select from `trn_media` by `event_id` and `guest_id`. Continue from the last `uploaded_at` and `id`                                                                                             |
+| Files             | `storage.from('event-photo').createSignedUrls(...)` with `<storage_folder>/thumbnail` or `<storage_folder>/original`                                                                            |
+
+Couples see only uploaded media of their own events, until retention ends. They cannot add, change or delete files. Admins cannot see media.
+
+### Test photos
+
+Start `npx supabase functions serve` first. Running it again is needed after a new function is added to `config.jsonc`.
+
+```bash
+node --test supabase/tests/media.integration.test.mjs
 ```

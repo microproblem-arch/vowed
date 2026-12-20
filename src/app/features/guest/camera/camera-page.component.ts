@@ -13,6 +13,7 @@ import { Router, RouterLink } from '@angular/router';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { GuestSessionService } from '../guest-session.service';
+import { PhotoUploadService } from '../photo-upload.service';
 import { CameraError, injectGuestText } from '../guest-text';
 import { DEFAULT_PRESET, PRESETS, Preset } from './camera-presets';
 import { PresetOverlayComponent } from './preset-overlay.component';
@@ -26,9 +27,8 @@ const CAPTURE_ASPECT = 390 / 640;
 const THUMBNAIL_DELAY_MS = 400;
 
 /**
- * Guest camera: live preview with eight presets, zoom, flip, gallery upload and the remaining
- * photo allowance. The shutter switches to a preview on the same page, where the preset can still
- * change before uploading.
+ * Guest camera: live preview with the event's presets, zoom, flip and gallery upload. The shutter
+ * switches to a preview on the same page, where the preset can still change before uploading.
  */
 @Component({
   selector: 'app-camera-page',
@@ -42,17 +42,23 @@ export class CameraPageComponent {
   protected readonly session = inject(GuestSessionService);
   protected readonly text = injectGuestText();
   protected readonly language = inject(LanguageService);
+  private readonly uploads = inject(PhotoUploadService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
 
-  protected readonly presets = PRESETS;
+  protected readonly presets = computed(() =>
+    PRESETS.filter(({ key }) => this.session.event()?.photoFilters.includes(key)),
+  );
   protected readonly zooms = ZOOMS;
   protected readonly state = signal<CameraState>('starting');
   protected readonly error = signal<CameraError>('failed');
-  protected readonly presetIndex = signal(DEFAULT_PRESET);
+  // Every package includes the Original preset, so there is always a first one.
+  protected readonly preset = signal<Preset>(
+    this.presets().find(({ key }) => key === DEFAULT_PRESET) ?? this.presets()[0],
+  );
   protected readonly zoom = signal<Zoom>(1);
   protected readonly facing = signal<'environment' | 'user'>('environment');
   /** Unfiltered captured frame (object URL), so the preset can change after capture. */
@@ -62,23 +68,20 @@ export class CameraPageComponent {
   protected readonly overlayScale = signal(1);
   private readonly hardwareZoom = signal(false);
 
-  protected readonly preset = computed<Preset>(() => PRESETS[this.presetIndex()]);
-  protected readonly presetNote = computed(
-    () => this.text().camera.presetNotes[this.presetIndex()],
-  );
+  protected readonly presetNote = computed(() => this.text().camera.presetNotes[this.preset().id]);
   protected readonly videoTransform = computed(() => {
     const mirror = this.facing() === 'user' ? ' scaleX(-1)' : '';
     return `scale(${this.hardwareZoom() ? 1 : this.zoom()})${mirror}`;
   });
 
   private stream: MediaStream | null = null;
-  private rawCanvas: HTMLCanvasElement | null = null;
+  /** The captured frame without its preset, which is applied when the photo is prepared. */
+  private rawPhoto: Blob | null = null;
 
   constructor() {
-    // Guests who are out of photos, or at an event that is full, never see the camera.
-    const blocked = this.session.blockedPage();
-    if (blocked) {
-      void this.router.navigate(this.session.path(blocked), { replaceUrl: true });
+    // Asking for camera access would mislead guests whose event does not accept camera photos.
+    if (this.session.photoPage() !== 'camera') {
+      void this.router.navigate(this.session.photoPath(), { replaceUrl: true });
       return;
     }
 
@@ -137,10 +140,6 @@ export class CameraPageComponent {
   private fail(error: CameraError): void {
     this.error.set(error);
     this.state.set('error');
-  }
-
-  protected selectPreset(index: number): void {
-    this.presetIndex.set(index);
   }
 
   protected async setZoom(zoom: Zoom): Promise<void> {
@@ -227,12 +226,12 @@ export class CameraPageComponent {
     if (!canvas) {
       return;
     }
-    this.rawCanvas = canvas;
     canvas.toBlob(
       (blob) => {
         if (!blob) {
           return;
         }
+        this.rawPhoto = blob;
         this.revoke(this.rawUrl());
         this.rawUrl.set(URL.createObjectURL(blob));
         this.state.set('preview');
@@ -245,49 +244,24 @@ export class CameraPageComponent {
   protected retake(): void {
     this.revoke(this.rawUrl());
     this.rawUrl.set(null);
-    this.rawCanvas = null;
+    this.rawPhoto = null;
     this.state.set('live');
   }
 
-  /** Bakes the selected preset filter into the pixels, queues the photo and opens the upload. */
+  /** Queues the photo with its preset and opens the upload. The decorative frame is not saved. */
   protected usePhoto(): void {
-    const source = this.rawCanvas;
-    if (!source) {
+    if (!this.rawPhoto) {
       return;
     }
-    const output = document.createElement('canvas');
-    output.width = source.width;
-    output.height = source.height;
-    const context = output.getContext('2d');
-    if (!context) {
-      return;
-    }
-    // Safari before 18 ignores context.filter, so the photo is saved unfiltered there.
-    context.filter = this.preset().filter;
-    context.drawImage(source, 0, 0);
-    // TODO: draw the preset overlay (names, date, frame) here if it must be saved in the photo.
-    output.toBlob(
-      (blob) => {
-        if (!blob) {
-          return;
-        }
-        this.session.enqueue([{ image: blob, source: 'camera' }]);
-        void this.router.navigate(this.session.path('upload'));
-      },
-      'image/jpeg',
-      0.9,
-    );
+    this.uploads.add([{ file: this.rawPhoto, source: 'camera', filter: this.preset().key }]);
+    void this.router.navigate(this.session.path('upload'));
   }
 
   protected onGalleryPick(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const files = Array.from(input.files ?? []).filter((file) => file.type.startsWith('image/'));
-    input.value = '';
-    if (!files.length) {
-      return;
+    this.session.pickFiles((event.target as HTMLInputElement).files);
+    if (this.session.pickedFiles().length) {
+      void this.router.navigate(this.session.path('gallery'));
     }
-    this.session.pickedFiles.set(files);
-    void this.router.navigate(this.session.path('gallery'));
   }
 
   private revoke(url: string | null): void {

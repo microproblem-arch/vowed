@@ -13,7 +13,7 @@ import { GUEST_PAGE_STYLES } from './guest-page.styles';
     @if (session.event(); as event) {
       <div class="vw-pane card center" [attr.data-wedding-theme]="event.theme">
         <img class="arch" src="/images/vowed/venue.webp" [alt]="text().invitation.venueImage" />
-        <div class="vw-eyebrow">{{ text().invitation.eyebrow }}</div>
+        <div class="vw-eyebrow">{{ event.heading || text().invitation.eyebrow }}</div>
         <h1 class="names">
           {{ event.bride }} <span class="amp">&amp;</span><br />{{ event.groom }}
         </h1>
@@ -26,12 +26,23 @@ import { GUEST_PAGE_STYLES } from './guest-page.styles';
           <div class="vw-hint">{{ event.venueAddress }}</div>
         </div>
       </div>
-      <a
-        [routerLink]="session.path('name')"
-        class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block"
-      >
-        {{ text().invitation.join }}
-      </a>
+      @if (session.guestName(); as name) {
+        <a
+          [routerLink]="session.path('home')"
+          class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block"
+        >
+          {{ text().invitation.continueAs(name) }}
+        </a>
+      } @else if (event.sharingEnded) {
+        <p class="vw-pane ended center">{{ text().problems.sharingEnded }}</p>
+      } @else {
+        <a
+          [routerLink]="session.path('name')"
+          class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block"
+        >
+          {{ text().invitation.join }}
+        </a>
+      }
       <p class="vw-hint center">{{ text().invitation.noApp }}</p>
       <p class="vw-hint center">
         {{ text().invitation.poweredBy }} <span class="vw-serif brand">Vowed</span>
@@ -69,6 +80,11 @@ import { GUEST_PAGE_STYLES } from './guest-page.styles';
         flex-direction: column;
         font-size: 15px;
         gap: 4px;
+      }
+
+      .ended {
+        font-size: 15px;
+        padding: 16px;
       }
 
       .brand {

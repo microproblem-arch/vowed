@@ -1,1 +1,4 @@
-<router-outlet />
+@if (!pageShown()) {
+  <div class="loading" role="status" aria-label="Loading"></div>
+}
+<router-outlet (activate)="pageShown.set(true)" />

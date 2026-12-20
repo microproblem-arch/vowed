@@ -2,3 +2,31 @@
   display: block;
   min-block-size: 100%;
 }
+
+.loading {
+  // Appears only when loading is slow enough to notice.
+  animation:
+    loading-appear 0s 300ms forwards,
+    loading-turn 900ms linear infinite;
+  block-size: 40px;
+  border: 3px solid var(--v-secondary);
+  border-radius: 50%;
+  border-top-color: var(--v-primary);
+  inline-size: 40px;
+  inset: 0;
+  margin: auto;
+  position: fixed;
+  visibility: hidden;
+}
+
+@keyframes loading-appear {
+  to {
+    visibility: visible;
+  }
+}
+
+@keyframes loading-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}

@@ -10,6 +10,11 @@ export const routes: Routes = [
     loadChildren: () => import('./features/guest/guest.routes').then((m) => m.GUEST_ROUTES),
   },
   {
+    matcher: ([first]) =>
+      ['event-unavailable', 'connection-problem'].includes(first?.path) ? { consumed: [] } : null,
+    loadChildren: () => import('./features/guest/guest.routes').then((m) => m.GUEST_STATUS_ROUTES),
+  },
+  {
     path: 'login',
     title: 'Vowed | Log in',
     loadComponent: () => import('./features/auth/login.component').then((m) => m.LoginComponent),

@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { injectEventStatusPage } from '../guest-event-status';
 import { GuestSessionService } from '../guest-session.service';
-import { injectGuestText } from '../guest-text';
+import { injectGuestText, problemText } from '../guest-text';
 import { GUEST_PAGE_STYLES } from './guest-page.styles';
 
 const MAX_NAME_LENGTH = 40;
@@ -28,8 +29,14 @@ const MAX_NAME_LENGTH = 40;
         />
         <span class="vw-hint">{{ text().name.hint }}</span>
       </label>
-      <button class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block" [disabled]="!name.trim()">
-        {{ text().name.continue }}
+      @if (error()) {
+        <p class="problem" role="alert">{{ error() }}</p>
+      }
+      <button
+        class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block"
+        [disabled]="!name.trim() || joining()"
+      >
+        {{ joining() ? text().name.joining : text().name.continue }}
       </button>
     </form>
     <div class="vw-pane steps">
@@ -94,13 +101,27 @@ export class GuestNameComponent {
   protected readonly text = injectGuestText();
   private readonly router = inject(Router);
   protected readonly maxNameLength = MAX_NAME_LENGTH;
+  private readonly showEventStatus = injectEventStatusPage();
   protected name = this.session.guestName();
+  protected readonly joining = signal(false);
+  protected readonly error = signal('');
 
-  protected continue(): void {
-    if (!this.name.trim()) {
+  protected async continue(): Promise<void> {
+    if (!this.name.trim() || this.joining()) {
       return;
     }
-    this.session.setName(this.name);
-    void this.router.navigate(this.session.path('home'));
+    this.joining.set(true);
+    this.error.set('');
+    const result = await this.session.join(this.name);
+    this.joining.set(false);
+
+    if (result.ok) {
+      void this.router.navigate(this.session.path('home'));
+    } else if (result.problem === 'event-unavailable') {
+      this.showEventStatus('event-unavailable');
+    } else {
+      const { problems } = this.text();
+      this.error.set(problemText(problems, result.problem, problems.invalidName));
+    }
   }
 }

@@ -12,17 +12,22 @@ async function runCli(...args) {
     new URL('../../node_modules/supabase/dist/supabase.js', import.meta.url),
   );
   const { stdout } = await promisify(execFile)(process.execPath, [cli, ...args]);
-  return JSON.parse(stdout);
+  return stdout;
 }
 
-/** Runs SQL as the local database owner, for data the API deliberately does not expose. */
-export function queryLocalDatabase(sql) {
-  return runCli('db', 'query', sql, '--agent', 'no', '--output', 'json');
+/** Runs a query as the local database owner, for data the API deliberately does not expose. */
+export async function queryLocalDatabase(sql) {
+  return JSON.parse(await runCli('db', 'query', sql, '--agent', 'no', '--output', 'json'));
+}
+
+/** Runs several statements as the local database owner. Either all of them succeed or none do. */
+export async function changeLocalDatabase(statements) {
+  await runCli('db', 'query', `do $$ begin ${statements.join('; ')}; end $$`, '--agent', 'no');
 }
 
 export async function readLocalKeys() {
   try {
-    const status = await runCli('status', '--output', 'json');
+    const status = JSON.parse(await runCli('status', '--output', 'json'));
     if (
       status.API_URL !== localUrl ||
       !status.PUBLISHABLE_KEY?.startsWith('sb_publishable_') ||

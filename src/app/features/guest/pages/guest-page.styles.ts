@@ -62,6 +62,15 @@ export const GUEST_PAGE_STYLES = `
     width: 44px;
   }
 
+  .problem {
+    background: var(--v-danger-soft);
+    border-radius: 12px;
+    color: var(--v-danger);
+    font-size: 14px;
+    line-height: 1.45;
+    padding: 10px 12px;
+  }
+
   .text-link {
     font-size: 14px;
     font-weight: 600;

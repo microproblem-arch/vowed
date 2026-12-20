@@ -1,15 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IconComponent } from '../../../shared/ui/icon.component';
-import { MeterComponent } from '../../../shared/ui/meter.component';
 import { GuestSessionService } from '../guest-session.service';
 import { injectGuestText } from '../guest-text';
+import { PhotoUploadService } from '../photo-upload.service';
 import { GUEST_PAGE_STYLES } from './guest-page.styles';
 
 @Component({
   selector: 'app-guest-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IconComponent, MeterComponent, RouterLink],
+  imports: [IconComponent, RouterLink],
   template: `
     <header class="row">
       <span class="monogram vw-serif" aria-hidden="true">
@@ -23,37 +23,49 @@ import { GUEST_PAGE_STYLES } from './guest-page.styles';
       </h1>
     </div>
 
-    <a [routerLink]="session.photoPath()" class="hero">
-      <span class="well"><app-icon name="camera" [size]="26" /></span>
-      <span>
-        <b>{{ text().home.takePhoto }}</b><br /><small>{{ text().home.openCamera }}</small>
-      </span>
-    </a>
+    @if (session.photoPage() === 'camera') {
+      <a [routerLink]="session.path('camera')" class="hero">
+        <span class="well"><app-icon name="camera" [size]="26" /></span>
+        <span>
+          <b>{{ text().home.takePhoto }}</b><br /><small>{{ text().home.openCamera }}</small>
+        </span>
+      </a>
+    } @else if (session.photoPage() === 'uploads-closed') {
+      <p class="vw-pane closed">
+        {{ session.event()?.sharingEnded ? text().problems.sharingEnded : text().blocked.offTitle }}
+      </p>
+    }
 
     <div class="grid">
-      <a [routerLink]="session.photoPath()" class="vw-pane tile">
-        <app-icon name="album" [size]="20" /><b>{{ text().home.gallery }}</b>
-        <small>{{ text().home.galleryHint }}</small>
-      </a>
+      @if (session.event()?.acceptsGallery) {
+        <a [routerLink]="session.path('gallery')" class="vw-pane tile">
+          <app-icon name="album" [size]="20" /><b>{{ text().home.gallery }}</b>
+          <small>{{ text().home.galleryHint }}</small>
+        </a>
+      }
       <a [routerLink]="session.path('album')" class="vw-pane tile">
         <app-icon name="dashboard" [size]="20" /><b>{{ text().home.album }}</b>
         <small>{{ text().home.albumHint }}</small>
       </a>
-      <a [routerLink]="session.path('wish')" class="vw-pane tile wide">
-        <app-icon name="pen" [size]="20" /><b>{{ text().home.wish }}</b>
-        <small>{{ text().home.wishHint }}</small>
-      </a>
+      @if (session.event()?.acceptsWishes) {
+        <a [routerLink]="session.path('wish')" class="vw-pane tile wide">
+          <app-icon name="pen" [size]="20" /><b>{{ text().home.wish }}</b>
+          <small>{{ text().home.wishHint }}</small>
+        </a>
+      }
     </div>
 
-    <div class="vw-pane allowance">
+    <div class="vw-pane summary">
       <div class="row">
         <b>{{ text().home.yourPhotos }}</b><span class="spacer"></span>
-        <span class="muted">{{
-          text().home.used(session.photosUsed(), session.photosPerGuest())
-        }}</span>
+        <span class="muted">{{ text().common.photosShared(session.photosShared()) }}</span>
       </div>
-      <app-meter [value]="usedPercent()" tone="neutral" [ariaLabel]="text().home.usedLabel" />
-      <span class="vw-hint">{{ text().common.demoNote }}</span>
+      @if (uploads.unfinishedCount(); as count) {
+        <a [routerLink]="session.path('upload')">{{ text().upload.unfinished(count) }}</a>
+      }
+      @if (session.event()?.isSample) {
+        <span class="vw-hint">{{ text().common.demoNote }}</span>
+      }
     </div>
   `,
   styles: [
@@ -126,7 +138,13 @@ import { GUEST_PAGE_STYLES } from './guest-page.styles';
         min-height: auto;
       }
 
-      .allowance {
+      .closed {
+        font-size: 15px;
+        line-height: 1.5;
+        padding: 16px 18px;
+      }
+
+      .summary {
         display: flex;
         flex-direction: column;
         gap: 8px;
@@ -137,9 +155,6 @@ import { GUEST_PAGE_STYLES } from './guest-page.styles';
 })
 export class GuestHomeComponent {
   protected readonly session = inject(GuestSessionService);
+  protected readonly uploads = inject(PhotoUploadService);
   protected readonly text = injectGuestText();
-  protected readonly usedPercent = computed(() => {
-    const total = this.session.photosPerGuest();
-    return total ? (this.session.photosUsed() / total) * 100 : 0;
-  });
 }
