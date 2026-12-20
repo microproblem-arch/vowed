@@ -47,7 +47,7 @@ When seeding is enabled, reset loads the configured seed data after running migr
 
 ### Development seed data
 
-Seeding is disabled because the project has no fixtures to load. When a feature needs repeatable local data, add `supabase/seed.sql` and enable `db.seed.enabled` in [`config.jsonc`](config.jsonc) in the same change. Keep schema changes in migrations and keep the seed file limited to synthetic development records. Use stable fixture values where tests need predictable results. Keep production data, personal information, and credentials out of seed files. [Supabase seeding guide](https://supabase.com/docs/guides/local-development/seeding-your-database)
+`supabase/seed.sql` holds three sample packages with placeholder prices and entitlements. It loads after a local reset. To add the packages without a reset, run `npx supabase db query -f supabase/seed.sql`, which is safe to repeat. Never push it to a hosted project. Keep schema changes in migrations and keep the seed file limited to synthetic development records. Use stable fixture values where tests need predictable results. Keep production data, personal information, and credentials out of seed files. [Supabase seeding guide](https://supabase.com/docs/guides/local-development/seeding-your-database)
 
 ### Database conventions
 
@@ -160,3 +160,24 @@ node --test supabase/tests/customers.integration.test.mjs
 ```
 
 The integration suite uses disposable local identities and tests both the standard API and failure recovery. Keep real tokens and server keys out of Insomnia exports and Git.
+
+## Packages
+
+`cfg_package` holds what Dua Dara sells: price and promotion, features, themes, photo filters, upload and retention days, and internal storage. Media quality, file sizes and the 30-second video limit are application settings, so they have no columns. There are no photo, video or guest limits. The reasons are in [DATABASE_DESIGN.md](DATABASE_DESIGN.md).
+
+| Caller   | Operation                            | Rules                                                                                              |
+| -------- | ------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Anyone   | `rpc('list_public_packages')`        | Active packages in display order. Promotion fields are `null` unless it is running. Omits storage  |
+| Admin    | Select, insert, update `cfg_package` | New packages start as `hidden`. Invalid values return `23514`, and a repeated name returns `23505` |
+| Couple   | None on the table                    | Reads return no rows, updates change none, and inserts return `42501`                              |
+| Everyone | Delete                               | Not allowed. Set `status` to `inactive` instead                                                    |
+
+- Video is the `video` feature. It also needs `camera` or `gallery_upload`.
+- `aud_activity_log` records each new or changed package with the Admin and the values before and after. The API cannot read or change it.
+- Package changes must never affect sold events. The events migration will copy package values onto each event at booking.
+
+With the migrated local stack running:
+
+```bash
+node --test supabase/tests/packages.integration.test.mjs
+```
