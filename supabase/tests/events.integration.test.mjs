@@ -508,11 +508,33 @@ test('local bookings, events and upgrades', async (t) => {
       change_reason: 'Wrong package',
     });
     assert.equal(cancelled.error, null);
-    const right = await admin.client.rpc('create_booking', corrected);
-    assert.equal(right.error, null);
+    const unlinked = await admin.client.rpc('create_booking', corrected);
+    assert.equal(unlinked.error?.details, 'REPLACEMENT_REQUIRED');
+    const replacement = { ...corrected, paid_amount_sen: 7900, replaced_event_id: wrong.data };
+    const forOther = { ...replacement, target_customer_id: otherCouple.id };
+    for (const invalid of [forOther, { ...replacement, replaced_event_id: await book(couple) }]) {
+      const result = await admin.client.rpc('create_booking', invalid);
+      assert.equal(result.error?.details, 'EVENT_NOT_REPLACEABLE');
+    }
+    const attempts = await Promise.all(
+      [1, 2, 3].map(() => admin.client.rpc('create_booking', replacement)),
+    );
+    const right = attempts.find(({ error }) => error === null);
+    assert.equal(attempts.filter(({ error }) => error === null).length, 1);
     assert.equal((await readEvent(right.data)).package_id, premium.id);
     const [original] = (await readEvent(wrong.data)).trn_event_purchase;
     assert.equal(original.package_id, basic.id, 'The first purchase is unchanged');
+
+    const revenueOf = (client) =>
+      client
+        .from('revenue_purchase')
+        .select('event_id, amount_sen')
+        .eq('payment_reference', booking.paid_reference);
+    assert.deepEqual((await revenueOf(admin.client)).data, [
+      { event_id: right.data, amount_sen: 7900 },
+    ]);
+    assert.deepEqual((await revenueOf(couple.client)).data, []);
+    assert.equal((await revenueOf(anonymous)).error?.code, '42501');
   });
 
   await t.test('a deactivated customer cannot sign in, and their purchases remain', async () => {
