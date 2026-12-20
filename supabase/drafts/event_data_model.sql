@@ -1,42 +1,27 @@
 -- DRAFT, not a migration. Design and reasoning: ../DATABASE_DESIGN.md
 -- After approval, move each section into a migration with the ticket that needs it.
--- Requires the migrations up to create_guests_and_wishes.
+-- Requires the migrations up to create_media.
 
--- 1. Media -------------------------------------------------------------------------------------------
+-- 1. Video -------------------------------------------------------------------------------------------
+-- reserve_upload also needs the 'video' feature check, and a guard of 30 videos per guest per hour. The
+-- storage policy and the guest-media function must choose the bucket from the media's kind.
 
--- Photos and short videos.
-create table public.trn_media (
-    -- Chosen by the browser, so retrying an upload reuses the same row.
-    id uuid primary key,
-    event_id uuid not null,
-    guest_id uuid not null,
-    source text not null check (source in ('camera', 'gallery')),
-    photo_filter public.photo_filter not null default 'original',
-    -- reserve_upload accepts only the types that have a limit in the media files section.
-    mime_type text not null,
-    kind text not null generated always as (
-        case when starts_with(mime_type, 'video/') then 'video' else 'photo' end
-    ) stored,
-    -- Path of the main file. The thumbnail is next to it. See the media files section for the buckets.
-    storage_key text not null generated always as (event_id::text || '/' || id::text || '/original') stored,
-    -- reserved: space is held. uploaded: files were checked. deleting: files are being removed.
-    status text not null default 'reserved' check (status in ('reserved', 'uploaded', 'deleting')),
-    -- Declared sizes while reserved, real sizes once uploaded.
-    size_bytes integer not null check (size_bytes > 0),
-    thumbnail_size_bytes integer not null check (thumbnail_size_bytes > 0),
-    created_at timestamptz not null default now(),
-    uploaded_at timestamptz,
-    -- RESTRICT: a row is the only record of its files, so it goes only after they are deleted.
-    foreign key (event_id, guest_id) references public.mst_guest (event_id, id) on delete restrict,
-    constraint trn_media_filter_is_for_camera_photos check (
-        photo_filter = 'original' or (source = 'camera' and kind = 'photo')
-    ),
-    constraint trn_media_uploaded_has_time check (status <> 'uploaded' or uploaded_at is not null)
-);
+create or replace function public.media_size_limit(mime_type text)
+returns integer
+language sql
+immutable
+set search_path = ''
+as $$
+    select case
+        when mime_type = 'image/jpeg' then 5000000
+        when mime_type in ('video/mp4', 'video/quicktime', 'video/webm') then 50000000
+    end;
+$$;
 
-create index trn_media_event_idx on public.trn_media (event_id, uploaded_at desc);
-create index trn_media_guest_idx on public.trn_media (event_id, guest_id);
-create index trn_media_unfinished_idx on public.trn_media (created_at) where status <> 'uploaded';
+-- A second private bucket, so an upload link for a photo cannot receive a video. The thumbnail of a video
+-- is in event-photo, like every other thumbnail.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('event-video', 'event-video', false, 50000000, array['video/mp4', 'video/quicktime', 'video/webm']);
 
 -- 2. Audit log ---------------------------------------------------------------------------------------
 
@@ -50,229 +35,9 @@ alter table public.aud_activity_log
         )
     );
 
--- 3. Table access ------------------------------------------------------------------------------------
--- Couples read their own rows directly. Admin and guest access goes through checked functions, so
--- the tables they use have no policy for them.
+-- 3. Deletion and cleanup ------------------------------------------------------------------------------
 
-alter table public.trn_media enable row level security;
-
-revoke all on table public.trn_media
-from public, anon, authenticated, service_role;
-
-grant select on public.trn_media to authenticated;
-
-create policy "Couples can read uploaded media of their own events until completion"
-on public.trn_media for select to authenticated
-using (
-    status = 'uploaded'
-    and event_id in (
-        select event.id from public.mst_event as event
-        where event.customer_id = (select auth.uid()) and event.completed_at is null
-    )
-);
-
--- 4. Media files and system-wide limits ----------------------------------------------------------------
--- The only place the server defines accepted types and sizes. Resolution, compression and video
--- duration are browser settings. Keep the matching values in the Angular media configuration equal.
-
--- Null means the type is not accepted.
-create function public.media_size_limit(mime_type text)
-returns integer
-language sql
-immutable
-set search_path = ''
-as $$
-    select case
-        when mime_type = 'image/jpeg' then 5000000
-        when mime_type in ('video/mp4', 'video/quicktime', 'video/webm') then 50000000
-    end;
-$$;
-
--- Two private buckets, so an upload link for a photo cannot receive a video. Paths are the same in both:
--- <event_id>/<media_id>/original, and <event_id>/<media_id>/thumbnail in event-photo for every file.
--- Guests get short-lived signed URLs from an Edge Function and need no policy.
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values
-    ('event-photo', 'event-photo', false, 5000000, array['image/jpeg']),
-    ('event-video', 'event-video', false, 50000000, array['video/mp4', 'video/quicktime', 'video/webm']);
-
-create policy "Couples can read media files of their own events until completion"
-on storage.objects for select to authenticated
-using (
-    bucket_id in ('event-photo', 'event-video')
-    and (storage.foldername(name))[1] in (
-        select event.id::text from public.mst_event as event
-        where event.customer_id = (select auth.uid()) and event.completed_at is null
-    )
-);
-
--- 5. Functions whose limits must hold under concurrent calls ------------------------------------------
--- The other contracts are in the design document. Errors carry a stable code in DETAIL.
-
--- Holds space for one photo or video. Called by the reserve-upload Edge Function before it signs URLs.
-create function public.reserve_upload(
-    guest_token text,
-    media_id uuid,
-    media_source text,
-    media_filter public.photo_filter,
-    media_mime_type text,
-    media_size_bytes integer,
-    media_thumbnail_size_bytes integer
-)
-returns table (event_id uuid, status text)
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-    -- Abuse guards, not package limits. They bound what one guest can hold or send.
-    max_open_reservations constant integer := 20;
-    max_files_per_hour constant integer := 300;
-    max_videos_per_hour constant integer := 30;
-    max_thumbnail_bytes constant integer := 200000;
-    max_file_bytes constant integer := public.media_size_limit(media_mime_type);
-    is_video constant boolean := starts_with(media_mime_type, 'video/');
-    current_guest public.mst_guest := public.require_guest(guest_token);
-    current_event public.mst_event;
-    storage_limit public.cfg_event_storage;
-    existing_media public.trn_media;
-    event_usage record;
-    source_feature public.package_feature;
-begin
-    -- One reservation at a time per event. Every check below sees the previous one's result.
-    select * into strict storage_limit
-    from public.cfg_event_storage as event_limit
-    where event_limit.event_id = current_guest.event_id
-    for update;
-
-    select media.* into existing_media from public.trn_media as media where media.id = media_id;
-    if found then
-        if existing_media.guest_id <> current_guest.id
-            or existing_media.status = 'deleting'
-            or (existing_media.status = 'reserved' and (
-                existing_media.size_bytes, existing_media.thumbnail_size_bytes, existing_media.mime_type
-            ) is distinct from (media_size_bytes, media_thumbnail_size_bytes, media_mime_type)) then
-            raise sqlstate 'PT409' using message = 'Use a new media ID.', detail = 'MEDIA_ID_IN_USE';
-        end if;
-        return query select existing_media.event_id, existing_media.status;
-        return;
-    end if;
-
-    select event.* into strict current_event from public.mst_event as event where event.id = current_guest.event_id;
-
-    if current_event.uploads_end_on < public.business_today() then
-        raise sqlstate 'PT409' using message = 'Guest sharing has ended.', detail = 'UPLOAD_PERIOD_ENDED';
-    end if;
-    if not current_event.uploads_enabled then
-        raise sqlstate 'PT409' using message = 'Sharing is turned off.', detail = 'UPLOADS_DISABLED';
-    end if;
-    if max_file_bytes is null then
-        raise sqlstate 'PT415' using message = 'This file type is not supported.', detail = 'UNSUPPORTED_TYPE';
-    end if;
-    source_feature := case media_source when 'camera' then 'camera' when 'gallery' then 'gallery_upload' end;
-    if source_feature is null
-        or source_feature <> all (current_event.features)
-        or (is_video and 'video' <> all (current_event.features))
-        or media_filter is null
-        or media_filter <> all (current_event.photo_filters) then
-        raise sqlstate 'PT403' using message = 'This event does not include that option.', detail = 'NOT_IN_PACKAGE';
-    end if;
-    if media_size_bytes is null or media_thumbnail_size_bytes is null
-        or media_size_bytes > max_file_bytes
-        or media_thumbnail_size_bytes > max_thumbnail_bytes then
-        raise sqlstate 'PT413' using message = 'This file is too large.', detail = 'FILE_TOO_LARGE';
-    end if;
-
-    -- Rows being deleted still count, because their files still exist.
-    select
-        coalesce(sum(media.size_bytes::bigint + media.thumbnail_size_bytes), 0) as bytes,
-        count(*) filter (
-            where media.guest_id = current_guest.id and media.status = 'reserved'
-        ) as guest_reservations,
-        count(*) filter (
-            where media.guest_id = current_guest.id and media.created_at > now() - interval '1 hour'
-        ) as guest_files_last_hour,
-        count(*) filter (
-            where media.guest_id = current_guest.id and media.created_at > now() - interval '1 hour'
-                and media.kind = 'video'
-        ) as guest_videos_last_hour
-    into event_usage
-    from public.trn_media as media
-    where media.event_id = current_event.id;
-
-    if event_usage.bytes + media_size_bytes + media_thumbnail_size_bytes
-        > storage_limit.allocation_gb * 1000000000::bigint then
-        raise sqlstate 'PT409' using message = 'This album is full.', detail = 'ALBUM_FULL';
-    end if;
-    if event_usage.guest_reservations >= max_open_reservations
-        or event_usage.guest_files_last_hour >= max_files_per_hour
-        or (is_video and event_usage.guest_videos_last_hour >= max_videos_per_hour) then
-        raise sqlstate 'PT429' using message = 'Wait a moment before adding more.', detail = 'TOO_MANY_UPLOADS';
-    end if;
-
-    insert into public.trn_media (
-        id, event_id, guest_id, source, photo_filter, mime_type, size_bytes, thumbnail_size_bytes
-    )
-    values (
-        media_id, current_event.id, current_guest.id, media_source, media_filter, media_mime_type,
-        media_size_bytes, media_thumbnail_size_bytes
-    );
-    return query select current_event.id, 'reserved'::text;
-end;
-$$;
-
--- Accepts a file after the confirm-upload Edge Function has read its files from Storage.
--- Returns 'uploaded', or 'deleting' when the files do not match the reservation. An upload reserved
--- before the upload period ended may still finish.
-create function public.confirm_upload(
-    guest_token text,
-    media_id uuid,
-    files_are_valid boolean,
-    actual_size_bytes integer,
-    actual_thumbnail_size_bytes integer
-)
-returns text
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-    current_guest public.mst_guest := public.require_guest(guest_token);
-    reserved_media public.trn_media;
-    accepted boolean;
-begin
-    select media.* into reserved_media
-    from public.trn_media as media
-    where media.id = media_id and media.guest_id = current_guest.id
-    for update;
-    if not found then
-        raise sqlstate 'PT404' using message = 'File not found.', detail = 'MEDIA_NOT_FOUND';
-    end if;
-    if reserved_media.status <> 'reserved' then
-        return reserved_media.status;
-    end if;
-
-    -- A signed URL does not enforce the declared size, so a larger file would escape the quota.
-    accepted := coalesce(
-        files_are_valid
-        and actual_size_bytes <= reserved_media.size_bytes
-        and actual_thumbnail_size_bytes <= reserved_media.thumbnail_size_bytes,
-        false
-    );
-    if not accepted then
-        update public.trn_media set status = 'deleting' where id = media_id;
-        return 'deleting';
-    end if;
-
-    update public.trn_media
-    set status = 'uploaded',
-        uploaded_at = now(),
-        size_bytes = actual_size_bytes,
-        thumbnail_size_bytes = actual_thumbnail_size_bytes
-    where id = media_id;
-    return 'uploaded';
-end;
-$$;
+create index trn_media_unfinished_idx on public.trn_media (created_at) where status <> 'uploaded';
 
 -- Lets a couple delete files from their own event. They disappear at once and the next cleanup removes
 -- them. Files of other events are ignored. Returns how many were deleted.
@@ -331,7 +96,8 @@ as $$
 $$;
 
 -- Marks abandoned uploads, rejected or deleted files, and media of events whose retention ended more
--- than 7 days ago, including cancelled events. Then returns them so the job can delete their files. The 7 days let an Admin correct a mistake.
+-- than 7 days ago, including cancelled events. Then
+-- returns them so the job can delete their files. The 7 days let an Admin correct a mistake.
 -- Repeating the call returns unfinished rows again.
 create function public.claim_media_for_deletion(batch_size integer default 100)
 returns table (event_id uuid, media_id uuid, kind text)
@@ -372,8 +138,8 @@ as $$
     select count(*)::integer from deleted;
 $$;
 
--- Deletes guests and their wishes 7 days after retention, once their files are gone. Events, purchases and the
--- audit log stay.
+-- Deletes guests and their wishes 7 days after retention, once their files are gone. Events, purchases
+-- and the audit log stay.
 create function public.delete_expired_guests()
 returns integer
 language sql
@@ -394,16 +160,13 @@ as $$
     select count(*)::integer from deleted;
 $$;
 
-revoke all on function public.delete_expired_guests(), public.media_size_limit(text),
-    public.reserve_upload(text, uuid, text, public.photo_filter, text, integer, integer),
-    public.confirm_upload(text, uuid, boolean, integer, integer), public.complete_expired_events(),
-    public.claim_media_for_deletion(integer), public.finish_media_deletion(uuid[]), public.delete_media(uuid[])
+revoke all on function public.delete_media(uuid[]), public.complete_expired_events(),
+    public.claim_media_for_deletion(integer), public.finish_media_deletion(uuid[]),
+    public.delete_expired_guests()
 from public, anon, authenticated, service_role;
 
 grant execute on function public.delete_media(uuid[]) to authenticated;
 grant execute on function
-    public.reserve_upload(text, uuid, text, public.photo_filter, text, integer, integer),
-    public.confirm_upload(text, uuid, boolean, integer, integer), public.complete_expired_events(),
-    public.claim_media_for_deletion(integer), public.finish_media_deletion(uuid[]),
-    public.delete_expired_guests()
+    public.complete_expired_events(), public.claim_media_for_deletion(integer),
+    public.finish_media_deletion(uuid[]), public.delete_expired_guests()
 to service_role;

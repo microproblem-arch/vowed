@@ -36,7 +36,16 @@ export async function createEventFixtures(t, suite) {
     // Events, purchases and history cannot be deleted through the API, so fixtures are removed here.
     const events = `(select id from public.mst_event where package_name like '%${runId}')`;
     const packages = `(select id from public.cfg_package where name like '%${runId}')`;
+    const files = await queryLocalDatabase(
+      `select name from storage.objects where bucket_id = 'event-photo'
+         and (storage.foldername(name))[1] in (select event.id::text from ${events} as event)`,
+    );
+    for (let start = 0; start < files.length; start += 1000) {
+      const names = files.slice(start, start + 1000).map(({ name }) => name);
+      assert.equal((await trusted.storage.from('event-photo').remove(names)).error, null);
+    }
     await changeLocalDatabase([
+      `delete from public.trn_media where event_id in ${events}`,
       `delete from public.aud_activity_log where event_id in ${events} or package_id in ${packages}`,
       `delete from public.trn_event_purchase where event_id in ${events}`,
       `delete from public.cfg_event_storage where event_id in ${events}`,

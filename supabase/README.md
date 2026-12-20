@@ -243,7 +243,7 @@ node --test supabase/tests/events.integration.test.mjs
 
 ## Guests and wishes
 
-The guest pages at `/e/:eventSlug` use these functions through [`supabase-guest-api.service.ts`](../src/app/features/guest/supabase-guest-api.service.ts). There are no media uploads yet. QR codes will contain the event link, so they need nothing here.
+The guest pages at `/e/:eventSlug` use these functions through [`supabase-guest-api.service.ts`](../src/app/features/guest/supabase-guest-api.service.ts). QR codes will contain the event link, so they need nothing here.
 
 A guest has no account. The browser creates a random secret for one event, keeps it in `localStorage`, and sends it with every call. Only its SHA-256 hash is stored. Names are not verified and need not be unique: each secret is its own guest, with its own ID.
 
@@ -252,12 +252,12 @@ const bytes = crypto.getRandomValues(new Uint8Array(32));
 const guestToken = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 ```
 
-| Function            | Arguments                                 | Result                                                                                              |
-| ------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `get_invitation`    | `event_slug`                              | One row with the invitation, `contributions_end_on` and `accepts_wishes`                            |
-| `join_event`        | `event_slug`, `guest_name`, `guest_token` | Nothing. Calling it again with the same secret updates the name, so it is safe to retry             |
-| `get_guest_session` | `guest_token`                             | One row: `event_slug`, `guest_name`, `wishes_sent`, `session_ends_on`                               |
-| `send_wish`         | `guest_token`, `wish_id`, `wish_message`  | Nothing. The browser chooses the `wish_id`. Repeating the same wish with the same ID stores it once |
+| Function            | Arguments                                 | Result                                                                                                                         |
+| ------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `get_invitation`    | `event_slug`                              | One row with the invitation, `contributions_end_on`, `accepts_wishes`, `accepts_camera`, `accepts_gallery` and `photo_filters` |
+| `join_event`        | `event_slug`, `guest_name`, `guest_token` | Nothing. Calling it again with the same secret updates the name, so it is safe to retry                                        |
+| `get_guest_session` | `guest_token`                             | One row: `event_slug`, `guest_name`, `wishes_sent`, `photos_shared`, `session_ends_on`                                         |
+| `send_wish`         | `guest_token`, `wish_id`, `wish_message`  | Nothing. The browser chooses the `wish_id`. Repeating the same wish with the same ID stores it once                            |
 
 Anyone can call these, signed in or not. Guests cannot read or change any table. Couples read `mst_guest` (without the hash) and `trn_wish` for their own events only. Admins and the server key cannot read either table.
 
@@ -282,8 +282,63 @@ With the migrated local stack running:
 node --test supabase/tests/guests.integration.test.mjs
 ```
 
-The browser smoke test opens the guest pages in headless Edge or Chrome. Keep `npm start` running in another terminal.
+The browser smoke test opens the guest pages and the couple's guest albums in headless Edge or Chrome, with a simulated camera. Keep `npm start` and `npx supabase functions serve` running in other terminals.
 
 ```bash
 node --test supabase/tests/guest-browser.smoke.test.mjs
+```
+
+## Guest photos
+
+Photos are private JPEG files in the `event-photo` bucket: `<event_id>/<media_id>/original` and `<event_id>/<media_id>/thumbnail`. The table `trn_media` has one row per photo. Design and reasons are in [DATABASE_DESIGN.md](DATABASE_DESIGN.md#6-media-lifecycle-and-storage). Videos, deleting and downloading are not built.
+
+### Guests: the `guest-media` Edge Function
+
+Send a `POST` to `/functions/v1/guest-media` with `action`, `guest_token` and the values below. No sign-in is needed, because the function checks the guest's secret on every call. It never accepts a file path.
+
+| `action`  | Other values                                                                                                    | Result                                                                                            |
+| --------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `reserve` | `media_id`, `source` (`camera` or `gallery`), `photo_filter`, `mime_type`, `size_bytes`, `thumbnail_size_bytes` | `status`, and for `original` and `thumbnail` a `path` and `token`, or `null` if that file arrived |
+| `confirm` | `media_id`                                                                                                      | `status: "uploaded"`, after the function has checked the real files                               |
+| `list`    | `before_media_id`, or nothing for the first page                                                                | `media`: up to 30 of the guest's own photos with links, newest first. `has_more`                  |
+
+1. Choose a random UUID for the photo and call `reserve`.
+2. `PUT` each file to `/storage/v1/object/upload/sign/event-photo/<path>?token=<token>` with its `Content-Type`.
+3. Call `confirm`. The photo appears in albums only after this.
+
+After a lost connection, repeat all steps with the **same ID and the same files**. Nothing is stored twice. Upload links last 2 hours, and view links 1 hour. Links in `list` are paths on the API address.
+
+Errors have a JSON body with `code` and `message`:
+
+| Code                                                  | Status              | Meaning                                                               |
+| ----------------------------------------------------- | ------------------- | --------------------------------------------------------------------- |
+| `GUEST_SESSION_INVALID`                               | `401`               | Unknown secret, or the event has closed                               |
+| `UPLOAD_PERIOD_ENDED`, `UPLOADS_DISABLED`             | `409`               | The deadline has passed, or the couple switched uploads off           |
+| `NOT_IN_PACKAGE`                                      | `403`               | The event does not include this source or filter                      |
+| `UNSUPPORTED_TYPE`, `FILE_TOO_LARGE`                  | `415`, `413`        | Only JPEG up to 5 MB, with a thumbnail up to 200 KB                   |
+| `ALBUM_FULL`                                          | `409`               | The photo does not fit in the event's storage                         |
+| `TOO_MANY_UPLOADS`                                    | `429`               | 20 unfinished uploads, or 300 photos in an hour, from one guest       |
+| `FILES_MISSING`, `RESERVATION_EXPIRED`                | `409`               | Start again from `reserve` with the same ID                           |
+| `FILE_REJECTED`, `MEDIA_ID_IN_USE`                    | `422`, `409`        | The files are not what was reserved, or the ID is taken. Use a new ID |
+| `MEDIA_NOT_FOUND`                                     | `404`               | The guest has no photo with this ID                                   |
+| `INVALID_INPUT`, `METHOD_NOT_ALLOWED`, `SERVER_ERROR` | `400`, `405`, `500` | Missing or wrong values, not a `POST`, or a temporary problem         |
+
+The function uses the server key to call `reserve_upload`, `find_guest_upload`, `confirm_upload` and `list_guest_media`. Browsers cannot call these directly.
+
+### Couples
+
+| Data              | Access                                                                                                                                                                                          |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Albums            | `list_guest_albums(target_event_id, page_limit, page_offset)`: `guest_id`, `guest_name`, `photo_count`, `video_count`, `preview_folders` (up to three) and `total_albums`. At most 100 per page |
+| One guest's media | Select from `trn_media` by `event_id` and `guest_id`. Continue from the last `uploaded_at` and `id`                                                                                             |
+| Files             | `storage.from('event-photo').createSignedUrls(...)` with `<storage_folder>/thumbnail` or `<storage_folder>/original`                                                                            |
+
+Couples see only uploaded media of their own events, until retention ends. They cannot add, change or delete files. Admins cannot see media.
+
+### Test photos
+
+Start `npx supabase functions serve` first. Running it again is needed after a new function is added to `config.jsonc`.
+
+```bash
+node --test supabase/tests/media.integration.test.mjs
 ```

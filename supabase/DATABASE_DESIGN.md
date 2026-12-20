@@ -2,16 +2,17 @@
 
 **Status on 20 December 2026**
 
-| Area                                                      | State                                                          |
-| --------------------------------------------------------- | -------------------------------------------------------------- |
-| Profiles and packages                                     | Approved, committed and applied locally                        |
-| Booking requests, events, purchases, storage and upgrades | **Approved.** Applied locally                                  |
-| Guests and wishes                                         | **Approved.** Applied locally, and used by the guest pages     |
-| Media, retention and cleanup                              | Draft only. No tables, Storage buckets or Edge Functions exist |
+| Area                                                      | State                                                      |
+| --------------------------------------------------------- | ---------------------------------------------------------- |
+| Profiles and packages                                     | Approved, committed and applied locally                    |
+| Booking requests, events, purchases, storage and upgrades | **Approved.** Applied locally                              |
+| Guests and wishes                                         | **Approved.** Applied locally, and used by the guest pages |
+| Photos: uploads, quota and albums                         | Built and applied locally. Awaiting review                 |
+| Videos, media deletion, retention and cleanup             | Draft only                                                 |
 
 Nothing is on staging or production. Branch, commits and test results are in [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md#current-state).
 
-- [`drafts/event_data_model.sql`](drafts/event_data_model.sql): the draft for media and cleanup.
+- [`drafts/event_data_model.sql`](drafts/event_data_model.sql): the draft for videos, media deletion and cleanup.
 - [`seed.sql`](seed.sql): Essential, Signature and Ultimate as development data.
 
 ### Approved decisions
@@ -43,7 +44,11 @@ Nothing is on staging or production. Branch, commits and test results are in [PR
 - A published event keeps its deadlines in two columns when it moves earlier. Adding the lost days to `upload_days` would have inflated the entitlement each time the date moved.
 - A booking request can name a package, so an Admin can correct it before confirming the purchase. The couple may leave it empty.
 - The audit log stores the event, the account and a reason. The customer and role are found through those.
-- `trn_media` has a `storage_key`, calculated from the event and media IDs.
+- `trn_media` has a `storage_folder`, calculated from the event and media IDs. It holds the files `original` and `thumbnail`.
+- One Edge Function, `guest-media`, reserves, confirms and lists. Separate functions would repeat the same code.
+- Couples can read a file only while they can read its `trn_media` row. The draft checked only the event, which would have let them read rejected files.
+- Reservations older than 3 hours stop holding space at once, without waiting for a cleanup job. Otherwise abandoned uploads could fill an album or block a guest.
+- The guest's earlier prototype limit of 20 photos is removed, because there is no approved limit per guest.
 
 ## 1. Entities and relationships
 
@@ -129,7 +134,7 @@ erDiagram
 | `trn_booking_request`: `package_id`                                                                 | The package the couple chose, if any                                                  |
 | `mst_event`: `uploads_enabled`, `wishes_enabled`                                                    | Switches for the couple during the upload period                                      |
 | `trn_event_purchase`: `package_name`, `entitlements`, `amount_sen`                                  | What was actually sold, even if the event or package later changes                    |
-| `trn_media`: `kind`, `storage_key`                                                                  | Calculated, so they always match the file type and IDs                                |
+| `trn_media`: `kind`, `storage_folder`                                                               | Calculated, so they always match the file type and IDs                                |
 | `trn_media`: `size_bytes`, `thumbnail_size_bytes`                                                   | Storage consumption                                                                   |
 | `trn_media`: `status`                                                                               | Needed for safe uploads and deletion. See [section 6](#6-media-lifecycle-and-storage) |
 | `mst_guest`: `token_hash`                                                                           | Identifies the guest without storing the secret                                       |
@@ -148,35 +153,35 @@ Promotional prices and badges could also be left out of the first release. They 
 
 ## 4. Business rules and constraints
 
-| Rule                                                                                        | Enforced by                                         | State    |
-| ------------------------------------------------------------------------------------------- | --------------------------------------------------- | -------- |
-| Retention is longer than the upload period                                                  | Constraint on packages and events                   | Enforced |
-| A promotion needs a price, start and end, and must be cheaper                               | Constraints                                         | Enforced |
-| A package with video includes the camera or gallery upload                                  | Constraint                                          | Enforced |
-| Only Admins change packages, and every change is recorded                                   | Row policy and trigger                              | Enforced |
-| The chosen theme is in the purchased package                                                | Constraint                                          | Enforced |
-| A published event has names, time, venue, theme and welcome message                         | Constraint                                          | Enforced |
-| A booking request and its event have the same customer                                      | Foreign key                                         | Enforced |
-| Each event has one original package purchase                                                | Unique index                                        | Enforced |
-| A booking sent twice creates one event                                                      | `create_booking`                                    | Enforced |
-| Upgrades are paid, only add entitlements, and leave earlier purchases unchanged             | `upgrade_event`, constraint                         | Enforced |
-| Extensions, date changes and cancellations need a reason                                    | Constraint                                          | Enforced |
-| A couple cannot change dates, package values or status                                      | Column permissions                                  | Enforced |
-| Moving a published event never shortens its deadlines, unless an Admin allows it            | `update_event_date`                                 | Enforced |
-| The booked package is the one on the request                                                | `create_booking`                                    | Enforced |
-| A payment moved from a cancelled event counts as revenue once                               | `create_booking`, `revenue_purchase` view           | Enforced |
-| A cancelled event cannot be edited, upgraded, moved or published                            | `lock_event_for_admin`, `publish_event`, row policy | Enforced |
-| Sold packages, buyers, and Admins who confirmed a payment cannot be deleted                 | Foreign keys                                        | Enforced |
-| Wishes belong to a guest of the same event                                                  | Foreign key                                         | Enforced |
-| Media belongs to a guest of the same event                                                  | Foreign key                                         | Drafted  |
-| Guests join and send wishes only during the upload period                                   | `join_event`, `send_wish`                           | Enforced |
-| Wishes need the package feature and the couple's switch                                     | `send_wish`                                         | Enforced |
-| Guest sessions end with retention, completion or cancellation                               | `is_open_to_guests`                                 | Enforced |
-| Guests upload only during the upload period                                                 | `reserve_upload`                                    | Drafted  |
-| Package features, file types, file sizes and the storage ceiling                            | `reserve_upload`, Storage buckets                   | Drafted  |
-| Filters apply only to camera photos                                                         | Constraint                                          | Drafted  |
-| Guests with media cannot be deleted                                                         | Foreign key                                         | Drafted  |
-| Media, guests and wishes are deleted 7 days after retention ends, also for cancelled events | Daily job                                           | Drafted  |
+| Rule                                                                                        | Enforced by                                         | State               |
+| ------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------- |
+| Retention is longer than the upload period                                                  | Constraint on packages and events                   | Enforced            |
+| A promotion needs a price, start and end, and must be cheaper                               | Constraints                                         | Enforced            |
+| A package with video includes the camera or gallery upload                                  | Constraint                                          | Enforced            |
+| Only Admins change packages, and every change is recorded                                   | Row policy and trigger                              | Enforced            |
+| The chosen theme is in the purchased package                                                | Constraint                                          | Enforced            |
+| A published event has names, time, venue, theme and welcome message                         | Constraint                                          | Enforced            |
+| A booking request and its event have the same customer                                      | Foreign key                                         | Enforced            |
+| Each event has one original package purchase                                                | Unique index                                        | Enforced            |
+| A booking sent twice creates one event                                                      | `create_booking`                                    | Enforced            |
+| Upgrades are paid, only add entitlements, and leave earlier purchases unchanged             | `upgrade_event`, constraint                         | Enforced            |
+| Extensions, date changes and cancellations need a reason                                    | Constraint                                          | Enforced            |
+| A couple cannot change dates, package values or status                                      | Column permissions                                  | Enforced            |
+| Moving a published event never shortens its deadlines, unless an Admin allows it            | `update_event_date`                                 | Enforced            |
+| The booked package is the one on the request                                                | `create_booking`                                    | Enforced            |
+| A payment moved from a cancelled event counts as revenue once                               | `create_booking`, `revenue_purchase` view           | Enforced            |
+| A cancelled event cannot be edited, upgraded, moved or published                            | `lock_event_for_admin`, `publish_event`, row policy | Enforced            |
+| Sold packages, buyers, and Admins who confirmed a payment cannot be deleted                 | Foreign keys                                        | Enforced            |
+| Wishes belong to a guest of the same event                                                  | Foreign key                                         | Enforced            |
+| Media belongs to a guest of the same event                                                  | Foreign key                                         | Enforced            |
+| Guests join and send wishes only during the upload period                                   | `join_event`, `send_wish`                           | Enforced            |
+| Wishes need the package feature and the couple's switch                                     | `send_wish`                                         | Enforced            |
+| Guest sessions end with retention, completion or cancellation                               | `is_open_to_guests`                                 | Enforced            |
+| Guests upload only during the upload period, while the couple allows it                     | `reserve_upload`                                    | Enforced            |
+| Package features, file types, file sizes and the storage ceiling                            | `reserve_upload`, `confirm_upload`, Storage bucket  | Enforced for photos |
+| Filters apply only to camera photos                                                         | Constraint                                          | Enforced            |
+| Guests with media cannot be deleted                                                         | Foreign key                                         | Enforced            |
+| Media, guests and wishes are deleted 7 days after retention ends, also for cancelled events | Daily job                                           | Drafted             |
 
 - **Event states:** `draft` → `published` → `completed`. An Admin can cancel a draft or published event, which is final. Publishing cannot be undone. Nothing sets `completed` until the cleanup job exists.
 - **Booking requests:** `submitted` becomes `booked`, `declined` or `withdrawn`.
@@ -206,17 +211,19 @@ Promotional prices and badges could also be left out of the first release. They 
 | Resolution and compression | 2048 px, 80–85%, aiming for 300 KB to 1.5 MB | 1280 px, 4 Mbps when recording (about 15 MB) | Browser                    |
 | Duration                   | –                                            | 30 seconds                                   | Browser only               |
 
-Test these values on real phones before finalising them. The server's types and sizes are in `media_size_limit` and the bucket settings. A test must confirm the browser uses the same values.
+Test these values on real phones before finalising them. The server's types and sizes are in `media_size_limit` and the bucket settings. The browser values are in [`photo-processor.service.ts`](../src/app/features/guest/photo-processor.service.ts).
 
-**Photo input:** guests may choose JPEG, PNG, WebP, HEIC or HEIF. The browser converts every photo to JPEG, so the server accepts only JPEG. Not every browser can read HEIC, so the photo processor needs a fallback or a clear error message.
+**Photo input:** guests may choose JPEG, PNG, WebP, HEIC or HEIF. The browser converts every photo to JPEG, so the server accepts only JPEG. It uses its own decoder, so HEIC works in Safari and not in most other browsers. A photo that cannot be opened is marked on the gallery page with advice to choose a JPEG or PNG copy. Converting HEIC everywhere needs a decoder library of about 1 MB or more, so decide that after testing on real phones.
+
+**Photo filters** are calculated per pixel in [`photo-filter.ts`](../src/app/features/guest/camera/photo-filter.ts), because Safari does not reliably support filters on a canvas. The decorative frame of a style (names, date, border) is shown in the camera but is not part of the saved photo.
 
 **Video duration:** a modified browser could send a longer video, but never one above 50 MB. Checking duration on the server needs a service that decodes every video. Add it only if the limit becomes mandatory.
 
-**Photo-only packages** are protected three times: `reserve_upload` rejects videos, the photo bucket accepts only JPEG up to 5 MB, and `confirm-upload` reads the file's first bytes to reject a disguised file.
+**Photo-only packages** are protected three times: `reserve_upload` rejects videos, the photo bucket accepts only JPEG up to 5 MB, and the `guest-media` function reads the file's first bytes to reject a disguised file.
 
 ## 6. Media lifecycle and storage
 
-**Not built.** This section describes the approved plan and the draft. Today the database only stores the dates and the storage ceiling.
+**Photo uploads, the storage ceiling and albums are built.** Videos, deleting media and the cleanup job are still drafts, so expired media is hidden but not yet deleted.
 
 ### Event periods
 
@@ -248,7 +255,7 @@ stateDiagram-v2
 
 ### Guest albums
 
-**Approved, not built.** An album is every available file of one guest, grouped by `mst_guest.id`, never by name. There is no album table.
+**Built for photos,** except downloading and deleting. An album is every available file of one guest, grouped by `mst_guest.id`, never by name. There is no album table.
 
 | Screen          | Loads                                                                                                      |
 | --------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -259,11 +266,27 @@ stateDiagram-v2
 - **The database counts and groups.** The browser never loads all files to build the list.
 - **Lists use thumbnails only,** for videos too, and load them as they scroll into view. The full file loads when it is opened or downloaded.
 - **Guests see only their own files.** A shared gallery needs separate approval.
-- **Downloading a whole event** must not depend on showing every file. A ZIP cannot be built in an Edge Function, so choose the method when this is built.
+
+### Downloads
+
+**Approved, not built.** The MVP creates downloads in the browser and adds no paid service.
+
+| Download           | Approach                                                                |
+| ------------------ | ----------------------------------------------------------------------- |
+| One photo          | The file itself. The most reliable choice on a phone                    |
+| Selected photos    | One small ZIP                                                           |
+| One guest's album  | One ZIP, or several parts when it is large                              |
+| The complete event | Several ZIP parts, with one folder per guest. Recommended on a computer |
+
+- **Folder names** combine the guest's name with part of their ID, so guests with the same name never share a folder.
+- **Find the size of each part by testing real devices.** Do not choose it in advance.
+- **Never** load a whole wedding into browser memory, start thousands of separate downloads, or build large ZIP files in an Edge Function.
+- Consider a background archive service only if testing shows that the browser is not enough.
 
 ### Storage ceiling
 
-- Usage is the total of every media row, including thumbnails, reserved space and files waiting for deletion.
+- Usage is the total of every media row, including thumbnails, space reserved in the last 3 hours, and files waiting for deletion.
+- Files of an abandoned or rejected upload stay in Storage until the cleanup job exists. Guests and couples cannot open them.
 - The ceiling always applies, and an Admin can raise it at any time. Guests see only "album is full".
 - **"Unlimited photos" therefore needs the words "subject to fair use".** Anyone with the link can upload, so without a ceiling one person could run up the bill.
 - Before selling it, add an alert to the Admin at 80%. Nobody watches a dashboard during a wedding.
@@ -285,8 +308,6 @@ Cost beyond the Supabase Pro plan's included 100 GB of [storage](https://supabas
 | Media and files       | Own, via signed URLs           | Own events until retention ends   | Totals only, never the files                                     |
 | Wishes                | Send only                      | Own events                        | Totals only                                                      |
 
-Everything about media and files, above and below, is a draft.
-
 - **Isolation:** every table has RLS enabled, and all default permissions are removed first. The server key can use only `mst_profile` and the functions granted to it.
 - **Roles** come only from `mst_profile`, never from the browser.
 - **Guest sessions:** the browser creates a 256-bit secret for one event, and only its SHA-256 hash is stored. Every guest function finds the guest and event from that secret, so a guest cannot name another guest or event. No function returns other guests' information. Clearing the browser creates a new guest.
@@ -295,8 +316,9 @@ Everything about media and files, above and below, is a draft.
 - **Links:** slugs end in a random suffix, so they cannot be guessed from names.
 - **Concurrent uploads:** `reserve_upload` locks the event's storage row, so one event's reservations are checked one at a time. Events do not block each other.
 - **Retries:** the browser chooses the media ID, so repeating a request does not create a second file.
-- **Real files are checked.** Signed URLs do not enforce the declared size, so `confirm_upload` rejects larger files.
-- **Abuse guards:** 10 wishes per guest per hour, and 1,000 new guests per event in 10 minutes. The drafted total of 5,000 guests is removed, because it was a fixed capacity and anyone with the link could have used it up. Drafted for media: 20 unfinished uploads, 300 files and 30 videos per guest per hour. Rejoining resets the guest guards, which is accepted for the MVP. Add a CAPTCHA only if real abuse appears.
+- **Real files are checked.** Signed URLs do not enforce the declared size, so `confirm_upload` rejects larger files. A link cannot replace a file that already arrived.
+- **View links work for one hour,** also after an event is cancelled or a session ends. Anyone who receives a link can open that one file until then.
+- **Abuse guards:** 10 wishes per guest per hour, and 1,000 new guests per event in 10 minutes. The drafted total of 5,000 guests is removed, because it was a fixed capacity and anyone with the link could have used it up. 20 unfinished uploads and 300 files per guest per hour. Drafted for videos: 30 per guest per hour. Rejoining resets the guest guards, which is accepted for the MVP. Add a CAPTCHA only if real abuse appears.
 - **Location data:** processed photos lose it. Gallery videos may keep it, so tell guests or remove it.
 
 ## 8. Main decisions and reasons
@@ -314,18 +336,19 @@ Everything about media and files, above and below, is a draft.
 
 Errors use an HTTP status and a stable code in `details`. Admin functions call the existing `require_customer_admin()` and write to the audit log in the same transaction, except when declining a request. "Done" means applied locally. Parameters and errors are in [README.md](README.md#bookings-and-events).
 
-| Caller         | Function                                                                                                                                     | State    |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| Public         | `list_public_packages`: no storage fields                                                                                                    | Done     |
-| Admin          | `create_booking`, `upgrade_event`, `extend_event`, `update_event_date`, `cancel_event`, `correct_request_package`, `decline_booking_request` | Done     |
-| Admin          | `get_event_storage_report`: comes with media. Reopening an event during the 7-day grace period comes with cleanup                            | To build |
-| Couple         | `publish_event`: rejected after the upload period. `withdraw_booking_request`                                                                | Done     |
-| Couple         | `delete_media`                                                                                                                               | Drafted  |
-| Guest          | `get_invitation`, `join_event`, `get_guest_session`, `send_wish`                                                                             | Done     |
-| Edge Functions | `reserve_upload`, `confirm_upload`                                                                                                           | Drafted  |
-| Daily job      | `complete_expired_events`, `claim_media_for_deletion`, `finish_media_deletion`, `delete_expired_guests`                                      | Drafted  |
+| Caller                      | Function                                                                                                                                     | State    |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Public                      | `list_public_packages`: no storage fields                                                                                                    | Done     |
+| Admin                       | `create_booking`, `upgrade_event`, `extend_event`, `update_event_date`, `cancel_event`, `correct_request_package`, `decline_booking_request` | Done     |
+| Admin                       | `get_event_storage_report`: comes with media. Reopening an event during the 7-day grace period comes with cleanup                            | To build |
+| Couple                      | `publish_event`: rejected after the upload period. `withdraw_booking_request`                                                                | Done     |
+| Couple                      | `list_guest_albums`                                                                                                                          | Done     |
+| Couple                      | `delete_media`                                                                                                                               | Drafted  |
+| Guest                       | `get_invitation`, `join_event`, `get_guest_session`, `send_wish`                                                                             | Done     |
+| `guest-media` Edge Function | `reserve_upload`, `find_guest_upload`, `confirm_upload`, `list_guest_media`                                                                  | Done     |
+| Daily job                   | `complete_expired_events`, `claim_media_for_deletion`, `finish_media_deletion`, `delete_expired_guests`                                      | Drafted  |
 
-Four Edge Functions are needed: `reserve-upload`, `confirm-upload`, `my-media` and `media-cleanup`. Building one ZIP in an Edge Function is not realistic, because hosted functions [are limited](https://supabase.com/docs/guides/functions/limits) to 256 MB of memory and 2 seconds of CPU time. Test browser downloads before promising a ZIP.
+Cleanup needs one more Edge Function, `media-cleanup`. Building a ZIP in an Edge Function is not realistic, because hosted functions [are limited](https://supabase.com/docs/guides/functions/limits) to 256 MB of memory and 2 seconds of CPU time.
 
 | `reserve_upload` check, in order            | Error code              |
 | ------------------------------------------- | ----------------------- |
@@ -357,21 +380,20 @@ Each step is one ticket with its functions, tests and README update.
 2. Types, packages and the audit log. **Committed:** `20261220100922_create_packages.sql`
 3. Booking requests, events, purchases, event storage and upgrades. **Committed:** `20261220101804_create_events.sql`, `20261220104223_events_business_rules.sql` and `20261220110221_record_event_replacements.sql`
 4. Guests and wishes: invitation, joining, guest session and sending wishes. **Committed:** `20261220104539_create_guests_and_wishes.sql`
-5. Media, Storage buckets and Edge Functions. The database part is drafted.
-6. Retention and cleanup jobs. The database part is drafted. **Must be live before the first paid event's retention ends.**
+5. Done: photos, their Storage bucket and the `guest-media` function. Videos are drafted.
+6. Deleting media, and retention and cleanup jobs. The database part is drafted. **Must be live before the first paid event's retention ends.**
 
 The remaining steps add tables and functions, and extend the list of audit actions. Delete the drafts once everything has moved.
 
 ## Verification
 
-**Implemented tables:** 55 integration tests pass on the local Supabase stack, using real sign-ins and the API: 19 for events, 12 for guests and wishes, 9 for packages, 10 for customers and 5 for profiles. They cover access for each role, package edits after a sale, duplicate and simultaneous bookings, upgrades, and audit records. Commands are in [README.md](README.md).
+**Implemented tables:** 66 integration tests pass on the local Supabase stack, using real sign-ins and the API: 19 for events, 12 for guests and wishes, 11 for photos with real files in Storage, 9 for packages, 10 for customers and 5 for profiles. They cover access for each role, package edits after a sale, duplicate and simultaneous bookings, upgrades, and audit records. Commands are in [README.md](README.md).
 
-**Draft for media:** it still loads on top of the current migrations, but its behaviour was last tested before the guest module was built. At that time, 146 checks passed on a scratch PostgreSQL 17, on top of the real migrations, with simplified stand-ins for Supabase Auth and Storage. They covered simultaneous joins and uploads, storage limits, retries, deadlines and cleanup. **That script is not in the repository.** Write these cases as integration tests when each draft becomes a migration.
+**Draft for videos, deletion and cleanup:** it still loads on top of the current migrations, but its behaviour was last tested before the guest module was built. At that time, 146 checks passed on a scratch PostgreSQL 17, on top of the real migrations, with simplified stand-ins for Supabase Auth and Storage. They covered simultaneous joins and uploads, storage limits, retries, deadlines and cleanup. **That script is not in the repository.** Write these cases as integration tests when each draft becomes a migration.
 
 **Still to test:**
 
-- Media access through the real API and Storage policies.
-- Signed URLs: expiry, overwriting, and files larger than declared or disguised.
+- Signed URLs after they expire.
 - An Admin upgrading an event while the couple publishes it.
 - Cleanup when Storage fails halfway.
 - iPhone and Android: filters, HEIC photos, video recording and playback, and large uploads on weak mobile data.

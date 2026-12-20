@@ -59,6 +59,9 @@ test('local guests and wishes', async (t) => {
       language: 'ms',
       contributions_end_on: dateFromToday(33),
       accepts_wishes: true,
+      accepts_camera: false,
+      accepts_gallery: false,
+      photo_filters: ['original', 'cinema'],
     });
   });
 
@@ -72,6 +75,7 @@ test('local guests and wishes', async (t) => {
       event_slug: slug,
       guest_name: 'Aina',
       wishes_sent: 0,
+      photos_shared: 0,
       session_ends_on: dateFromToday(44),
     });
 
