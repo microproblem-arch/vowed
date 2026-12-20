@@ -1,6 +1,6 @@
 # Vowed staging deployment
 
-**20 December 2026. Status: the database and functions are on `vowed-staging`. The website is not deployed yet.** Steps 1 and 2 are done. Steps 3 to 6 are open.
+**20 December 2026. Status: the database, functions and website are on `vowed-staging`,** at https://vowed-staging.pages.dev. The domain `vowed.duadara.com` still shows the demo.
 
 ## What is live today
 
@@ -33,25 +33,24 @@ The app needs **no environment variables** in Cloudflare. The staging URL and pu
 
 In the new project, turn off preview deployments for other branches. A Pages project serves Angular routes after a refresh without extra settings.
 
-## Next release: customer accounts
+## Customer accounts release (20 December 2026)
 
-Prepared and tested locally, not deployed. Release the three parts from the same commit, in this order. The current website keeps working after each step.
+Commit `6e651c3`: migration `20261220135705`, the functions `create-customer` and `resend-invitation`, and the website at https://vowed-staging.pages.dev.
+
+The Pages project `vowed-staging` is not connected to Git, so pushing `staging` does not deploy it. From a clean checkout of `staging`:
 
 ```bash
-npx supabase db push --remote --dry-run   # must list only 20261220135705_customer_account_lifecycle.sql
-npx supabase db push --remote
-npx supabase functions deploy create-customer resend-invitation --remote --use-api
+npm run build:staging
+npx wrangler pages deploy dist/vowed/browser --project-name vowed-staging --branch staging
 ```
 
-Then update the branch `staging` to deploy the website. Between the last two steps, creating a customer shows "needs follow-up" even when the email was sent.
-
-Afterwards, check on staging:
+Status, resending, activation, deactivation and deletion were checked in the hosted database, in a transaction that was rolled back. Still to check with an Admin login and a real inbox:
 
 - [ ] Existing customers show **Invitation sent** or **Activation unknown**.
 - [ ] A new customer shows **Invitation sent**, and **Activated** after saving a password.
 - [ ] Resending works after 5 minutes, and the old link stops working.
 - [ ] A deactivated customer cannot log in, and can after reactivation.
-- [ ] `resend-invitation` answers a `POST` of `{}` with `401`.
+- [ ] A customer without events or requests can be deleted.
 
 ## Steps
 
@@ -158,5 +157,5 @@ It must return two rows. A missing row means that the email is wrong or the user
 
 - There are no screens to book or publish an event, so real guest links must be created through the API or SQL.
 - Most Admin and Couple pages show sample data, labelled as such. Customers, account activation, guest pages and the Guest album are real.
-- There is no password recovery. Resending an invitation comes with the next release.
+- There is no password recovery. An Admin can resend an invitation.
 - Expired photos are hidden but not deleted.

@@ -15,7 +15,7 @@ Status labels used below:
 
 Snapshot from 20 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
 
-**Branch:** `vowed-customer-management`, based on `vowed-staging-deployment`. Earlier work was merged into `dev` in pull request #18, and the staging build is on the branch `staging`. The customer account changes are local and not deployed.
+**Branch:** `staging`. It includes the customer account changes from `vowed-customer-management`, which are deployed to staging but not merged into `dev`.
 
 | Commit    | Contents                                                        |
 | --------- | --------------------------------------------------------------- |
@@ -30,7 +30,7 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Customer accounts:** Admins can see the invitation status, resend invitations, and deactivate, reactivate or delete customers. The rules are in the [customer section](supabase/README.md#invitation-status). This awaits review.
 
-**Database:** ten migrations are applied locally. The hosted project `vowed-staging` has the first nine. It has an Admin and test customers. The local database has the three sample packages and no events.
+**Database:** all ten migrations are applied locally and on the hosted project `vowed-staging`. The local database has the three sample packages and no events.
 
 **Last test results**, on the local Supabase stack:
 
