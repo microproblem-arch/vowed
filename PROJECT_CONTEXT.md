@@ -36,7 +36,7 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 | Check                                                                                       | Result                    |
 | ------------------------------------------------------------------------------------------- | ------------------------- |
-| Customers, events, guests, media and profiles integration suites, with the customer changes | 64 of 64 passed           |
+| Customers, events, guests, media and profiles integration suites, with the customer changes | 68 of 68 passed           |
 | Packages integration suite, before the customer changes                                     | 9 of 9 passed             |
 | Customer management in headless Edge                                                        | 8 of 8 passed             |
 | Guest pages and couple albums in headless Edge, with a simulated camera                     | 16 of 16 scenarios passed |

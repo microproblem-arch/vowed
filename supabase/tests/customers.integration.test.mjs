@@ -55,6 +55,14 @@ async function readTokenHash(mailId) {
   return html.match(/token_hash=([^&"]+)/)[1];
 }
 
+const bookingRequest = (customerId) => ({
+  customer_id: customerId,
+  event_name: 'Nikah',
+  event_date: dateFromToday(60),
+  venue_name: 'Dewan Seri',
+  expected_attendance: 200,
+});
+
 test('local customer management', async (t) => {
   const { publishableKey, secretKey } = await readLocalKeys();
   const trusted = createClient(localUrl, secretKey, clientOptions);
@@ -680,6 +688,8 @@ test('local customer management', async (t) => {
     const customer = await account('deleted', 'COUPLE');
     assert.equal((await readCustomer(customer.id)).can_delete, true);
     const remove = () => rpc('delete_customer', { customer_id: customer.id }, admin.token);
+    const { data: own } = await customer.client.from('mst_profile').select('role');
+    assert.equal(own.length, 1);
     const response = await fetch(`${localUrl}/rest/v1/rpc/delete_customer`, {
       method: 'POST',
       headers: {
@@ -696,6 +706,16 @@ test('local customer management', async (t) => {
     assert.deepEqual(profile.data, []);
     assert.equal((await remove()).status, 404);
 
+    // The token issued before the deletion is still unexpired.
+    assert.deepEqual((await customer.client.from('mst_profile').select('role')).data, []);
+    assert.deepEqual((await customer.client.from('mst_event').select('id')).data, []);
+    const request = await customer.client
+      .from('trn_booking_request')
+      .insert(bookingRequest(customer.id));
+    assert.equal(request.error?.code, '42501');
+    assert.ok((await customer.client.auth.getUser()).error);
+    assert.equal((await resend(couple.id, customer.token)).status, 401);
+
     const [entry, ...others] = await historyOf(customer.id);
     assert.deepEqual(others, []);
     assert.equal(entry.action, 'customer_deleted');
@@ -705,17 +725,14 @@ test('local customer management', async (t) => {
 });
 
 test('customers with business records cannot be deleted', async (t) => {
-  const { admin, couple, otherCouple, book } = await createEventFixtures(t, 'customer-records');
+  const { admin, couple, otherCouple, book, bookingFor, signInAs, trusted } =
+    await createEventFixtures(t, 'customer-records');
   const remove = (id) => admin.client.rpc('delete_customer', { customer_id: id });
 
   const eventId = await book(couple);
-  const request = await otherCouple.client.from('trn_booking_request').insert({
-    customer_id: otherCouple.id,
-    event_name: 'Nikah',
-    event_date: dateFromToday(60),
-    venue_name: 'Dewan Seri',
-    expected_attendance: 200,
-  });
+  const request = await otherCouple.client
+    .from('trn_booking_request')
+    .insert(bookingRequest(otherCouple.id));
   assert.equal(request.error, null);
 
   for (const { id } of [couple, otherCouple]) {
@@ -724,12 +741,78 @@ test('customers with business records cannot be deleted', async (t) => {
     assert.equal(error.details, 'CUSTOMER_HAS_RECORDS');
     const { data } = await admin.client.rpc('get_customer', { customer_id: id });
     assert.equal(data[0].can_delete, false);
+    // The database also refuses when someone deletes the login in the dashboard or the Admin API.
+    assert.notEqual((await trusted.auth.admin.deleteUser(id)).error, null);
+    assert.equal((await trusted.auth.admin.getUserById(id)).error, null);
   }
   const purchases = await admin.client
     .from('trn_event_purchase')
     .select('id')
     .eq('event_id', eventId);
   assert.equal(purchases.data.length, 1);
+
+  await t.test('a deletion waits for a booking request that is still being saved', async () => {
+    const customer = await signInAs('COUPLE', 'racing');
+    const { event_name, event_date, venue_name } = bookingRequest(customer.id);
+    const saving = changeLocalDatabase([
+      `insert into public.trn_booking_request
+         (customer_id, event_name, event_date, venue_name, expected_attendance)
+       values ('${customer.id}', '${event_name}', '${event_date}', '${venue_name}', 200)`,
+      'perform pg_sleep(5)',
+    ]);
+    let isWaiting = false;
+    for (let attempt = 0; attempt < 10 && !isWaiting; attempt++) {
+      const rows = await queryLocalDatabase(
+        "select 1 from pg_stat_activity where wait_event = 'PgSleep' and query like '%" +
+          customer.id +
+          "%'",
+      );
+      isWaiting = rows.length > 0;
+    }
+    assert.ok(isWaiting, 'The request must be unsaved when the deletion starts');
+
+    const { error } = await remove(customer.id);
+    await saving;
+    assert.equal(error?.details, 'CUSTOMER_HAS_RECORDS');
+  });
+
+  await t.test('booking and deleting at the same moment never loses the event', async () => {
+    for (let round = 0; round < 5; round++) {
+      const customer = await signInAs('COUPLE', `both-${round}`);
+      const [booking, deletion] = await Promise.all([
+        admin.client.rpc('create_booking', bookingFor(customer)),
+        remove(customer.id),
+      ]);
+      const codes = [booking.error?.details, deletion.error?.details];
+      assert.ok(
+        codes[0] === 'CUSTOMER_NOT_FOUND'
+          ? codes[1] === undefined
+          : codes[0] === undefined && codes[1] === 'CUSTOMER_HAS_RECORDS',
+        `Unexpected outcome: ${codes}`,
+      );
+    }
+  });
+
+  await t.test('a ban from this app and one from the Auth Admin API mean the same', async () => {
+    const customer = await signInAs('COUPLE', 'banned');
+    const setActive = (active) =>
+      admin.client.rpc('set_customer_active', { customer_id: customer.id, active });
+    const bannedUntil = async () =>
+      (await trusted.auth.admin.getUserById(customer.id)).data.user.banned_until;
+
+    await trusted.auth.admin.updateUserById(customer.id, { ban_duration: '24h' });
+    const { data } = await admin.client.rpc('get_customer', { customer_id: customer.id });
+    assert.equal(data[0].is_active, false);
+    assert.equal((await setActive(true)).error, null);
+    assert.equal(await bannedUntil(), undefined);
+
+    assert.equal((await setActive(false)).error, null);
+    assert.ok(Date.parse(await bannedUntil()) > Date.now());
+    const lifted = await trusted.auth.admin.updateUserById(customer.id, { ban_duration: 'none' });
+    assert.equal(lifted.error, null);
+    const after = await admin.client.rpc('get_customer', { customer_id: customer.id });
+    assert.equal(after.data[0].is_active, true);
+  });
 
   // Deactivating is the alternative, and it keeps the event but ends the couple's access to it.
   const readEvent = () => couple.client.from('mst_event').select('id').eq('id', eventId);

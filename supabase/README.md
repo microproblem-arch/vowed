@@ -147,14 +147,29 @@ Local invitations are delivered to Mailpit at `http://127.0.0.1:54324`. [Supabas
 - **Activation** is recorded by a trigger on `auth.users` when the password changes after the email was confirmed. Opening or using the link is not enough. Setting a password for a confirmed customer with the Admin API also counts.
 - **Existing accounts:** the migration marks an account as `SENT` only when Auth recorded an invitation that was never used. The others stay `UNKNOWN`.
 - **Resending** is refused for activated and deactivated customers, within 5 minutes of the last request, and for `UNKNOWN` customers with a confirmed email, because they may already have a password. Auth's own hourly email limit also applies. The new link replaces the old one.
-- **An `UNKNOWN` customer who cannot log in** has no resend button. If they have no events or requests, delete the customer and create them again. Otherwise an operator must set a password for them, until password recovery exists.
+- **An `UNKNOWN` customer who cannot log in** has no resend button. If they have no events or requests, delete the customer and create them again. Customers with records wait for password recovery. Do not set a password for them by hand.
 - **Unfinished activation:** Auth does not invite a confirmed user. For a customer who used the link but saved no password, `start_invitation_resend` makes the email unconfirmed again and ends that session.
 
 ### Deactivation and deletion
 
 - **Deactivation** sets `auth.users.banned_until`, which is the only record of it. Auth then refuses sign-in and refresh, and the customer's sessions are deleted. Access tokens last up to an hour, so row policies also block deactivated accounts from profiles, events, requests, guests, wishes and photos. `publish_event` and `withdraw_booking_request` check the account themselves. Events stay online for guests.
 - **Deletion** is allowed only without events and booking requests. It removes the Auth user and profile and writes the history in one transaction, so it cannot stop halfway. The history keeps the customer ID, name, creation date and last invitation status, but not the email.
-- These functions change `auth.users` directly, so each change and its history entry succeed or fail together. Run the customer tests after a Supabase Auth upgrade.
+
+### Dependencies on Supabase Auth internals
+
+Creating users and sending invitations use the supported Admin API. These parts work on the `auth` schema directly:
+
+| Dependency                                                                                  | Why not the Admin API                                                                              |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Trigger on `auth.users.encrypted_password`, which also reads `email_confirmed_at`           | Auth has no event for a saved password. Without it, activation would depend on the browser         |
+| `start_invitation_resend` clears `email_confirmed_at`                                       | The API can confirm an email but not undo it, and it does not invite confirmed users               |
+| `set_customer_active` writes `banned_until` and deletes `auth.sessions`                     | The API writes the same column, but cannot end another user's sessions or save the history with it |
+| `delete_customer` deletes from `auth.users`                                                 | The API deletes the same row, but a booking could arrive between the check and the deletion        |
+| `vw_customer` and `is_account_active` read `email`, `email_confirmed_at` and `banned_until` | Row policies and lists cannot call an API                                                          |
+
+- If an Auth upgrade changes behaviour, activation, deactivation or deletion could stop working. The customer tests cover each row above and check that bans from the app and the Admin API mean the same, so run them before and after such an upgrade.
+- Business records do not depend on these functions. Foreign keys refuse to delete a login that has events, booking requests or confirmed purchases, also from the dashboard.
+- Photo links that the couple opened before being deactivated keep working for up to an hour, like any [view link](DATABASE_DESIGN.md#7-security-and-data-integrity).
 
 ### Account activation
 

@@ -62,7 +62,8 @@ execute function public.record_customer_activation();
 -- 2. Deactivated accounts ----------------------------------------------------------------------------
 
 -- Auth refuses sign-in and session refresh while banned_until is in the future. An access token that was
--- already issued stays valid for up to an hour, so the row policies below also check the account.
+-- already issued stays valid for up to an hour, so the row policies below also check the account. The
+-- token of a deleted account is refused as well.
 create function public.is_account_active()
 returns boolean
 language sql
@@ -70,9 +71,10 @@ stable
 security definer
 set search_path = ''
 as $$
-    select not exists (
+    select exists (
         select 1 from auth.users as auth_user
-        where auth_user.id = (select auth.uid()) and auth_user.banned_until > now()
+        where auth_user.id = (select auth.uid())
+            and coalesce(auth_user.banned_until <= now(), true)
     );
 $$;
 
@@ -170,6 +172,12 @@ alter table public.aud_activity_log
             'customer_deactivated', 'customer_reactivated', 'customer_deleted'
         )
     );
+
+-- Deleting a login anywhere, also in the dashboard or through the Admin API, must not remove requests.
+alter table public.trn_booking_request
+    drop constraint trn_booking_request_customer_id_fkey,
+    add constraint trn_booking_request_customer_id_fkey
+        foreign key (customer_id) references public.mst_profile (user_id) on delete restrict;
 
 -- What an Admin sees of a customer, and which actions are allowed. The functions below enforce the same
 -- values. It has no grants, because it reads auth.users.
@@ -341,6 +349,8 @@ end;
 $$;
 
 -- Deactivating also ends the customer's sessions. Their events and guests are not affected.
+-- This writes the column that the Auth Admin API writes for a ban. The API cannot end another user's
+-- sessions, and it could not save the history in the same transaction.
 create function public.set_customer_active(customer_id uuid, active boolean)
 returns setof public.vw_customer
 language plpgsql
@@ -375,6 +385,7 @@ end;
 $$;
 
 -- Writes the history and removes the login and profile in one transaction, so it cannot stop halfway.
+-- With the Auth Admin API, a booking could arrive between the check and the deletion.
 create function public.delete_customer(customer_id uuid)
 returns void
 language plpgsql

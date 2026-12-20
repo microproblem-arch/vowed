@@ -36,6 +36,7 @@ export async function createEventFixtures(t, suite) {
     // Events, purchases and history cannot be deleted through the API, so fixtures are removed here.
     const events = `(select id from public.mst_event where package_name like '%${runId}')`;
     const packages = `(select id from public.cfg_package where name like '%${runId}')`;
+    const users = userIds.map((id) => `'${id}'`).join();
     const files = await queryLocalDatabase(
       `select name from storage.objects where bucket_id = 'event-photo'
          and (storage.foldername(name))[1] in (select event.id::text from ${events} as event)`,
@@ -47,15 +48,15 @@ export async function createEventFixtures(t, suite) {
     await changeLocalDatabase([
       `delete from public.trn_media where event_id in ${events}`,
       `delete from public.aud_activity_log where event_id in ${events} or package_id in ${packages}
-         or customer_id in (${userIds.map((id) => `'${id}'`).join()})`,
+         or customer_id in (${users})`,
       `delete from public.trn_event_purchase where event_id in ${events}`,
       `delete from public.cfg_event_storage where event_id in ${events}`,
       `delete from public.mst_event where id in ${events}`,
-      `delete from public.trn_booking_request where package_id in ${packages}`,
+      `delete from public.trn_booking_request where package_id in ${packages} or customer_id in (${users})`,
       `delete from public.cfg_package where id in ${packages}`,
     ]);
     const deletions = await Promise.all(userIds.map((id) => trusted.auth.admin.deleteUser(id)));
-    assert.ok(deletions.every(({ error }) => error === null));
+    assert.ok(deletions.every(({ error }) => !error || error.code === 'user_not_found'));
   });
 
   async function signInAs(role, label) {
