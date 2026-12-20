@@ -27,6 +27,8 @@ Use a second Pages project for staging. It keeps `main` and the demo untouched, 
 | Supabase          | None                  | `vowed-staging`                                |
 | Address           | `vowed-2q2.pages.dev` | `vowed.duadara.com`, once the move is approved |
 
+The app needs **no environment variables** in Cloudflare. The staging URL and publishable key are in [`environment.staging.ts`](src/environments/environment.staging.ts). Set only the build variable `NODE_VERSION` to `26`, the version used to develop and test. Never add a Supabase secret key to Cloudflare.
+
 In the new project, turn off preview deployments for other branches. A Pages project serves Angular routes after a refresh without extra settings.
 
 ## Steps
@@ -37,7 +39,7 @@ Do them in this order. The database, functions and website must come from the sa
 
 ```bash
 npx supabase login
-npx supabase link --project-ref <staging-project-ref>
+npx supabase link --project-ref ncrykbpjsjkurmjbkcuk
 npx supabase migration list --remote
 npx supabase db push --remote --dry-run
 ```
@@ -78,8 +80,8 @@ Create two confirmed users under **Authentication → Users**, then add their pr
 
 ### 5. Deploy the website
 
-1. Set the project URL and the `sb_publishable_` key in [`environment.staging.ts`](src/environments/environment.staging.ts). Both are public values. The build fails without them.
-2. Push the reviewed commit to a new branch, `staging`. Do not merge it into `main`.
+1. Done: the project URL and publishable key are set. Both are public values.
+2. Done: the branch `staging` exists. Do not merge it into `main`.
 3. Create the Pages project `vowed-staging` with the settings above, and test its `pages.dev` address.
 4. After approval, remove `vowed.duadara.com` from the project `vowed`, add it to `vowed-staging`, and change the `vowed` CNAME at Squarespace to the new `pages.dev` address. Expect a short interruption.
 5. Change the Site URL to `https://vowed.duadara.com`. Invitations sent earlier keep the old address.
