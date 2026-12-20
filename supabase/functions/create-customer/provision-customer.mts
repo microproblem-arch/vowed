@@ -63,7 +63,7 @@ export async function provisionCustomer(
     }
 
     const inserted = await client
-      .from('profiles')
+      .from('mst_profile')
       .insert({
         user_id: userId,
         full_name: customer.fullName,
@@ -76,7 +76,7 @@ export async function provisionCustomer(
     if (inserted.error || !profile) {
       // Confirm the profile is absent before deleting the new identity. The insert may have committed.
       const existing = await client
-        .from('profiles')
+        .from('mst_profile')
         .select('user_id, full_name, role, created_at')
         .eq('user_id', userId)
         .maybeSingle<Profile>();

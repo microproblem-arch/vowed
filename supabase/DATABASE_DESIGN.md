@@ -1,0 +1,350 @@
+# Vowed database design
+
+**Status on 20 December 2026**
+
+| Area                                                      | State                                                                                                          |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Profiles and packages                                     | Approved, committed and applied locally                                                                        |
+| Booking requests, events, purchases, storage and upgrades | **Conditionally approved.** Applied locally, committed as a checkpoint. Additional business rules await review |
+| Guests, wishes, media, retention and cleanup              | Draft only. No tables, Storage buckets or Edge Functions exist                                                 |
+
+Nothing is on staging or production. Branch, commits and test results are in [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md#current-state).
+
+- [`drafts/event_data_model.sql`](drafts/event_data_model.sql): the draft for guests, wishes, media and cleanup.
+- [`seed.sql`](seed.sql): Essential, Signature and Ultimate as development data.
+
+### Approved decisions
+
+- Guest capacity is advisory only.
+- Basic packages support photos only. Higher packages may include video.
+- Videos are limited to 30 seconds in every package. **The server does not check duration in the MVP.**
+- Guests can upload once an event is published, and couples can switch uploads off.
+- Photo quality is the same in every package.
+- Sold events keep their package values when a package changes.
+- Expired media is deleted after a 7-day grace period.
+- Paid upgrades are allowed, including after publishing. They only add entitlements, and earlier purchases stay unchanged.
+- Boomerang is a possible future feature.
+
+### Changes made during implementation
+
+- `cfg_business_setting` is removed. See [Unnecessary tables](#unnecessary-tables).
+- Photos and videos use separate Storage buckets, so an upload link for a photo cannot receive a video.
+- Admins read and change `cfg_package` directly, under a row policy, instead of through functions. A save function would need about 17 parameters, and the constraints already validate the data.
+- A trigger records package changes in `aud_activity_log`, so no change can skip it. The table starts with only what packages need, and the events migration extends it.
+- A package with video must also include the camera or gallery upload.
+- Feature and filter values use `snake_case`, such as `gallery_upload` and `golden_hour`. The frontend still uses `guestAlbum`, so it must change when it is connected.
+- Purchases are only ever added. Each keeps a copy of what the event included after it, so an upgrade does not erase what was originally bought. The planned function to replace a draft event's package is removed.
+- An upgrade keeps the better value of the current event and the new package, and combines their lists.
+- Admins read events, purchases and storage directly, under row policies, instead of through list functions.
+- An event gets its link when it is published, because the couple's names are not known at booking.
+- The audit log stores the event, the account and a reason. The customer and role are found through those.
+- `trn_media` has a `storage_key`, calculated from the event and media IDs.
+
+## 1. Entities and relationships
+
+```mermaid
+erDiagram
+    cfg_package ||--o{ mst_event : "current package of"
+    cfg_package ||--o{ trn_event_purchase : "sold in"
+    mst_profile ||--o{ trn_booking_request : sends
+    mst_profile ||--o{ mst_event : owns
+    trn_booking_request |o--o| mst_event : becomes
+    mst_event ||--|{ trn_event_purchase : "paid by"
+    mst_event ||--|| cfg_event_storage : "limited by"
+    mst_event ||--o{ mst_guest : "joined by"
+    mst_guest ||--o{ trn_media : uploads
+    mst_guest ||--o{ trn_wish : writes
+    mst_profile ||--o{ trn_event_purchase : "confirmed by"
+    cfg_package |o--o{ aud_activity_log : about
+    mst_event |o--o{ aud_activity_log : about
+```
+
+`mst_profile` extends `auth.users`, which Supabase manages. `aud_activity_log` also keeps the ID of the account that made a change, without a foreign key, so the history outlives the account. `mst_guest`, `trn_media` and `trn_wish` are drafts.
+
+### Naming
+
+| Prefix          | Used for                  | Tables                                                               |
+| --------------- | ------------------------- | -------------------------------------------------------------------- |
+| `cfg_`          | Settings an Admin changes | `cfg_package`, `cfg_event_storage`                                   |
+| `mst_`          | Core records              | `mst_profile`, `mst_event`, `mst_guest`                              |
+| `trn_`          | Activity                  | `trn_booking_request`, `trn_event_purchase`, `trn_media`, `trn_wish` |
+| `aud_`          | History                   | `aud_activity_log`                                                   |
+| `ref_`, `rbac_` | Not needed yet            | See [Unnecessary tables](#unnecessary-tables)                        |
+
+- **Two less obvious choices:** a package is `cfg_` because Admins configure it and edits never affect sold events. A guest is `mst_` because media and wishes belong to it.
+- **Primary keys** are `id`, with two exceptions. `mst_profile.user_id` and `cfg_event_storage.event_id` are the same value as the record they extend.
+- **Times** end in `_at` and dates in `_on`. Every table has `created_at`, except `cfg_event_storage`, which no screen needs it for.
+- **`updated_at` and `deleted_at` are left out.** The audit log records changes, and media deletion uses a status. No screen needs either column.
+- **Amounts** are whole sen and end in `_sen`. **Indexes and constraints** start with the table name.
+- **Functions, enum types, buckets and Supabase schemas** have no prefix.
+
+## 2. Tables
+
+### Required
+
+| Table                 | Why it exists                                                                          | Read by                                       |
+| --------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `mst_profile`         | Name and role of each Admin and couple. A customer is a profile with the `COUPLE` role | Own row                                       |
+| `cfg_package`         | What can be sold                                                                       | Admin, directly. Public fields via a function |
+| `trn_booking_request` | What a couple asked for, and the outcome                                               | Couple, Admin                                 |
+| `mst_event`           | Event, invitation, purchased package and lifecycle                                     | Couple, Admin                                 |
+| `trn_event_purchase`  | Each payment for an event                                                              | Admin                                         |
+| `cfg_event_storage`   | Storage ceiling and internal note. Separate because couples can read `mst_event`       | Admin                                         |
+| `mst_guest`           | Guest name and session, per event                                                      | Couple, without the token                     |
+| `trn_media`           | Photos and videos                                                                      | Couple                                        |
+| `trn_wish`            | Written wishes                                                                         | Couple                                        |
+| `aud_activity_log`    | Who changed what, when and why                                                         | Nobody through the API. Database owner only   |
+
+### Unnecessary tables
+
+| Table                                    | Why not                                                                                                                                                                                                                       |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rbac_role`, `rbac_permission`           | There are two fixed roles, held in one column. Add them when staff need different permissions                                                                                                                                 |
+| `mst_customer`                           | It would repeat `mst_profile`                                                                                                                                                                                                 |
+| `mst_invitation`                         | Each event has exactly one invitation, so its fields are on `mst_event`                                                                                                                                                       |
+| `ref_theme`, `ref_filter`, `ref_feature` | These are fixed lists that match frontend code. A new row would do nothing without a release                                                                                                                                  |
+| `cfg_package_feature`                    | Features are a short list on the package. Nothing needs to be stored per feature                                                                                                                                              |
+| `trn_guest_session`                      | One guest is one browser session. Sharing a session between devices is not planned                                                                                                                                            |
+| Separate photo and video tables          | Upload, storage, cleanup and access rules are the same                                                                                                                                                                        |
+| Storage usage totals                     | Calculated from `trn_media`, so they cannot become wrong                                                                                                                                                                      |
+| Media quality settings                   | Application configuration                                                                                                                                                                                                     |
+| `cfg_business_setting`                   | It would hold one row: a business name, WhatsApp number, support email and default language. These rarely change, so they belong in application configuration. Add the table if Dua Dara needs to edit them without a release |
+
+## 3. Columns
+
+### Required, where the reason is not obvious
+
+| Column                                                                                              | Reason                                                                                |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `mst_event`: `package_name`, `upload_days`, `retention_days`, `features`, `themes`, `photo_filters` | Copied at booking, so package edits cannot change a sold event                        |
+| `mst_event`: `uploads_end_on`, `retention_ends_on`                                                  | Calculated from the event date, so they are always correct                            |
+| `mst_event`: `uploads_enabled`, `wishes_enabled`                                                    | Switches for the couple during the upload period                                      |
+| `trn_event_purchase`: `package_name`, `entitlements`, `amount_sen`                                  | What was actually sold, even if the event or package later changes                    |
+| `trn_media`: `kind`, `storage_key`                                                                  | Calculated, so they always match the file type and IDs                                |
+| `trn_media`: `size_bytes`, `thumbnail_size_bytes`                                                   | Storage consumption                                                                   |
+| `trn_media`: `status`                                                                               | Needed for safe uploads and deletion. See [section 6](#6-media-lifecycle-and-storage) |
+| `mst_guest`: `token_hash`                                                                           | Identifies the guest without storing the secret                                       |
+
+### Removed or left out
+
+| Column                                                | Reason                                                                                                                                          |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Photo and video count limits                          | Storage is the limit                                                                                                                            |
+| `guest_capacity`                                      | Guests cost almost nothing to store, and a strict limit would turn away real guests at the wedding. Packages keep `recommended_for` as guidance |
+| File size, resolution, compression and video duration | Application configuration                                                                                                                       |
+| Storage warning threshold and enforcement mode        | One fixed rule: warn at 80%, stop at the ceiling                                                                                                |
+| Video duration and media dimensions on `trn_media`    | No screen needs them, and the browser's values cannot be trusted                                                                                |
+
+Promotional prices and badges could also be left out of the first release. They stay because the earlier package brief asked for them.
+
+## 4. Business rules and constraints
+
+| Rule                                                                            | Enforced by                                 | State                       |
+| ------------------------------------------------------------------------------- | ------------------------------------------- | --------------------------- |
+| Retention is longer than the upload period                                      | Constraint on packages and events           | Enforced                    |
+| A promotion needs a price, start and end, and must be cheaper                   | Constraints                                 | Enforced                    |
+| A package with video includes the camera or gallery upload                      | Constraint                                  | Enforced                    |
+| Only Admins change packages, and every change is recorded                       | Row policy and trigger                      | Enforced                    |
+| The chosen theme is in the purchased package                                    | Constraint                                  | Enforced                    |
+| A published event has names, time, venue, theme and welcome message             | Constraint                                  | Enforced                    |
+| A booking request and its event have the same customer                          | Foreign key                                 | Enforced                    |
+| Each event has one original package purchase                                    | Unique index                                | Enforced                    |
+| A booking sent twice creates one event                                          | `create_booking`                            | Enforced                    |
+| Upgrades are paid, only add entitlements, and leave earlier purchases unchanged | `upgrade_event`, constraint                 | Enforced                    |
+| Extensions and date changes need a reason                                       | Constraint                                  | Enforced                    |
+| A couple cannot change dates, package values or status                          | Column permissions                          | Enforced                    |
+| Sold packages, buyers, and Admins who confirmed a payment cannot be deleted     | Foreign keys                                | Enforced                    |
+| Media and wishes belong to a guest of the same event                            | Foreign key                                 | Drafted                     |
+| Guests contribute only during the upload period                                 | `join_event`, `reserve_upload`, `send_wish` | Drafted, except `send_wish` |
+| Package features, file types, file sizes and the storage ceiling                | `reserve_upload`, Storage buckets           | Drafted                     |
+| Filters apply only to camera photos                                             | Constraint                                  | Drafted                     |
+| Guests with media cannot be deleted                                             | Foreign key                                 | Drafted                     |
+| Events complete after retention, and media is deleted 7 days later              | Daily job                                   | Drafted                     |
+
+Rules for events are conditionally approved and may change after the review.
+
+- **Event states:** `draft` → `published` → `completed`. Publishing cannot be undone. Nothing sets `completed` until the cleanup job exists.
+- **Booking requests:** `submitted` becomes `booked`, `declined` or `withdrawn`.
+- **The event date** is changed only by an Admin, with a reason, because both periods count from it. Moving an event earlier also brings its end dates forward.
+
+## 5. Packages and event configuration
+
+| Set by     | What                                                                                 | Where                                       |
+| ---------- | ------------------------------------------------------------------------------------ | ------------------------------------------- |
+| Admin      | Price, upload days, retention days, features, themes, filters, storage, availability | `cfg_package`                               |
+| Booking    | A copy of the purchased values                                                       | `mst_event`, `cfg_event_storage`            |
+| Couple     | Invitation text, chosen theme, decoration, language, upload and wish switches        | `mst_event`                                 |
+| Developers | Media quality, file limits, abuse guards                                             | Application configuration and SQL functions |
+
+- **Sample packages** differ by video, themes, filters, upload period (3, 7 or 30 days), retention (14, 30 or 90 days) and storage (10, 30 or 60 GB). All values are placeholders.
+- **Availability:** `active` is public, `hidden` can still be assigned by an Admin, and `inactive` cannot be sold.
+- **Paid upgrades:** `upgrade_event` adds a purchase and raises the event's entitlements, before or after publishing.
+- **Free extensions:** `extend_event` gives one event more storage or time, with a reason. It is not a purchase.
+
+### Media settings
+
+| Setting                    | Photo                                        | Video                                        | Enforced by                |
+| -------------------------- | -------------------------------------------- | -------------------------------------------- | -------------------------- |
+| Stored type                | JPEG                                         | MP4, MOV, WebM                               | Browser, database, Storage |
+| Maximum size               | 5 MB                                         | 50 MB                                        | Browser, database, Storage |
+| Thumbnail                  | 200 KB                                       | 200 KB                                       | Browser, database          |
+| Resolution and compression | 2048 px, 80–85%, aiming for 300 KB to 1.5 MB | 1280 px, 4 Mbps when recording (about 15 MB) | Browser                    |
+| Duration                   | –                                            | 30 seconds                                   | Browser only               |
+
+Test these values on real phones before finalising them. The server's types and sizes are in `media_size_limit` and the bucket settings. A test must confirm the browser uses the same values.
+
+**Photo input:** guests may choose JPEG, PNG, WebP, HEIC or HEIF. The browser converts every photo to JPEG, so the server accepts only JPEG. Not every browser can read HEIC, so the photo processor needs a fallback or a clear error message.
+
+**Video duration:** a modified browser could send a longer video, but never one above 50 MB. Checking duration on the server needs a service that decodes every video. Add it only if the limit becomes mandatory.
+
+**Photo-only packages** are protected three times: `reserve_upload` rejects videos, the photo bucket accepts only JPEG up to 5 MB, and `confirm-upload` reads the file's first bytes to reject a disguised file.
+
+## 6. Media lifecycle and storage
+
+**Not built.** This section describes the approved plan and the draft. Today the database only stores the dates and the storage ceiling.
+
+### Event periods
+
+| Period                           | Guests                                         | Couple                                                    |
+| -------------------------------- | ---------------------------------------------- | --------------------------------------------------------- |
+| Published until `uploads_end_on` | Join, upload, send wishes, see their own media | Full album access                                         |
+| Until `retention_ends_on`        | See the invitation and their own media         | Full album access, including deleting                     |
+| Next 7 days                      | Nothing                                        | Nothing. An Admin can still extend the event              |
+| After that                       | Nothing                                        | Media is deleted. Event details, guests and wishes remain |
+
+- Both dates are included, in Malaysian time.
+- The upload period starts at publishing, so guests can share photos before the wedding. Couples can switch uploads off until they want them.
+- An upload reserved before the deadline may finish shortly after it.
+
+### Media states
+
+```mermaid
+stateDiagram-v2
+    [*] --> reserved: space is held
+    reserved --> uploaded: real files were checked
+    reserved --> deleting: rejected, or abandoned for 3 hours
+    uploaded --> deleting: deleted by the couple, or 7 days after retention
+    deleting --> [*]: files deleted, then the row
+```
+
+- **Rows are deleted after their files,** because the row is the only record of where the files are.
+- **Cleanup waits 3 hours after the reservation.** Signed upload URLs last 2 hours, so deleting sooner could let a late upload recreate a file.
+- **Large videos:** Supabase recommends [resumable uploads](https://supabase.com/docs/guides/storage/uploads/resumable-uploads) above 6 MB. They stay valid for up to 24 hours, so adopting them means a longer cleanup delay.
+
+### Storage ceiling
+
+- Usage is the total of every media row, including thumbnails, reserved space and files waiting for deletion.
+- The ceiling always applies, and an Admin can raise it at any time. Guests see only "album is full".
+- **"Unlimited photos" therefore needs the words "subject to fair use".** Anyone with the link can upload, so without a ceiling one person could run up the bill.
+- Before selling it, add an alert to the Admin at 80%. Nobody watches a dashboard during a wedding.
+
+Cost beyond the Supabase Pro plan's included 100 GB of [storage](https://supabase.com/docs/guides/storage/pricing) and 250 GB of [downloads](https://supabase.com/docs/guides/platform/manage-your-usage/egress), checked in December 2026:
+
+| Event                                                           | Storage used | 90 days of storage | One full download |
+| --------------------------------------------------------------- | ------------ | ------------------ | ----------------- |
+| 10,000 photos at 1 MB and 200 videos at 10 MB (estimated sizes) | 12 GB        | $0.77              | $1.08             |
+| Ultimate, filled to its sample ceiling                          | 60 GB        | $3.83              | $5.40             |
+
+## 7. Security and data integrity
+
+| Data                  | Guest                          | Couple                            | Admin                                                            |
+| --------------------- | ------------------------------ | --------------------------------- | ---------------------------------------------------------------- |
+| Event and invitation  | Published events, via function | Own: read, edit invitation fields | Read all. Change via functions                                   |
+| Storage and purchases | No                             | No                                | Read all. Change via functions, except the internal storage note |
+| Audit log             | No                             | No                                | No access through the API                                        |
+| Media and files       | Own, via signed URLs           | Own events until retention ends   | Totals only, never the files                                     |
+| Wishes                | Send only                      | Own events                        | Totals only                                                      |
+
+The guest, media and wish rows above, and the guest and upload points below, are drafts.
+
+- **Isolation:** every table has RLS enabled, and all default permissions are removed first. The server key can use only `mst_profile` and the functions granted to it.
+- **Roles** come only from `mst_profile`, never from the browser.
+- **Guest sessions:** the browser creates a 256-bit secret, and only its SHA-256 hash is stored. Clearing the browser creates a new guest.
+- **Links:** slugs end in a random suffix, so they cannot be guessed from names.
+- **Concurrent uploads:** `reserve_upload` locks the event's storage row, so one event's reservations are checked one at a time. Events do not block each other.
+- **Retries:** the browser chooses the media ID, so repeating a request does not create a second file.
+- **Real files are checked.** Signed URLs do not enforce the declared size, so `confirm_upload` rejects larger files.
+- **Abuse guards:** per guest, 20 unfinished uploads, 300 files and 30 videos per hour. Per event, 5,000 guests. Rejoining resets the guest guards, so the storage ceiling is the final protection. Add a CAPTCHA to joining if abuse appears.
+- **Location data:** processed photos lose it. Gallery videos may keep it, so tell guests or remove it.
+
+## 8. Main decisions and reasons
+
+1. **Copy package values onto the event.** Versioned packages would also protect sold events, but every read would need another join and Admins would see old versions.
+2. **Separate the upload and retention periods.** Couples get time to download a finished album, and "upload longer" becomes something to sell.
+3. **Limit storage, not photos or guests.** Storage is the real cost, and one clear limit is easier to explain.
+4. **Wait 7 days before deleting expired media.** Deletion is permanent, and the wait costs almost nothing.
+5. **Keep technical media settings out of the database.** One change then applies to every event.
+6. **Keep fixed lists as database types.** They prevent invalid values without extra tables.
+7. **Calculate usage instead of storing it.** On a development PC, a reservation took about 2 ms with 3,000 files in the event and 17 ms with 50,000.
+8. **Let couples delete media,** with an audit entry recording how many files were deleted.
+
+## Functions
+
+Errors use an HTTP status and a stable code in `details`. Admin functions call the existing `require_customer_admin()` and write to the audit log in the same transaction, except when declining a request. "Done" means applied locally. Parameters and errors are in [README.md](README.md#bookings-and-events).
+
+| Caller         | Function                                                                                                          | State    |
+| -------------- | ----------------------------------------------------------------------------------------------------------------- | -------- |
+| Public         | `list_public_packages`: no storage fields                                                                         | Done     |
+| Admin          | `create_booking`, `upgrade_event`, `extend_event`, `update_event_date`, `decline_booking_request`                 | Done     |
+| Admin          | `get_event_storage_report`: comes with media. Reopening an event during the 7-day grace period comes with cleanup | To build |
+| Couple         | `publish_event`: rejected after the upload period. `withdraw_booking_request`                                     | Done     |
+| Couple         | `delete_media`                                                                                                    | Drafted  |
+| Guest          | `get_invitation`, `get_guest_session`, `rename_guest`, `send_wish`: wishes follow the upload period               | To build |
+| Guest          | `join_event`                                                                                                      | Drafted  |
+| Edge Functions | `reserve_upload`, `confirm_upload`                                                                                | Drafted  |
+| Daily job      | `complete_expired_events`, `claim_media_for_deletion`, `finish_media_deletion`                                    | Drafted  |
+
+Four Edge Functions are needed: `reserve-upload`, `confirm-upload`, `my-media` and `media-cleanup`. Building one ZIP in an Edge Function is not realistic, because hosted functions [are limited](https://supabase.com/docs/guides/functions/limits) to 256 MB of memory and 2 seconds of CPU time. Test browser downloads before promising a ZIP.
+
+| `reserve_upload` check, in order            | Error code              |
+| ------------------------------------------- | ----------------------- |
+| Token valid and event open                  | `GUEST_SESSION_INVALID` |
+| Upload period                               | `UPLOAD_PERIOD_ENDED`   |
+| Uploads switched on                         | `UPLOADS_DISABLED`      |
+| File type                                   | `UNSUPPORTED_TYPE`      |
+| Source, video and filter are in the package | `NOT_IN_PACKAGE`        |
+| File size                                   | `FILE_TOO_LARGE`        |
+| Storage ceiling                             | `ALBUM_FULL`            |
+| Abuse guards                                | `TOO_MANY_UPLOADS`      |
+
+## Still open
+
+Events are conditionally approved. The additional business rules were not specified when this was written, so ask for them. These questions are also open:
+
+| Question                                                  | Current behaviour                    | Recommendation                                          |
+| --------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------- |
+| How does an Admin fix a booking with the wrong package?   | Only a better package can be applied | Agree on a rule for drafts, with a record of the change |
+| Can an event be cancelled?                                | No                                   | Agree on a rule, even without refunds                   |
+| May moving an event earlier shorten its end dates?        | Yes, with a reason                   | Keep                                                    |
+| May an Admin extend storage or time for free?             | Yes, with a reason                   | Keep                                                    |
+| Must an upgrade cost more than zero?                      | Yes                                  | Keep. Use an extension for free changes                 |
+| Is 14 days of retention enough on the smallest package?   | Sample value                         | Consider 30                                             |
+| How long are guest names and wishes kept after retention? | The draft keeps them                 | Agree on a period                                       |
+| Package prices, storage, periods and contents             | Sample values                        | Dua Dara to confirm                                     |
+
+## Migration sequence
+
+Each step is one ticket with its functions, tests and README update.
+
+1. Rename `profiles` to `mst_profile`. **Committed:** `20261220100051_rename_profiles_to_mst_profile.sql`
+2. Types, packages and the audit log. **Committed:** `20261220100922_create_packages.sql`
+3. Booking requests, events, purchases, event storage and upgrades. **Conditionally approved, committed as a checkpoint:** `20261220101804_create_events.sql`
+4. Guests and wishes: invitation, joining, guest session and sending wishes. Partly drafted.
+5. Media, Storage buckets and Edge Functions. The database part is drafted.
+6. Retention and cleanup jobs. The database part is drafted. **Must be live before the first paid event's retention ends.**
+
+The remaining steps add tables and functions, and extend the list of audit actions. Delete the drafts once everything has moved.
+
+## Verification
+
+**Implemented tables:** 37 integration tests pass on the local Supabase stack, using real sign-ins and the API: 13 for events, 9 for packages, 10 for customers and 5 for profiles. They cover access for each role, package edits after a sale, duplicate and simultaneous bookings, upgrades, and audit records. Commands are in [README.md](README.md).
+
+**Draft for guests and media:** 146 checks passed on a scratch PostgreSQL 17, on top of the real migrations, with simplified stand-ins for Supabase Auth and Storage. They covered simultaneous joins and uploads, storage limits, retries, deadlines and cleanup. **That script is not in the repository.** Write these cases as integration tests when each draft becomes a migration.
+
+**Still to test:**
+
+- Guest and media access through the real API and Storage policies.
+- Signed URLs: expiry, overwriting, and files larger than declared or disguised.
+- An Admin upgrading an event while the couple publishes it.
+- Cleanup when Storage fails halfway.
+- iPhone and Android: filters, HEIC photos, video recording and playback, and large uploads on weak mobile data.

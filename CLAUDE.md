@@ -1,4 +1,4 @@
-na# Vowed — Claude Code Instructions
+# Vowed — Claude Code Instructions
 
 @AGENTS.md
 
@@ -6,12 +6,14 @@ This file holds only Claude-specific guidance. Engineering rules, scope discipli
 
 ## Where to find context
 
-| Need                                             | Source                                     |
-| ------------------------------------------------ | ------------------------------------------ |
-| Product, users, requirements, decisions, roadmap | [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)   |
-| Routes, local setup, test and build commands     | [README.md](README.md)                     |
-| Database, migrations, Auth roles, API contracts  | [supabase/README.md](supabase/README.md)   |
-| Individual tickets and acceptance criteria       | Kaneo (ask for the ticket if not provided) |
+| Need                                                | Source                                                     |
+| --------------------------------------------------- | ---------------------------------------------------------- |
+| Current branch, open work, test results, next steps | [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md#current-state)     |
+| Product, users, requirements, decisions, roadmap    | [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)                   |
+| Routes, local setup, test and build commands        | [README.md](README.md)                                     |
+| Database, migrations, Auth roles, API contracts     | [supabase/README.md](supabase/README.md)                   |
+| Database design, naming, decisions, migration order | [supabase/DATABASE_DESIGN.md](supabase/DATABASE_DESIGN.md) |
+| Individual tickets and acceptance criteria          | Kaneo (ask for the ticket if not provided)                 |
 
 Read the relevant sources before implementing a ticket. If a ticket's requirements are not available, ask for them instead of inferring them.
 

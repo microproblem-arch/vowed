@@ -184,10 +184,23 @@ body {
 
 // Pre-blurred venue photo under an ivory veil, behind glass layouts. Safari on iOS ignores the
 // fixed attachment and scrolls it with the page.
+// The photo sits on its own fixed layer instead of `background-attachment: fixed`, which mobile
+// browsers repaint on every scroll frame.
 .vowed-backdrop {
+  background: var(--vowed-ivory);
+  isolation: isolate;
+  position: relative;
+}
+
+.vowed-backdrop::before {
   background:
     linear-gradient(var(--vowed-veil), var(--vowed-veil)),
-    var(--vowed-ivory) url('/images/vowed/venue-blur.webp') center / cover no-repeat fixed;
+    url('/images/vowed/venue-blur.webp') center / cover no-repeat;
+  content: '';
+  inset: 0;
+  pointer-events: none;
+  position: fixed;
+  z-index: -1;
 }
 
 // Frosted pane for surfaces over the backdrop. It relies on opacity, not blur.
@@ -202,6 +215,16 @@ body {
   -webkit-backdrop-filter: var(--vowed-glass-blur);
   backdrop-filter: var(--vowed-glass-blur);
   background: var(--vowed-glass-live);
+}
+
+// Phones skip the live blur: re-blurring content under sticky bars on every scroll frame makes
+// scrolling stutter, and the backdrop photo is already pre-blurred.
+@media (max-width: 47.99rem) {
+  .vw-chrome {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--vowed-glass);
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {
