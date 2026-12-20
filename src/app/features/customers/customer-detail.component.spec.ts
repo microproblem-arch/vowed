@@ -10,6 +10,13 @@ const customer: Customer = {
   email: 'aina@example.test',
   fullName: 'Aina & Hakim',
   createdAt: '2026-12-15T08:00:00Z',
+  isActive: true,
+  invitationStatus: 'ACTIVATED',
+  invitationSentAt: '2026-12-15T08:00:00Z',
+  activatedAt: '2026-12-15T09:00:00Z',
+  canResendInvitation: false,
+  resendAvailableAt: null,
+  canDelete: true,
 };
 
 describe('CustomerDetailComponent', () => {
@@ -17,7 +24,10 @@ describe('CustomerDetailComponent', () => {
   const updateCustomerName =
     vi.fn<(id: string, name: string) => Promise<CustomerResult<Customer>>>();
 
+  const deleteCustomer = vi.fn<(id: string) => Promise<CustomerResult<void>>>();
+
   beforeEach(() => {
+    deleteCustomer.mockReset();
     getCustomer.mockReset();
     updateCustomerName.mockReset();
     TestBed.configureTestingModule({
@@ -25,7 +35,7 @@ describe('CustomerDetailComponent', () => {
         provideRouter([
           { path: 'admin/customers/:customerId', component: CustomerDetailComponent },
         ]),
-        { provide: CustomerService, useValue: { getCustomer, updateCustomerName } },
+        { provide: CustomerService, useValue: { getCustomer, updateCustomerName, deleteCustomer } },
       ],
     });
   });
@@ -107,6 +117,24 @@ describe('CustomerDetailComponent', () => {
     expect(view.querySelector('#customer-edit-name-error')?.textContent).toContain(
       'Enter the customer’s full name',
     );
+  });
+
+  it('shows the saved status, and confirms a deletion', async () => {
+    getCustomer.mockResolvedValue({ ok: true, value: customer });
+    deleteCustomer.mockResolvedValue({ ok: true, value: undefined });
+    const { harness, view } = await open(`/admin/customers/${customer.userId}`);
+    expect(view.querySelector('app-status-chip')?.textContent).toContain('Activated');
+
+    for (const label of ['Delete customer', 'Delete permanently']) {
+      [...view.querySelectorAll('button')]
+        .find((button) => button.textContent?.trim() === label)!
+        .click();
+      await harness.fixture.whenStable();
+    }
+
+    expect(deleteCustomer).toHaveBeenCalledWith(customer.userId);
+    expect(view.querySelector('h1')?.textContent).toBe('Customer deleted');
+    expect(view.querySelector('app-customer-actions')).toBeNull();
   });
 
   it('offers login when the session has ended', async () => {

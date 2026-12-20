@@ -19,27 +19,26 @@
     <div
       #outcomeNotice
       class="notice"
-      [class.notice--attention]="outcome.invitationStatus === 'pending'"
+      [class.notice--attention]="outcome.invitationStatus !== 'SENT'"
       role="status"
       tabindex="-1"
     >
-      @if (outcome.invitationStatus === 'invited') {
+      @if (outcome.invitationStatus === 'SENT') {
         <h2>Customer created</h2>
         <p>
-          {{ outcome.customer.fullName }} was added and an invitation was requested for
-          {{ outcome.customer.email }}. Delivery is not tracked here, so check with the customer if
-          it does not arrive.
+          {{ outcome.fullName }} was added and an invitation was requested for {{ outcome.email }}.
+          Delivery is not tracked here, so check with the customer if it does not arrive.
         </p>
       } @else {
         <h2>Customer created. Invitation needs follow-up</h2>
         <p>
-          The account for {{ outcome.customer.fullName }} ({{ outcome.customer.email }}) was saved,
-          but sending the invitation could not be confirmed. Do not create this customer again. Ask
-          a technical operator to resend the invitation.
+          The account for {{ outcome.fullName }} ({{ outcome.email }}) was saved.
+          {{ invitationHelp[outcome.invitationStatus] }} Do not create this customer again. Resend
+          the invitation from the customer’s page.
         </p>
       }
       <div class="notice-actions">
-        <a class="text-link" [routerLink]="[outcome.customer.userId]">View customer</a>
+        <a class="text-link" [routerLink]="[outcome.userId]">View customer</a>
         <button class="text-link" type="button" (click)="creationOutcome.set(null)">Dismiss</button>
       </div>
     </div>
@@ -74,17 +73,20 @@
           <thead>
             <tr>
               <th scope="col">Customer</th>
+              <th scope="col">Status</th>
               <th scope="col">Created</th>
               <th scope="col"><span class="visually-hidden">Actions</span></th>
             </tr>
           </thead>
           <tbody>
             @for (customer of current.page.customers; track customer.userId) {
+              @let status = customerStatus(customer);
               <tr>
                 <td>
                   <span class="customer-name">{{ customer.fullName }}</span>
                   <span class="customer-email muted">{{ customer.email }}</span>
                 </td>
+                <td><app-status-chip [kind]="status.kind" [label]="status.label" /></td>
                 <td class="created">
                   <time [attr.datetime]="customer.createdAt">{{
                     customer.createdAt | date: 'd MMM y'

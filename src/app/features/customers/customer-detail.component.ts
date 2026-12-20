@@ -10,17 +10,26 @@ import {
 import { DatePipe } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { CUSTOMER_ERROR_MESSAGES } from './customer-feedback';
+import { StatusChipComponent } from '../../shared/ui/status-chip.component';
+import { CustomerActionsComponent } from './customer-actions.component';
+import { CUSTOMER_ERROR_MESSAGES, INVITATION_HELP, customerStatus } from './customer-feedback';
 import { customerNameMessage, customerNameValidator } from './customer-validation';
 import { CustomerService, type Customer, type CustomerError } from './customer.service';
 
 type DetailState =
   | { status: 'loading' }
   | { status: 'loaded'; customer: Customer }
+  | { status: 'deleted'; fullName: string }
   | { status: 'error'; error: CustomerError };
 
 @Component({
-  imports: [DatePipe, ReactiveFormsModule, RouterLink],
+  imports: [
+    CustomerActionsComponent,
+    DatePipe,
+    ReactiveFormsModule,
+    RouterLink,
+    StatusChipComponent,
+  ],
   templateUrl: './customer-detail.component.html',
   styleUrl: './customer-detail.component.scss',
 })
@@ -41,6 +50,8 @@ export class CustomerDetailComponent {
     validators: customerNameValidator,
   });
   protected readonly errorMessages = CUSTOMER_ERROR_MESSAGES;
+  protected readonly invitationHelp = INVITATION_HELP;
+  protected readonly customerStatus = customerStatus;
 
   constructor() {
     void this.load();

@@ -18,8 +18,14 @@
         }
       </div>
     </div>
+  } @else if (current.status === 'deleted') {
+    <h1 id="customer-title">Customer deleted</h1>
+    <div class="notice" role="status">
+      <p>{{ current.fullName }} was permanently deleted.</p>
+    </div>
   } @else {
     @let customer = current.customer;
+    @let accountStatus = customerStatus(customer);
     <h1 id="customer-title">{{ customer.fullName }}</h1>
     <a class="text-link" routerLink="bookings">Event bookings (sample)</a>
 
@@ -41,6 +47,35 @@
           <dt>Email address</dt>
           <dd>{{ customer.email }}</dd>
         </div>
+        <div>
+          <dt>Status</dt>
+          <dd>
+            <app-status-chip [kind]="accountStatus.kind" [label]="accountStatus.label" />
+            @if (customer.isActive) {
+              <p class="muted status-help">{{ invitationHelp[customer.invitationStatus] }}</p>
+            }
+          </dd>
+        </div>
+        @if (customer.invitationSentAt) {
+          <div>
+            <dt>Last invitation sent</dt>
+            <dd>
+              <time [attr.datetime]="customer.invitationSentAt">{{
+                customer.invitationSentAt | date: 'd MMM y, h:mm a'
+              }}</time>
+            </dd>
+          </div>
+        }
+        @if (customer.activatedAt) {
+          <div>
+            <dt>Activated</dt>
+            <dd>
+              <time [attr.datetime]="customer.activatedAt">{{
+                customer.activatedAt | date: 'd MMM y, h:mm a'
+              }}</time>
+            </dd>
+          </div>
+        }
         <div>
           <dt>Created</dt>
           <dd>
@@ -106,5 +141,11 @@
         </button>
       }
     </div>
+
+    <app-customer-actions
+      [customer]="customer"
+      (changed)="state.set({ status: 'loaded', customer: $event })"
+      (deleted)="state.set({ status: 'deleted', fullName: customer.fullName })"
+    />
   }
 </section>

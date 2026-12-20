@@ -17,6 +17,13 @@ const customer: Customer = {
   email: 'aina@example.test',
   fullName: 'Aina & Hakim',
   createdAt: '2026-12-15T08:00:00Z',
+  isActive: true,
+  invitationStatus: 'ACTIVATED',
+  invitationSentAt: '2026-12-15T08:00:00Z',
+  activatedAt: '2026-12-15T09:00:00Z',
+  canResendInvitation: false,
+  resendAvailableAt: null,
+  canDelete: true,
 };
 
 function page(customers: Customer[], hasNextPage = false): CustomerResult<CustomerPage> {
@@ -27,12 +34,9 @@ function created(invitationStatus: CreatedCustomer['invitationStatus']) {
   return {
     ok: true as const,
     value: {
-      customer: {
-        ...customer,
-        userId: 'new-id',
-        fullName: 'Nur & Adam',
-        email: 'nur@example.test',
-      },
+      userId: 'new-id',
+      fullName: 'Nur & Adam',
+      email: 'nur@example.test',
       invitationStatus,
     },
   };
@@ -101,6 +105,17 @@ describe('CustomerDirectoryComponent', () => {
     ).toBeTruthy();
   });
 
+  it.each([
+    [{ invitationStatus: 'FAILED' }, 'Invitation failed'],
+    [{ invitationStatus: 'SENT' }, 'Invitation sent'],
+    [{ invitationStatus: 'ACTIVATED', isActive: false }, 'Deactivated'],
+  ] as const)('shows the status of each customer', async (changes, label) => {
+    listCustomers.mockResolvedValue(page([{ ...customer, ...changes }]));
+    const { view } = await open();
+
+    expect(view.querySelector('app-status-chip')?.textContent).toContain(label);
+  });
+
   it('shows an empty state when there are no customers', async () => {
     listCustomers.mockResolvedValue(page([]));
     const { view } = await open();
@@ -155,7 +170,7 @@ describe('CustomerDirectoryComponent', () => {
 
   it('creates a customer, reports the accepted invitation and reloads the first page', async () => {
     listCustomers.mockResolvedValue(page([customer]));
-    createCustomer.mockResolvedValue(created('invited'));
+    createCustomer.mockResolvedValue(created('SENT'));
     const { harness, view } = await open();
 
     await fillAndSubmit(harness, view, { name: '  Nur & Adam ', email: ' NUR@Example.test ' });
@@ -171,19 +186,22 @@ describe('CustomerDirectoryComponent', () => {
     expect(listCustomers).toHaveBeenCalledTimes(2);
   });
 
-  it('reports a pending invitation as a created account that needs follow-up', async () => {
-    listCustomers.mockResolvedValue(page([customer]));
-    createCustomer.mockResolvedValue(created('pending'));
-    const { harness, view } = await open();
+  it.each(['PENDING', 'FAILED'] as const)(
+    'reports a %s invitation for follow-up',
+    async (status) => {
+      listCustomers.mockResolvedValue(page([customer]));
+      createCustomer.mockResolvedValue(created(status));
+      const { harness, view } = await open();
 
-    await fillAndSubmit(harness, view, { name: 'Nur & Adam', email: 'nur@example.test' });
+      await fillAndSubmit(harness, view, { name: 'Nur & Adam', email: 'nur@example.test' });
 
-    const outcome = view.querySelector('[role="status"]')!;
-    expect(outcome.textContent).toContain('Invitation needs follow-up');
-    expect(outcome.textContent).toContain('was saved');
-    expect(outcome.textContent).toContain('Do not create this customer again');
-    expect(view.querySelector('[role="alert"]')).toBeNull();
-  });
+      const outcome = view.querySelector('[role="status"]')!;
+      expect(outcome.textContent).toContain('Invitation needs follow-up');
+      expect(outcome.textContent).toContain('was saved');
+      expect(outcome.textContent).toContain('Do not create this customer again');
+      expect(view.querySelector('[role="alert"]')).toBeNull();
+    },
+  );
 
   it('keeps the form open and explains a duplicate email', async () => {
     listCustomers.mockResolvedValue(page([customer]));
@@ -257,7 +275,7 @@ describe('CustomerDirectoryComponent', () => {
     expect(view.querySelector('button[type="submit"]')?.textContent?.trim()).toBe(
       'Creating customer…',
     );
-    finish(created('invited'));
+    finish(created('SENT'));
     await harness.fixture.whenStable();
   });
 });

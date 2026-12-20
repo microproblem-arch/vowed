@@ -46,7 +46,8 @@ export async function createEventFixtures(t, suite) {
     }
     await changeLocalDatabase([
       `delete from public.trn_media where event_id in ${events}`,
-      `delete from public.aud_activity_log where event_id in ${events} or package_id in ${packages}`,
+      `delete from public.aud_activity_log where event_id in ${events} or package_id in ${packages}
+         or customer_id in (${userIds.map((id) => `'${id}'`).join()})`,
       `delete from public.trn_event_purchase where event_id in ${events}`,
       `delete from public.cfg_event_storage where event_id in ${events}`,
       `delete from public.mst_event where id in ${events}`,

@@ -43,6 +43,7 @@ Nothing is on staging or production. Branch, commits and test results are in [PR
 - An event gets its link when it is published, because the couple's names are not known at booking.
 - A published event keeps its deadlines in two columns when it moves earlier. Adding the lost days to `upload_days` would have inflated the entitlement each time the date moved.
 - A booking request can name a package, so an Admin can correct it before confirming the purchase. The couple may leave it empty.
+- Invitations have no table. An Admin needs only the current status, so it is on `mst_profile`. Whether a customer is deactivated is not copied there, because Auth already stores it.
 - The audit log stores the event, the account and a reason. The customer and role are found through those.
 - `trn_media` has a `storage_folder`, calculated from the event and media IDs. It holds the files `original` and `thumbnail`.
 - One Edge Function, `guest-media`, reserves, confirms and lists. Separate functions would repeat the same code.
@@ -73,13 +74,14 @@ erDiagram
 
 ### Naming
 
-| Prefix          | Used for                  | Tables                                                               |
-| --------------- | ------------------------- | -------------------------------------------------------------------- |
-| `cfg_`          | Settings an Admin changes | `cfg_package`, `cfg_event_storage`                                   |
-| `mst_`          | Core records              | `mst_profile`, `mst_event`, `mst_guest`                              |
-| `trn_`          | Activity                  | `trn_booking_request`, `trn_event_purchase`, `trn_media`, `trn_wish` |
-| `aud_`          | History                   | `aud_activity_log`                                                   |
-| `ref_`, `rbac_` | Not needed yet            | See [Unnecessary tables](#unnecessary-tables)                        |
+| Prefix          | Used for                               | Tables                                                               |
+| --------------- | -------------------------------------- | -------------------------------------------------------------------- |
+| `cfg_`          | Settings an Admin changes              | `cfg_package`, `cfg_event_storage`                                   |
+| `mst_`          | Core records                           | `mst_profile`, `mst_event`, `mst_guest`                              |
+| `trn_`          | Activity                               | `trn_booking_request`, `trn_event_purchase`, `trn_media`, `trn_wish` |
+| `aud_`          | History                                | `aud_activity_log`                                                   |
+| `vw_`           | Views, readable only through functions | `vw_customer`                                                        |
+| `ref_`, `rbac_` | Not needed yet                         | See [Unnecessary tables](#unnecessary-tables)                        |
 
 - **Two less obvious choices:** a package is `cfg_` because Admins configure it and edits never affect sold events. A guest is `mst_` because media and wishes belong to it.
 - **Primary keys** are `id`, with two exceptions. `mst_profile.user_id` and `cfg_event_storage.event_id` are the same value as the record they extend.
@@ -138,6 +140,8 @@ erDiagram
 | `trn_media`: `size_bytes`, `thumbnail_size_bytes`                                                   | Storage consumption                                                                   |
 | `trn_media`: `status`                                                                               | Needed for safe uploads and deletion. See [section 6](#6-media-lifecycle-and-storage) |
 | `mst_guest`: `token_hash`                                                                           | Identifies the guest without storing the secret                                       |
+| `mst_profile`: `invitation_status`, `invitation_attempted_at`, `invitation_sent_at`, `activated_at` | Shows Admins where each customer is, and limits resending                             |
+| `aud_activity_log`: `customer_id`                                                                   | The customer an entry is about. No foreign key, so it outlives a deleted customer     |
 
 ### Removed or left out
 
@@ -338,6 +342,7 @@ Errors use an HTTP status and a stable code in `details`. Admin functions call t
 
 | Caller                      | Function                                                                                                                                     | State    |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Admin                       | `list_customers`, `get_customer`, `update_customer`, `start_invitation_resend`, `set_customer_active`, `delete_customer`                     | Done     |
 | Public                      | `list_public_packages`: no storage fields                                                                                                    | Done     |
 | Admin                       | `create_booking`, `upgrade_event`, `extend_event`, `update_event_date`, `cancel_event`, `correct_request_package`, `decline_booking_request` | Done     |
 | Admin                       | `get_event_storage_report`: comes with media. Reopening an event during the 7-day grace period comes with cleanup                            | To build |
@@ -387,7 +392,7 @@ The remaining steps add tables and functions, and extend the list of audit actio
 
 ## Verification
 
-**Implemented tables:** 66 integration tests pass on the local Supabase stack, using real sign-ins and the API: 19 for events, 12 for guests and wishes, 11 for photos with real files in Storage, 9 for packages, 10 for customers and 5 for profiles. They cover access for each role, package edits after a sale, duplicate and simultaneous bookings, upgrades, and audit records. Commands are in [README.md](README.md).
+**Implemented tables:** 73 integration tests pass on the local Supabase stack, using real sign-ins and the API: 19 for events, 12 for guests and wishes, 11 for photos with real files in Storage, 9 for packages, 17 for customers and 5 for profiles. They cover access for each role, package edits after a sale, duplicate and simultaneous bookings, upgrades, and audit records. Commands are in [README.md](README.md).
 
 **Draft for videos, deletion and cleanup:** it still loads on top of the current migrations, but its behaviour was last tested before the guest module was built. At that time, 146 checks passed on a scratch PostgreSQL 17, on top of the real migrations, with simplified stand-ins for Supabase Auth and Storage. They covered simultaneous joins and uploads, storage limits, retries, deadlines and cleanup. **That script is not in the repository.** Write these cases as integration tests when each draft becomes a migration.
 

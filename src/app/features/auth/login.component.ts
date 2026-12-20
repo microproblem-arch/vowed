@@ -50,6 +50,9 @@ export class LoginComponent {
         case 'invalid-credentials':
           this.error.set('Check your email and password and try again.');
           break;
+        case 'deactivated':
+          this.error.set('This account is deactivated. Contact Vowed for help.');
+          break;
         case 'denied':
           this.error.set('This account does not have portal access.');
           break;

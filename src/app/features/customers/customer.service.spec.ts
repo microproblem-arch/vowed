@@ -10,6 +10,13 @@ function customerRow(index: number) {
     email: `couple${index}@example.test`,
     full_name: `Couple ${index}`,
     created_at: '2026-12-15T08:00:00Z',
+    is_active: true,
+    invitation_status: 'SENT',
+    invitation_sent_at: '2026-12-15T08:00:00Z',
+    activated_at: null,
+    can_resend_invitation: true,
+    resend_available_at: '2026-12-15T08:05:00Z',
+    can_delete: true,
   };
 }
 
@@ -50,6 +57,13 @@ describe('CustomerService', () => {
             email: row.email,
             fullName: row.full_name,
             createdAt: row.created_at,
+            isActive: true,
+            invitationStatus: 'SENT',
+            invitationSentAt: row.invitation_sent_at,
+            activatedAt: null,
+            canResendInvitation: true,
+            resendAvailableAt: row.resend_available_at,
+            canDelete: true,
           })),
           hasNextPage: true,
         },
@@ -123,8 +137,58 @@ describe('CustomerService', () => {
     });
   });
 
+  describe('account actions', () => {
+    const id = customerRow(1).user_id;
+
+    it('returns the outcome of a resent invitation', async () => {
+      invoke.mockResolvedValue({ data: { invitation_status: 'FAILED' }, error: null });
+
+      await expect(service.resendInvitation(id)).resolves.toEqual({ ok: true, value: 'FAILED' });
+      expect(invoke).toHaveBeenCalledWith('resend-invitation', { body: { customer_id: id } });
+    });
+
+    it.each([
+      [409, 'INVITATION_NOT_ALLOWED', 'resend-not-allowed'],
+      [429, 'INVITATION_TOO_SOON', 'resend-too-soon'],
+      [404, 'CUSTOMER_NOT_FOUND', 'not-found'],
+      [403, 'FORBIDDEN', 'forbidden'],
+      [504, undefined, 'resend-unknown'],
+    ] as const)('maps a resend HTTP %s %s to %s', async (status, code, kind) => {
+      invoke.mockResolvedValue({ data: null, error: functionError(status, { code }) });
+
+      await expect(service.resendInvitation(id)).resolves.toEqual({ ok: false, error: { kind } });
+    });
+
+    it('returns the updated customer when the account is deactivated', async () => {
+      rpc.mockResolvedValue({
+        data: [{ ...customerRow(1), is_active: false }],
+        error: null,
+        status: 200,
+      });
+
+      const result = await service.setCustomerActive(id, false);
+
+      expect(rpc).toHaveBeenCalledWith('set_customer_active', { customer_id: id, active: false });
+      expect(result.ok && result.value.isActive).toBe(false);
+    });
+
+    it('explains that a customer with records cannot be deleted', async () => {
+      rpc.mockResolvedValueOnce({ data: null, error: null, status: 204 }).mockResolvedValueOnce({
+        data: null,
+        error: { code: 'PT409' },
+        status: 409,
+      });
+
+      await expect(service.deleteCustomer(id)).resolves.toEqual({ ok: true, value: undefined });
+      await expect(service.deleteCustomer(id)).resolves.toEqual({
+        ok: false,
+        error: { kind: 'has-records' },
+      });
+    });
+  });
+
   describe('createCustomer', () => {
-    it.each(['invited', 'pending'] as const)(
+    it.each(['SENT', 'FAILED', 'PENDING'] as const)(
       'returns the created customer with the %s invitation outcome',
       async (invitationStatus) => {
         invoke.mockResolvedValue({
@@ -141,7 +205,7 @@ describe('CustomerService', () => {
           body: { email: 'couple1@example.test', full_name: 'Couple 1' },
         });
         expect(result.ok && result.value.invitationStatus).toBe(invitationStatus);
-        expect(result.ok && result.value.customer.userId).toBe(customerRow(1).user_id);
+        expect(result.ok && result.value.userId).toBe(customerRow(1).user_id);
       },
     );
 

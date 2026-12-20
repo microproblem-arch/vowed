@@ -33,6 +33,26 @@ The app needs **no environment variables** in Cloudflare. The staging URL and pu
 
 In the new project, turn off preview deployments for other branches. A Pages project serves Angular routes after a refresh without extra settings.
 
+## Next release: customer accounts
+
+Prepared and tested locally, not deployed. Release the three parts from the same commit, in this order. The current website keeps working after each step.
+
+```bash
+npx supabase db push --remote --dry-run   # must list only 20261220135705_customer_account_lifecycle.sql
+npx supabase db push --remote
+npx supabase functions deploy create-customer resend-invitation --remote --use-api
+```
+
+Then update the branch `staging` to deploy the website. Between the last two steps, creating a customer shows "needs follow-up" even when the email was sent.
+
+Afterwards, check on staging:
+
+- [ ] Existing customers show **Invitation sent** or **Activation unknown**.
+- [ ] A new customer shows **Invitation sent**, and **Activated** after saving a password.
+- [ ] Resending works after 5 minutes, and the old link stops working.
+- [ ] A deactivated customer cannot log in, and can after reactivation.
+- [ ] `resend-invitation` answers a `POST` of `{}` with `401`.
+
 ## Steps
 
 Do them in this order. The database, functions and website must come from the same commit.
@@ -138,5 +158,5 @@ It must return two rows. A missing row means that the email is wrong or the user
 
 - There are no screens to book or publish an event, so real guest links must be created through the API or SQL.
 - Most Admin and Couple pages show sample data, labelled as such. Customers, account activation, guest pages and the Guest album are real.
-- There is no password recovery and no way to resend an invitation.
+- There is no password recovery. Resending an invitation comes with the next release.
 - Expired photos are hidden but not deleted.

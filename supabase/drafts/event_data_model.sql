@@ -31,6 +31,7 @@ alter table public.aud_activity_log
         action in (
             'package_created', 'package_updated', 'request_package_corrected', 'event_booked',
             'event_upgraded', 'event_extended', 'event_date_changed', 'event_published', 'event_cancelled',
+            'customer_deactivated', 'customer_reactivated', 'customer_deleted',
             'media_deleted', 'retention_ended'
         )
     );

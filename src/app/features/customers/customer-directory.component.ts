@@ -9,8 +9,9 @@ import {
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { StatusChipComponent } from '../../shared/ui/status-chip.component';
 import { CustomerCreateFormComponent } from './customer-create-form.component';
-import { CUSTOMER_ERROR_MESSAGES } from './customer-feedback';
+import { CUSTOMER_ERROR_MESSAGES, INVITATION_HELP, customerStatus } from './customer-feedback';
 import {
   CUSTOMER_PAGE_SIZE,
   CustomerService,
@@ -25,7 +26,7 @@ type DirectoryState =
   | { status: 'error'; error: CustomerError };
 
 @Component({
-  imports: [CustomerCreateFormComponent, DatePipe, RouterLink],
+  imports: [CustomerCreateFormComponent, DatePipe, RouterLink, StatusChipComponent],
   templateUrl: './customer-directory.component.html',
   styleUrl: './customer-directory.component.scss',
 })
@@ -40,6 +41,8 @@ export class CustomerDirectoryComponent {
   protected readonly creating = signal(false);
   protected readonly creationOutcome = signal<CreatedCustomer | null>(null);
   protected readonly errorMessages = CUSTOMER_ERROR_MESSAGES;
+  protected readonly invitationHelp = INVITATION_HELP;
+  protected readonly customerStatus = customerStatus;
 
   constructor() {
     void this.loadPage(0);

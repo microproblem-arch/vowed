@@ -36,6 +36,11 @@ dd {
   overflow-wrap: anywhere;
 }
 
+.status-help {
+  font-size: 13px;
+  margin-block-start: var(--space-2);
+}
+
 .edit-name {
   border-block-start: 1px solid rgb(48 59 45 / 0.08);
   display: grid;

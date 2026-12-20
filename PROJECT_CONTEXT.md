@@ -15,7 +15,7 @@ Status labels used below:
 
 Snapshot from 20 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
 
-**Branch:** `vowed-database-foundation`. The events checkpoint was pushed and merged into `dev` and `main` in pull requests #16 and #17. The later commits are local. It was renamed from `vowed-ui-integration`, which was merged into `dev` in pull request #15.
+**Branch:** `vowed-customer-management`, based on `vowed-staging-deployment`. Earlier work was merged into `dev` in pull request #18, and the staging build is on the branch `staging`. The customer account changes are local and not deployed.
 
 | Commit    | Contents                                                        |
 | --------- | --------------------------------------------------------------- |
@@ -28,17 +28,21 @@ Snapshot from 20 December 2026. Check it against `git status`, `git log` and `np
 
 The later commits link rebookings to cancelled events, connect the guest pages to the database, and add guest photos. The events rules, guest sessions and connected guest pages are **approved**. Guest photos await review.
 
-**Database:** all nine migrations are applied locally and on the hosted project `vowed-staging`, together with both Edge Functions. Staging has no users, packages or events yet. The local database has the three sample packages and no events.
+**Customer accounts:** Admins can see the invitation status, resend invitations, and deactivate, reactivate or delete customers. The rules are in the [customer section](supabase/README.md#invitation-status). This awaits review.
+
+**Database:** ten migrations are applied locally. The hosted project `vowed-staging` has the first nine. It has an Admin and test customers. The local database has the three sample packages and no events.
 
 **Last test results**, on the local Supabase stack:
 
-| Check                                                                                     | Result                    |
-| ----------------------------------------------------------------------------------------- | ------------------------- |
-| Events, guests, media, packages, customers and profiles integration suites                | 66 of 66 passed           |
-| Guest pages and couple albums in headless Edge, with a simulated camera                   | 16 of 16 scenarios passed |
-| Angular tests                                                                             | 227 of 227 passed         |
-| All nine migrations replayed on an empty database                                         | No differences            |
-| Browser check of sign-in, customer creation and activation, before the packages migration | 11 of 11 passed           |
+| Check                                                                                       | Result                    |
+| ------------------------------------------------------------------------------------------- | ------------------------- |
+| Customers, events, guests, media and profiles integration suites, with the customer changes | 64 of 64 passed           |
+| Packages integration suite, before the customer changes                                     | 9 of 9 passed             |
+| Customer management in headless Edge                                                        | 8 of 8 passed             |
+| Guest pages and couple albums in headless Edge, with a simulated camera                     | 16 of 16 scenarios passed |
+| Angular tests                                                                               | 245 of 245 passed         |
+| All ten migrations replayed on an empty database                                            | No differences            |
+| Browser check of sign-in, customer creation and activation, before the packages migration   | 11 of 11 passed           |
 
 **Next steps**
 
@@ -69,7 +73,7 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Database only, no screens:** booking an event with its package and storage (step 6), editing invitation details, and publishing (parts of steps 7 and 8).
 
-**Not yet built:** invitation resend, password recovery, videos, downloads, deleting media and the cleanup job.
+**Not yet built:** password recovery, videos, downloads, deleting media and the cleanup job.
 
 **Open decisions:** quotation, booking verification and payment procedures, and package pricing.
 
@@ -102,7 +106,7 @@ These form the current MVP planning baseline. Commercial constraints such as lim
 | ----- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | FR-01 | Public website, product introduction, demo and enquiries                                       | Partly implemented: homepage and guest demo; WhatsApp enquiry awaits the business number                               |
 | FR-02 | Admin and Couple authentication and authorisation                                              | Implemented: sign-in, logout, role-based access, invitation activation (VOW-10). Recovery not yet built                |
-| FR-03 | Customer account creation and management                                                       | Implemented: backend (VOW-8) and Admin interface (VOW-9)                                                               |
+| FR-03 | Customer account creation and management                                                       | Implemented: backend (VOW-8), Admin interface (VOW-9), invitation status, resending, deactivation and deletion         |
 | FR-04 | Event creation, configuration and lifecycle management                                         | Partly built: database only. No screens                                                                                |
 | FR-05 | Approved themes, typography and event-level language                                           | MVP baseline                                                                                                           |
 | FR-06 | Event storage allocation and monitoring                                                        | Partly built: allocation, and the limit on photo uploads. No usage report or monitoring                                |
@@ -225,7 +229,6 @@ Do not build these without explicit scope approval:
 - Shared guest gallery visibility.
 - Which packages include short videos. The sample data gives them to Signature and Ultimate.
 - Storage top-up pricing.
-- Invitation resend workflow.
 - Production email configuration.
 - Final theme designs and marketing content.
 - Quotation, booking verification and payment procedures.
@@ -252,11 +255,11 @@ Do not build these without explicit scope approval:
 
 - Select the hosted email provider before staging. Compare cost, delivery reliability and support for Auth emails. Hosted invitations and password recovery depend on it.
 - Deploy an initial HTTPS staging environment straight after camera and gallery integration. The browser camera needs a secure context, and guests use phones, so mobile testing cannot wait for final deployment.
-- Complete invitation resend and password recovery before client acceptance testing.
+- Complete password recovery before client acceptance testing.
 
 **Production hardening before launch:**
 
 - Invitation URL exposure: the activation token stays in the address bar and browser history until activation succeeds. Keep it out of logs and analytics.
 - `secure_password_change`: currently off, so any session holder can change the password without signing in again. Review it together with password recovery.
 - PKCE: consider moving the Auth client from the implicit flow to PKCE once invitations sent before VOW-10 are no longer in use.
-- Partial activation failures: an account whose invitation was accepted but whose password was not saved has no way back in once its session ends. Invitation resend or password recovery must cover this case.
+- Partial activation failures: a customer who used the link without saving a password needs a new invitation from an Admin.

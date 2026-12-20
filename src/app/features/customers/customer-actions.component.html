@@ -1,0 +1,108 @@
+<section class="panel" aria-labelledby="customer-actions-title" [attr.aria-busy]="!!running()">
+  <h2 id="customer-actions-title">Manage account</h2>
+
+  @if (notice()) {
+    <div class="notice" role="status">
+      <p>{{ notice() }}</p>
+    </div>
+  }
+  @if (error(); as failure) {
+    <div class="notice notice--error" role="alert">
+      <p>{{ errorMessages[failure.kind] }}</p>
+      @if (failure.kind === 'signed-out') {
+        <a class="text-link" routerLink="/login">Log in again</a>
+      }
+    </div>
+  }
+
+  @if (confirming(); as action) {
+    <div class="notice notice--attention" role="group" aria-labelledby="confirm-title">
+      @if (action === 'delete') {
+        <h2 id="confirm-title">Delete {{ customer().fullName }} permanently?</h2>
+        <p>The login and profile for {{ customer().email }} are removed. This cannot be undone.</p>
+      } @else {
+        <h2 id="confirm-title">Deactivate {{ customer().fullName }}?</h2>
+        <p>
+          They are logged out and cannot log in until you reactivate the account. Their events stay
+          online, and guests can still use them.
+        </p>
+      }
+      <div class="form-actions">
+        @if (action === 'delete') {
+          <button
+            class="vw-btn vw-btn--primary"
+            type="button"
+            [disabled]="running()"
+            (click)="delete()"
+          >
+            {{ running() ? 'Deleting…' : 'Delete permanently' }}
+          </button>
+        } @else {
+          <button
+            class="vw-btn vw-btn--primary"
+            type="button"
+            [disabled]="running()"
+            (click)="setActive(false)"
+          >
+            {{ running() ? 'Deactivating…' : 'Deactivate account' }}
+          </button>
+        }
+        <button
+          class="vw-btn vw-btn--line"
+          type="button"
+          [disabled]="running()"
+          (click)="confirming.set(null)"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  } @else {
+    <div class="form-actions">
+      @if (customer().canResendInvitation && !waitUntil()) {
+        <button class="vw-btn vw-btn--line" type="button" [disabled]="running()" (click)="resend()">
+          {{ running() === 'resend' ? 'Sending…' : 'Resend invitation' }}
+        </button>
+      }
+      @if (customer().isActive) {
+        <button
+          class="vw-btn vw-btn--line"
+          type="button"
+          [disabled]="running()"
+          (click)="ask('deactivate')"
+        >
+          Deactivate
+        </button>
+      } @else {
+        <button
+          class="vw-btn vw-btn--line"
+          type="button"
+          [disabled]="running()"
+          (click)="setActive(true)"
+        >
+          {{ running() === 'reactivate' ? 'Reactivating…' : 'Reactivate' }}
+        </button>
+      }
+      @if (customer().canDelete) {
+        <button
+          class="vw-btn vw-btn--line"
+          type="button"
+          [disabled]="running()"
+          (click)="ask('delete')"
+        >
+          Delete customer
+        </button>
+      }
+    </div>
+  }
+
+  @if (waitUntil(); as time) {
+    <p class="muted">You can send another invitation from {{ time | date: 'h:mm a' }}.</p>
+  }
+  @if (!customer().canDelete) {
+    <p class="muted">
+      This customer has events or booking requests, so the account can be deactivated but not
+      deleted.
+    </p>
+  }
+</section>

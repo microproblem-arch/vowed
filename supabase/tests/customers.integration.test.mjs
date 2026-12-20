@@ -3,26 +3,56 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createClient } from '@supabase/supabase-js';
+import { sendInvitation } from '../functions/_shared/invitation.mts';
 import { provisionCustomer } from '../functions/create-customer/provision-customer.mts';
-import { clientOptions, localUrl, readLocalKeys } from './local-supabase.mjs';
+import { createEventFixtures, dateFromToday } from './event-fixtures.mjs';
+import {
+  changeLocalDatabase,
+  clientOptions,
+  localUrl,
+  queryLocalDatabase,
+  readLocalKeys,
+} from './local-supabase.mjs';
 
 const mailpitUrl = 'http://127.0.0.1:54324';
-const customerFields = ['created_at', 'email', 'full_name', 'user_id'];
+const customerFields = [
+  'activated_at',
+  'can_delete',
+  'can_resend_invitation',
+  'created_at',
+  'email',
+  'full_name',
+  'invitation_sent_at',
+  'invitation_status',
+  'is_active',
+  'resend_available_at',
+  'user_id',
+];
 
-async function findInvite(email) {
+/** Waits for an invitation other than the ones already seen, and returns its message ID. */
+async function findInvite(email, seen = []) {
   for (let attempt = 0; attempt < 25; attempt++) {
     const response = await fetch(
       `${mailpitUrl}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`,
     );
     assert.ok(response.ok, 'Mailpit search failed');
     const { messages } = await response.json();
-    const invite = messages?.find((message) => message.To.some(({ Address }) => Address === email));
+    const invite = messages?.find(
+      ({ ID, To }) => !seen.includes(ID) && To.some(({ Address }) => Address === email),
+    );
     if (invite) {
       return invite.ID;
     }
     await sleep(200);
   }
   assert.fail('Mailpit did not receive the customer invitation');
+}
+
+async function readTokenHash(mailId) {
+  const response = await fetch(`${mailpitUrl}/api/v1/message/${encodeURIComponent(mailId)}`);
+  assert.ok(response.ok);
+  const { HTML: html } = await response.json();
+  return html.match(/token_hash=([^&"]+)/)[1];
 }
 
 test('local customer management', async (t) => {
@@ -87,7 +117,13 @@ test('local customer management', async (t) => {
   }
 
   const create = (body, token) => post('/functions/v1/create-customer', body, token);
+  const resend = (id, token) => post('/functions/v1/resend-invitation', { customer_id: id }, token);
   const rpc = (name, body, token) => post(`/rest/v1/rpc/${name}`, body, token);
+  async function readCustomer(id) {
+    const { status, body } = await rpc('get_customer', { customer_id: id }, admin.token);
+    assert.equal(status, 200);
+    return body[0];
+  }
   const admin = await account('admin', 'ADMIN');
   const couple = await account('couple', 'COUPLE');
   const existing = await account('unconfirmed');
@@ -109,6 +145,26 @@ test('local customer management', async (t) => {
       assert.equal((await create(input, couple.token)).status, 403);
       assert.equal((await rpc('list_customers', {}, couple.token)).status, 403);
       assert.equal((await rpc('list_customers', {})).status, 401);
+
+      for (const [name, body] of [
+        ['start_invitation_resend', { customer_id: couple.id }],
+        ['set_customer_active', { customer_id: couple.id, active: false }],
+        ['delete_customer', { customer_id: couple.id }],
+      ]) {
+        assert.equal((await rpc(name, body)).status, 401, name);
+        assert.equal((await rpc(name, body, couple.token)).status, 403, name);
+        // An Admin is not a customer, so these actions cannot reach Admin accounts.
+        const onAdmin = await rpc(name, { ...body, customer_id: admin.id }, admin.token);
+        assert.equal(onAdmin.status, 404, name);
+      }
+      assert.equal((await resend(couple.id)).status, 401);
+      assert.equal((await resend(couple.id, couple.token)).status, 403);
+      assert.equal((await admin.client.from('vw_customer').select('email')).error?.code, '42501');
+      const selfActivation = await couple.client
+        .from('mst_profile')
+        .update({ invitation_status: 'SENT' })
+        .eq('user_id', couple.id);
+      assert.equal(selfActivation.error?.code, '42501');
     },
   );
 
@@ -147,13 +203,20 @@ test('local customer management', async (t) => {
     assert.equal(identity.data.user?.email, customerEmail);
     userIds.add(customerId);
 
-    assert.deepEqual(
-      Object.keys(result.body).sort(),
-      [...customerFields, 'invitation_status'].sort(),
-    );
+    assert.deepEqual(Object.keys(result.body).sort(), [
+      'created_at',
+      'email',
+      'full_name',
+      'invitation_status',
+      'user_id',
+    ]);
     assert.equal(result.body.email, customerEmail);
     assert.equal(result.body.full_name, 'Customer Fixture');
-    assert.equal(result.body.invitation_status, 'invited');
+    assert.equal(result.body.invitation_status, 'SENT');
+    const saved = await readCustomer(customerId);
+    assert.equal(saved.invitation_status, 'SENT', 'The status must survive a page refresh');
+    assert.ok(saved.invitation_sent_at);
+    assert.equal(saved.activated_at, null);
 
     const profile = await trusted
       .from('mst_profile')
@@ -203,7 +266,19 @@ test('local customer management', async (t) => {
       !activated.error && activated.data.user?.id === customerId,
       'Auth could not activate the invitation',
     );
+    assert.equal(
+      (await readCustomer(customerId)).invitation_status,
+      'SENT',
+      'Using the link alone must not count as activation',
+    );
     assert.equal((await customer.auth.updateUser({ password })).error, null);
+    const activatedCustomer = await readCustomer(customerId);
+    assert.equal(activatedCustomer.invitation_status, 'ACTIVATED');
+    assert.ok(activatedCustomer.activated_at);
+    assert.equal(activatedCustomer.can_resend_invitation, false);
+    const refused = await resend(customerId, admin.token);
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.code, 'INVITATION_NOT_ALLOWED');
     await customer.auth.signOut({ scope: 'local' });
 
     const reused = await createClient(localUrl, publishableKey, clientOptions).auth.verifyOtp({
@@ -377,7 +452,7 @@ test('local customer management', async (t) => {
   });
 
   await t.test(
-    'a lost insert response and failed invite preserve the saved customer for follow-up',
+    'a lost insert response and a lost invite response keep the customer as PENDING',
     async () => {
       const userId = randomUUID();
       userIds.add(userId);
@@ -397,7 +472,8 @@ test('local customer management', async (t) => {
         userId,
       );
       assert.equal(result.status, 201);
-      assert.equal(result.body.invitation_status, 'pending');
+      assert.equal(result.body.invitation_status, 'PENDING');
+      assert.equal((await readCustomer(userId)).invitation_status, 'PENDING');
       assert.equal(
         (await trusted.from('mst_profile').select('role').eq('user_id', userId).single()).data
           ?.role,
@@ -436,4 +512,236 @@ test('local customer management', async (t) => {
       );
     },
   );
+
+  /** Creates a customer whose first invitation is refused by Auth. */
+  async function createFailedCustomer(label) {
+    const userId = randomUUID();
+    userIds.add(userId);
+    const email = emailFor(label);
+    const client = simulateUpstreamFailure((path, _method, send) =>
+      path === '/auth/v1/invite'
+        ? Response.json({ code: 'unexpected_failure', msg: 'Email failed' }, { status: 500 })
+        : send(),
+    );
+    const result = await provisionCustomer(client, { email, fullName: 'Invited Fixture' }, userId);
+    assert.equal(result.status, 201);
+    assert.equal(result.body.invitation_status, 'FAILED');
+    return { id: userId, email };
+  }
+  /** Moves the last attempt into the past, instead of waiting for the resend limit. */
+  const passResendLimit = (id) =>
+    changeLocalDatabase([
+      `update public.mst_profile set invitation_attempted_at = now() - interval '5 minutes'
+       where user_id = '${id}'`,
+    ]);
+  const newClient = () => createClient(localUrl, publishableKey, clientOptions);
+  const useLink = (client, tokenHash) =>
+    client.auth.verifyOtp({ token_hash: tokenHash, type: 'invite' });
+
+  await t.test(
+    'failed and unfinished invitations can be sent again, within the limit',
+    async () => {
+      const { id, email } = await createFailedCustomer('failed');
+      const failed = await readCustomer(id);
+      assert.equal(failed.invitation_status, 'FAILED');
+      assert.equal(failed.invitation_sent_at, null);
+      assert.equal(failed.can_resend_invitation, true);
+
+      const tooSoon = await resend(id, admin.token);
+      assert.equal(tooSoon.status, 429);
+      assert.equal(tooSoon.body.code, 'INVITATION_TOO_SOON');
+      assert.equal((await readCustomer(id)).invitation_status, 'FAILED');
+
+      await passResendLimit(id);
+      // Two Admins press the button at once: only one email is sent.
+      const attempts = await Promise.all([resend(id, admin.token), resend(id, admin.token)]);
+      assert.deepEqual(attempts.map(({ status }) => status).sort(), [200, 429]);
+      const sent = attempts.find(({ status }) => status === 200);
+      assert.deepEqual(sent.body, { invitation_status: 'SENT' });
+      const firstMail = await findInvite(email);
+      mailIds.push(firstMail);
+
+      const resent = await readCustomer(id);
+      assert.equal(resent.invitation_status, 'SENT');
+      assert.ok(resent.invitation_sent_at);
+      assert.equal(resent.email, email);
+      assert.equal(
+        (await queryLocalDatabase(`select id from auth.users where email = '${email}'`)).length,
+        1,
+      );
+
+      // The customer used the link but never saved a password.
+      const oldLink = await readTokenHash(firstMail);
+      const abandoned = newClient();
+      assert.equal((await useLink(abandoned, oldLink)).error, null);
+      await passResendLimit(id);
+      assert.deepEqual((await resend(id, admin.token)).body, { invitation_status: 'SENT' });
+
+      const password = randomBytes(24).toString('base64url');
+      assert.ok((await abandoned.auth.updateUser({ password })).error, 'The old session must end');
+      assert.equal((await useLink(newClient(), oldLink)).error?.code, 'otp_expired');
+
+      const secondMail = await findInvite(email, [firstMail]);
+      mailIds.push(secondMail);
+      const customer = newClient();
+      assert.equal((await useLink(customer, await readTokenHash(secondMail))).error, null);
+      assert.equal((await customer.auth.updateUser({ password })).error, null);
+      assert.equal((await newClient().auth.signInWithPassword({ email, password })).error, null);
+      assert.equal((await readCustomer(id)).invitation_status, 'ACTIVATED');
+    },
+  );
+
+  await t.test('inviting a customer who was just deleted leaves no login behind', async () => {
+    const email = emailFor('stray');
+    assert.equal(await sendInvitation(trusted, randomUUID(), email), 'PENDING');
+    mailIds.push(await findInvite(email));
+    assert.deepEqual(
+      await queryLocalDatabase(`select id from auth.users where email = '${email}'`),
+      [],
+    );
+  });
+
+  await t.test('invalid resend requests are refused', async () => {
+    assert.equal((await resend('not-a-uuid', admin.token)).status, 400);
+    assert.equal((await resend(undefined, admin.token)).status, 400);
+    const missing = await resend(randomUUID(), admin.token);
+    assert.equal(missing.status, 404);
+    assert.equal(missing.body.code, 'CUSTOMER_NOT_FOUND');
+    // This account existed before invitations were recorded, and it already signs in.
+    const unknown = await readCustomer(couple.id);
+    assert.equal(unknown.invitation_status, 'UNKNOWN');
+    assert.equal(unknown.can_resend_invitation, false);
+    assert.equal((await resend(couple.id, admin.token)).body.code, 'INVITATION_NOT_ALLOWED');
+  });
+
+  const setActive = (id, active) =>
+    rpc('set_customer_active', { customer_id: id, active }, admin.token);
+  const historyOf = (id) =>
+    queryLocalDatabase(
+      `select action, actor_user_id, details::text from public.aud_activity_log
+       where customer_id = '${id}' order by id`,
+    );
+  t.after(() =>
+    changeLocalDatabase([
+      `delete from public.aud_activity_log where actor_user_id = '${admin.id}'`,
+    ]),
+  );
+
+  await t.test('a deactivated customer is locked out at once and can be reactivated', async () => {
+    const customer = await account('deactivated', 'COUPLE');
+    const email = emailFor('deactivated');
+    const password = randomBytes(24).toString('base64url');
+    assert.equal((await customer.client.auth.updateUser({ password })).error, null);
+    const readOwnProfile = () => customer.client.from('mst_profile').select('role');
+    assert.equal((await readOwnProfile()).data.length, 1);
+
+    const deactivated = await setActive(customer.id, false);
+    assert.equal(deactivated.status, 200);
+    assert.equal(deactivated.body[0].is_active, false);
+    assert.equal((await setActive(customer.id, false)).status, 200, 'Repeating it is harmless');
+
+    assert.deepEqual((await readOwnProfile()).data, [], 'An issued token must lose access');
+    assert.ok((await customer.client.auth.refreshSession()).error);
+    const signIn = () => newClient().auth.signInWithPassword({ email, password });
+    assert.equal((await signIn()).error?.code, 'user_banned');
+
+    const reactivated = await setActive(customer.id, true);
+    assert.equal(reactivated.body[0].is_active, true);
+    assert.equal((await signIn()).error, null);
+    const history = await historyOf(customer.id);
+    assert.deepEqual(
+      history.map(({ action, actor_user_id }) => [action, actor_user_id]),
+      [
+        ['customer_deactivated', admin.id],
+        ['customer_reactivated', admin.id],
+      ],
+    );
+  });
+
+  await t.test('deactivation also stops an open invitation', async () => {
+    const { id, email } = await createFailedCustomer('stopped');
+    await passResendLimit(id);
+    assert.equal((await resend(id, admin.token)).status, 200);
+    const mailId = await findInvite(email);
+    mailIds.push(mailId);
+    await setActive(id, false);
+    await passResendLimit(id);
+
+    assert.equal((await resend(id, admin.token)).body.code, 'INVITATION_NOT_ALLOWED');
+    const client = newClient();
+    const opened = await useLink(client, await readTokenHash(mailId));
+    const password = randomBytes(24).toString('base64url');
+    const saved = opened.error ?? (await client.auth.updateUser({ password })).error;
+    assert.ok(saved, 'A deactivated customer must not activate the account');
+    assert.notEqual((await readCustomer(id)).invitation_status, 'ACTIVATED');
+  });
+
+  await t.test('a customer without records can be deleted, and the history remains', async () => {
+    const customer = await account('deleted', 'COUPLE');
+    assert.equal((await readCustomer(customer.id)).can_delete, true);
+    const remove = () => rpc('delete_customer', { customer_id: customer.id }, admin.token);
+    const response = await fetch(`${localUrl}/rest/v1/rpc/delete_customer`, {
+      method: 'POST',
+      headers: {
+        apikey: publishableKey,
+        Authorization: `Bearer ${admin.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ customer_id: customer.id }),
+    });
+    assert.equal(response.status, 204);
+
+    assert.equal((await trusted.auth.admin.getUserById(customer.id)).error?.code, 'user_not_found');
+    const profile = await trusted.from('mst_profile').select('role').eq('user_id', customer.id);
+    assert.deepEqual(profile.data, []);
+    assert.equal((await remove()).status, 404);
+
+    const [entry, ...others] = await historyOf(customer.id);
+    assert.deepEqual(others, []);
+    assert.equal(entry.action, 'customer_deleted');
+    assert.equal(entry.actor_user_id, admin.id);
+    assert.equal(JSON.parse(entry.details).full_name, 'Fixture deleted');
+  });
+});
+
+test('customers with business records cannot be deleted', async (t) => {
+  const { admin, couple, otherCouple, book } = await createEventFixtures(t, 'customer-records');
+  const remove = (id) => admin.client.rpc('delete_customer', { customer_id: id });
+
+  const eventId = await book(couple);
+  const request = await otherCouple.client.from('trn_booking_request').insert({
+    customer_id: otherCouple.id,
+    event_name: 'Nikah',
+    event_date: dateFromToday(60),
+    venue_name: 'Dewan Seri',
+    expected_attendance: 200,
+  });
+  assert.equal(request.error, null);
+
+  for (const { id } of [couple, otherCouple]) {
+    const { error, status } = await remove(id);
+    assert.equal(status, 409);
+    assert.equal(error.details, 'CUSTOMER_HAS_RECORDS');
+    const { data } = await admin.client.rpc('get_customer', { customer_id: id });
+    assert.equal(data[0].can_delete, false);
+  }
+  const purchases = await admin.client
+    .from('trn_event_purchase')
+    .select('id')
+    .eq('event_id', eventId);
+  assert.equal(purchases.data.length, 1);
+
+  // Deactivating is the alternative, and it keeps the event but ends the couple's access to it.
+  const readEvent = () => couple.client.from('mst_event').select('id').eq('id', eventId);
+  assert.equal((await readEvent()).data.length, 1);
+  const { error } = await admin.client.rpc('set_customer_active', {
+    customer_id: couple.id,
+    active: false,
+  });
+  assert.equal(error, null);
+  assert.deepEqual((await readEvent()).data, []);
+  const publish = await couple.client.rpc('publish_event', { target_event_id: eventId });
+  assert.equal(publish.error?.details, 'EVENT_NOT_FOUND');
+  const kept = await admin.client.from('mst_event').select('id').eq('id', eventId);
+  assert.equal(kept.data.length, 1);
 });

@@ -100,14 +100,17 @@ A customer is a `COUPLE` profile linked to a Supabase Auth identity. The profile
 
 Each operation requires an Admin's signed-in Supabase access token. Set `apikey` to the project's publishable key, `Authorization` to `Bearer <admin-access-token>`, and `Content-Type` to `application/json`. Use `POST` with these paths and bodies in Insomnia. For the local stack, the base URL is `http://127.0.0.1:54321`.
 
-| Operation   | Path                            | Example JSON body                                                         | Success                                          |
-| ----------- | ------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------ |
-| Create      | `/functions/v1/create-customer` | `{"email":"couple@example.test","full_name":"Sample Couple"}`             | `201`, customer object plus `invitation_status`  |
-| List        | `/rest/v1/rpc/list_customers`   | `{"page_limit":25,"page_offset":0}`                                       | `200`, array of customer objects, newest first   |
-| Detail      | `/rest/v1/rpc/get_customer`     | `{"customer_id":"<customer-uuid>"}`                                       | `200`, one-element array                         |
-| Update name | `/rest/v1/rpc/update_customer`  | `{"customer_id":"<customer-uuid>","new_full_name":"Updated Couple Name"}` | `200`, one-element array with the updated record |
+| Operation                | Path                               | Example JSON body                                                         | Success                                          |
+| ------------------------ | ---------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------ |
+| Create                   | `/functions/v1/create-customer`    | `{"email":"couple@example.test","full_name":"Sample Couple"}`             | `201`, customer object plus `invitation_status`  |
+| List                     | `/rest/v1/rpc/list_customers`      | `{"page_limit":25,"page_offset":0}`                                       | `200`, array of customer objects, newest first   |
+| Detail                   | `/rest/v1/rpc/get_customer`        | `{"customer_id":"<customer-uuid>"}`                                       | `200`, one-element array                         |
+| Update name              | `/rest/v1/rpc/update_customer`     | `{"customer_id":"<customer-uuid>","new_full_name":"Updated Couple Name"}` | `200`, one-element array with the updated record |
+| Resend invitation        | `/functions/v1/resend-invitation`  | `{"customer_id":"<customer-uuid>"}`                                       | `200`, `{"invitation_status":"SENT"}`            |
+| Deactivate or reactivate | `/rest/v1/rpc/set_customer_active` | `{"customer_id":"<customer-uuid>","active":false}`                        | `200`, one-element array with the updated record |
+| Delete                   | `/rest/v1/rpc/delete_customer`     | `{"customer_id":"<customer-uuid>"}`                                       | `204`                                            |
 
-A customer object has `user_id`, `email`, `full_name`, and `created_at`. Names are trimmed and must contain 1–120 characters. Creation accepts an email address of at most 254 characters, trims it, and normalizes case. An existing Auth identity produces `409`, even if it has no customer profile. List requests accept 1–100 rows with a nonnegative offset and default to 25 rows from the start. Updates accept only the name. Email changes require a separate Auth workflow.
+A customer object has `user_id`, `email`, `full_name`, `created_at`, `is_active`, `invitation_status`, `invitation_sent_at`, `activated_at`, `can_resend_invitation`, `resend_available_at` and `can_delete`. It comes from the view `vw_customer`, which has no API access of its own. Creation returns only the first four and `invitation_status`. Names are trimmed and must contain 1–120 characters. Creation accepts an email address of at most 254 characters, trims it, and normalizes case. An existing Auth identity produces `409`, even if it has no customer profile. List requests accept 1–100 rows with a nonnegative offset and default to 25 rows from the start. Updates accept only the name. Email changes require a separate Auth workflow.
 
 The Edge Function returns `code` and `message` on errors. PostgREST RPC errors also include its standard `details` and `hint` fields.
 
@@ -118,17 +121,40 @@ The Edge Function returns `code` and `message` on errors. PostgREST RPC errors a
 | `403`  | Signed-in caller lacks Admin access                                                                 |
 | `404`  | Customer unavailable or RPC arguments do not match the operation                                    |
 | `405`  | Unsupported method on the function                                                                  |
-| `409`  | Email is already attached to an Auth identity                                                       |
+| `409`  | `EMAIL_EXISTS`, `INVITATION_NOT_ALLOWED` or `CUSTOMER_HAS_RECORDS`                                  |
+| `429`  | `INVITATION_TOO_SOON`: an invitation was requested less than 5 minutes ago                          |
 | `502`  | Auth unavailable, Auth creation failed, or profile creation failed and the new identity was removed |
 | `500`  | Unexpected failure or provisioning state requiring review                                           |
 
 ### Provisioning and activation
 
-The Edge Function verifies the caller's session with Auth and checks their database role before using its server-side credentials. Auth creates an unconfirmed identity, and the function writes a `COUPLE` profile. Only then does Auth send the invitation. The API returns `invitation_status: "invited"` when Auth accepts the send, or `"pending"` when the saved account needs a trusted operator to retry sending the invitation.
+The Edge Function verifies the caller's session with Auth and checks their database role before using its server-side credentials. Auth creates an unconfirmed identity, and the function writes a `COUPLE` profile. Only then does Auth send the invitation. The outcome is saved on the profile and returned as `invitation_status`.
 
 Auth creation and profile writes are separate operations. The function uses a server-generated ID to identify this request's identity. If a profile write fails, it checks whether the expected profile was saved before attempting compensation. It removes only the new identity when it can confirm that the profile is absent. An uncertain or failed cleanup returns `PROVISIONING_REVIEW_REQUIRED` with a request ID for operator reconciliation. Treat that result as a review item before retrying. [Supabase Auth invitations](https://supabase.com/docs/guides/auth/users)
 
 Local invitations are delivered to Mailpit at `http://127.0.0.1:54324`. [Supabase Admin invite API](https://supabase.com/docs/reference/javascript/auth-admin-inviteuserbyemail)
+
+### Invitation status
+
+| Status      | Meaning                                                                     |
+| ----------- | --------------------------------------------------------------------------- |
+| `PENDING`   | Sending was started, and Auth's answer was lost or not saved                |
+| `SENT`      | Auth accepted the email for sending. Delivery is not tracked                |
+| `FAILED`    | Auth reported that the email could not be sent                              |
+| `ACTIVATED` | The customer saved a password                                               |
+| `UNKNOWN`   | The account is older than this record, or was created without an invitation |
+
+- **Activation** is recorded by a trigger on `auth.users` when the password changes after the email was confirmed. Opening or using the link is not enough. Setting a password for a confirmed customer with the Admin API also counts.
+- **Existing accounts:** the migration marks an account as `SENT` only when Auth recorded an invitation that was never used. The others stay `UNKNOWN`.
+- **Resending** is refused for activated and deactivated customers, within 5 minutes of the last request, and for `UNKNOWN` customers with a confirmed email, because they may already have a password. Auth's own hourly email limit also applies. The new link replaces the old one.
+- **An `UNKNOWN` customer who cannot log in** has no resend button. If they have no events or requests, delete the customer and create them again. Otherwise an operator must set a password for them, until password recovery exists.
+- **Unfinished activation:** Auth does not invite a confirmed user. For a customer who used the link but saved no password, `start_invitation_resend` makes the email unconfirmed again and ends that session.
+
+### Deactivation and deletion
+
+- **Deactivation** sets `auth.users.banned_until`, which is the only record of it. Auth then refuses sign-in and refresh, and the customer's sessions are deleted. Access tokens last up to an hour, so row policies also block deactivated accounts from profiles, events, requests, guests, wishes and photos. `publish_event` and `withdraw_booking_request` check the account themselves. Events stay online for guests.
+- **Deletion** is allowed only without events and booking requests. It removes the Auth user and profile and writes the history in one transaction, so it cannot stop halfway. The history keeps the customer ID, name, creation date and last invitation status, but not the email.
+- These functions change `auth.users` directly, so each change and its history entry succeed or fail together. Run the customer tests after a Supabase Auth upgrade.
 
 ### Account activation
 
@@ -138,9 +164,9 @@ The invite template in [`templates/invite.html`](templates/invite.html) links to
 - Password rules come from `auth.minimum_password_length` and `auth.password_requirements`. Auth also rejects passwords longer than 72 bytes. The page mirrors the local minimum, and Auth remains the authority.
 - Only a `COUPLE` profile is activated. Any other account's session is discarded before a password is set. A browser that already has a session must log out before activating an invitation.
 - The invitation session stays in memory on the activation page, so a login in another tab cannot redirect the password change to another account. The browser is signed in only after the password is saved.
-- Before activation, an invited identity has no password and cannot sign in. Whoever holds the invitation link can open a session for that account, which is the same trust Auth's invite links already rely on.
+- Before activation, an invited identity has a random password that nobody knows, so it cannot sign in. Whoever holds the invitation link can open a session for that account, which is the same trust Auth's invite links already rely on.
 
-Template and Site URL changes take effect after `npx supabase stop` and `npx supabase start`, which keep local data. Invitations sent before the change still use Auth's default link, which signs the customer in without setting a password. Send those customers a new invitation once a resend workflow exists.
+Template and Site URL changes take effect after `npx supabase stop` and `npx supabase start`, which keep local data. Invitations sent before the change still use Auth's default link, which signs the customer in without setting a password. Send those customers a new invitation.
 
 A hosted project needs the same template and a Site URL set to its app origin before invitations work. Hosted projects on the built-in email service may not allow template changes, so production email needs custom SMTP or a plan that permits custom templates.
 

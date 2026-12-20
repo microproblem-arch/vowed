@@ -21,7 +21,7 @@ export type ReadyAuthState =
   | { status: 'authorized'; profile: { fullName: string; role: PortalRole } };
 
 type AuthState = ReadyAuthState | { status: 'checking' };
-type SignInResult = ReadyAuthState | { status: 'invalid-credentials' };
+type SignInResult = ReadyAuthState | { status: 'invalid-credentials' | 'deactivated' };
 export type InvitationResult = 'verified' | 'invalid-link' | 'not-customer' | 'unavailable';
 export type PasswordResult = 'saved' | 'weak-password' | 'too-long' | 'unavailable';
 
@@ -72,6 +72,9 @@ export class AuthService {
       const { error } = await this.client.auth.signInWithPassword({ email, password });
       if (error?.code === 'invalid_credentials') {
         return { status: 'invalid-credentials' };
+      }
+      if (error?.code === 'user_banned') {
+        return { status: 'deactivated' };
       }
       return error ? { status: 'unavailable' } : await this.whenReady();
     } catch {

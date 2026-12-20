@@ -4,11 +4,23 @@ import { SUPABASE_CLIENT } from '../../core/supabase/supabase-client';
 
 export const CUSTOMER_PAGE_SIZE = 25;
 
+/** SENT means that the email was accepted for sending. Delivery is not tracked. */
+export type InvitationStatus = 'PENDING' | 'SENT' | 'FAILED' | 'ACTIVATED' | 'UNKNOWN';
+
 export interface Customer {
   userId: string;
   email: string;
   fullName: string;
   createdAt: string;
+  isActive: boolean;
+  invitationStatus: InvitationStatus;
+  invitationSentAt: string | null;
+  activatedAt: string | null;
+  // The backend decides which actions are allowed, and checks again when they are used.
+  canResendInvitation: boolean;
+  /** The earliest time for another invitation, or null when none was requested yet. */
+  resendAvailableAt: string | null;
+  canDelete: boolean;
 }
 
 export interface CustomerPage {
@@ -16,12 +28,7 @@ export interface CustomerPage {
   hasNextPage: boolean;
 }
 
-export type InvitationStatus = 'invited' | 'pending';
-
-export interface CreatedCustomer {
-  customer: Customer;
-  invitationStatus: InvitationStatus;
-}
+export type CreatedCustomer = Pick<Customer, 'userId' | 'email' | 'fullName' | 'invitationStatus'>;
 
 export interface NewCustomer {
   fullName: string;
@@ -40,6 +47,13 @@ export type CustomerErrorKind =
   | 'review-required'
   /** No backend response arrived for a create request, so the account may exist. */
   | 'outcome-unknown'
+  /** The customer already activated the account, is deactivated, or may have a password. */
+  | 'resend-not-allowed'
+  | 'resend-too-soon'
+  /** No backend response arrived for a resend request, so the email may have been sent. */
+  | 'resend-unknown'
+  /** The customer has events or booking requests, so the account cannot be deleted. */
+  | 'has-records'
   | 'unavailable';
 
 export interface CustomerError {
@@ -54,11 +68,19 @@ interface CustomerRow {
   email: string;
   full_name: string;
   created_at: string;
+  is_active: boolean;
+  invitation_status: InvitationStatus;
+  invitation_sent_at: string | null;
+  activated_at: string | null;
+  can_resend_invitation: boolean;
+  resend_available_at: string | null;
+  can_delete: boolean;
 }
 
-interface CreateCustomerResponse extends CustomerRow {
-  invitation_status: string;
-}
+type CreateCustomerResponse = Pick<
+  CustomerRow,
+  'user_id' | 'email' | 'full_name' | 'invitation_status'
+>;
 
 /** The Edge Function's error body. Fields are optional because a gateway may answer instead. */
 interface FunctionErrorBody {
@@ -134,14 +156,48 @@ export class CustomerService {
       return {
         ok: true,
         value: {
-          customer: toCustomer(data),
-          // Anything other than a confirmed invitation needs follow-up.
-          invitationStatus: data.invitation_status === 'invited' ? 'invited' : 'pending',
+          userId: data.user_id,
+          email: data.email,
+          fullName: data.full_name,
+          invitationStatus: data.invitation_status,
         },
       };
     } catch {
       return { ok: false, error: { kind: 'outcome-unknown' } };
     }
+  }
+
+  /** Returns whether the email was accepted for sending. Reload the customer to see the new status. */
+  async resendInvitation(customerId: string): Promise<CustomerResult<InvitationStatus>> {
+    try {
+      const { data, error } = await this.client.functions.invoke<{
+        invitation_status: InvitationStatus;
+      }>('resend-invitation', { body: { customer_id: customerId } });
+      if (error) {
+        return { ok: false, error: await resendInvitationError(error) };
+      }
+      return data
+        ? { ok: true, value: data.invitation_status }
+        : { ok: false, error: { kind: 'resend-unknown' } };
+    } catch {
+      return { ok: false, error: { kind: 'resend-unknown' } };
+    }
+  }
+
+  async setCustomerActive(customerId: string, active: boolean): Promise<CustomerResult<Customer>> {
+    const { data, error, status } = await this.client.rpc('set_customer_active', {
+      customer_id: customerId,
+      active,
+    });
+    return error ? { ok: false, error: rpcError(status) } : singleCustomer(data);
+  }
+
+  /** Permanently removes a customer who has no events or booking requests. */
+  async deleteCustomer(customerId: string): Promise<CustomerResult<void>> {
+    const { error, status } = await this.client.rpc('delete_customer', {
+      customer_id: customerId,
+    });
+    return error ? { ok: false, error: rpcError(status) } : { ok: true, value: undefined };
   }
 }
 
@@ -151,6 +207,13 @@ function toCustomer(row: CustomerRow): Customer {
     email: row.email,
     fullName: row.full_name,
     createdAt: row.created_at,
+    isActive: row.is_active,
+    invitationStatus: row.invitation_status,
+    invitationSentAt: row.invitation_sent_at,
+    activatedAt: row.activated_at,
+    canResendInvitation: row.can_resend_invitation,
+    resendAvailableAt: row.resend_available_at,
+    canDelete: row.can_delete,
   };
 }
 
@@ -161,7 +224,8 @@ function singleCustomer(data: unknown): CustomerResult<Customer> {
 
 /**
  * PostgREST reports a session without access as 401 (anonymous) or 403 (signed in), and the
- * customer RPCs raise 400 for invalid input and 404 for a missing customer.
+ * customer RPCs raise 400 for invalid input, 404 for a missing customer and 409 when a customer
+ * with business records would be deleted.
  */
 function rpcError(status: number): CustomerError {
   switch (status) {
@@ -173,8 +237,32 @@ function rpcError(status: number): CustomerError {
       return { kind: 'forbidden' };
     case 404:
       return { kind: 'not-found' };
+    case 409:
+      return { kind: 'has-records' };
     default:
       return { kind: 'unavailable' };
+  }
+}
+
+async function resendInvitationError(error: unknown): Promise<CustomerError> {
+  const body = error instanceof FunctionsHttpError ? await readErrorBody(error.context) : null;
+  switch (body?.code) {
+    case 'INVITATION_NOT_ALLOWED':
+      return { kind: 'resend-not-allowed' };
+    case 'INVITATION_TOO_SOON':
+      return { kind: 'resend-too-soon' };
+    case 'CUSTOMER_NOT_FOUND':
+    case 'INVALID_CUSTOMER':
+      return { kind: 'not-found' };
+    case 'UNAUTHENTICATED':
+      return { kind: 'signed-out' };
+    case 'FORBIDDEN':
+      return { kind: 'forbidden' };
+    case 'AUTH_UNAVAILABLE':
+    case 'SERVER_ERROR':
+      return { kind: 'unavailable' };
+    default:
+      return { kind: 'resend-unknown' };
   }
 }
 

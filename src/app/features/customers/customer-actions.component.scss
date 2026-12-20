@@ -1,0 +1,11 @@
+@use 'customer-ui';
+
+:host {
+  display: block;
+  inline-size: 100%;
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-4);
+}

@@ -1,4 +1,6 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0';
+import { sendInvitation } from '../_shared/invitation.mts';
+import { failure, type Result } from '../_shared/result.mts';
 
 export interface CustomerInput {
   email: string;
@@ -12,13 +14,7 @@ interface Profile {
   created_at: string;
 }
 
-type ProvisionResult = { status: number; body: Record<string, unknown> };
-
-export function failure(status: number, code: string, message: string): ProvisionResult {
-  return { status, body: { code, message } };
-}
-
-function requiresReview(userId: string): ProvisionResult {
+function requiresReview(userId: string): Result {
   console.error('Customer provisioning requires review', { request_id: userId });
   return {
     status: 500,
@@ -34,7 +30,7 @@ export async function provisionCustomer(
   client: SupabaseClient,
   customer: CustomerInput,
   userId: string,
-): Promise<ProvisionResult> {
+): Promise<Result> {
   try {
     const { data, error } = await client.auth.admin.createUser({
       id: userId,
@@ -68,6 +64,8 @@ export async function provisionCustomer(
         user_id: userId,
         full_name: customer.fullName,
         role: 'COUPLE',
+        invitation_status: 'PENDING',
+        invitation_attempted_at: new Date().toISOString(),
       })
       .select('user_id, full_name, role, created_at')
       .single<Profile>();
@@ -102,15 +100,8 @@ export async function provisionCustomer(
       return requiresReview(userId);
     }
 
-    let invitationStatus = 'pending';
-    try {
-      const invitation = await client.auth.admin.inviteUserByEmail(customer.email);
-      if (!invitation.error && invitation.data.user?.id === userId) {
-        invitationStatus = 'invited';
-      }
-    } catch {
-      // Keep the valid customer account when email delivery cannot be confirmed.
-    }
+    // The customer is kept when the email fails. An Admin can send it again.
+    const invitationStatus = await sendInvitation(client, userId, customer.email);
 
     return {
       status: 201,

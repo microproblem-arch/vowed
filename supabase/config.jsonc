@@ -454,6 +454,9 @@
     "create-customer": {
       "verify_jwt": false
     },
+    "resend-invitation": {
+      "verify_jwt": false
+    },
     // Guests have no account. The function checks their secret instead.
     "guest-media": {
       "verify_jwt": false

@@ -111,7 +111,8 @@ describe('AuthService', () => {
         emit('SIGNED_IN', session);
         return { error: null };
       })
-      .mockResolvedValueOnce({ error: { code: 'invalid_credentials' } });
+      .mockResolvedValueOnce({ error: { code: 'invalid_credentials' } })
+      .mockResolvedValueOnce({ error: { code: 'user_banned' } });
     const auth = TestBed.inject(AuthService);
     emit('INITIAL_SESSION', null);
 
@@ -121,6 +122,9 @@ describe('AuthService', () => {
     });
     await expect(auth.signIn('couple@example.test', 'incorrect')).resolves.toEqual({
       status: 'invalid-credentials',
+    });
+    await expect(auth.signIn('couple@example.test', 'fixture')).resolves.toEqual({
+      status: 'deactivated',
     });
   });
 
