@@ -1,303 +1,179 @@
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { SAMPLE_PACKAGES } from '../../core/data/sample-bookings';
-import { ServicePackage, formatRm } from '../../core/models/booking.model';
-import { SampleBadgeComponent } from '../../shared/ui/sample-badge.component';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { todayInMalaysia } from '../../core/business-date';
+import { CustomerService, type Customer } from '../customers/customer.service';
+import { PackageService, type Package } from '../packages/package.service';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
+import { BookingErrorComponent } from './booking-error.component';
+import { loadError } from './booking-feedback';
+import { type DetailsDraft, detailsProblems, toDetails } from './booking-validation';
+import { BookingService, type BookingErrorKind } from './booking.service';
+import { PackageChoiceComponent } from './package-choice.component';
+import { WeddingDetailsFieldsComponent } from './wedding-details-fields.component';
 
-interface PackageFit {
-  text: string;
-  tone: 'ok' | 'warn' | 'muted';
-}
+type PageState =
+  | { status: 'loading' }
+  | { status: 'error'; error: BookingErrorKind }
+  | { status: 'ready'; customer: Customer; packages: Package[] };
 
-/**
- * Records a new, separate event booking: the customer's requirements, a recommended package and
- * a manually verified payment. Vowed takes no payments.
- */
+/** Records a booking that a customer agreed with Dua Dara. The payment is confirmed on its own page. */
 @Component({
   selector: 'app-new-booking',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, SampleBadgeComponent],
+  imports: [
+    BookingErrorComponent,
+    PackageChoiceComponent,
+    RouterLink,
+    WeddingDetailsFieldsComponent,
+  ],
   template: `
+    @let current = state();
     <div class="head">
       <div>
-        <div class="crumbs">Admin / Customers / [Customer name] / New booking</div>
+        <div class="crumbs">
+          Admin / Customers /
+          {{ current.status === 'ready' ? current.customer.fullName + ' /' : '' }} New booking
+        </div>
         <h1>New event booking</h1>
       </div>
-      <a routerLink=".." class="vw-btn vw-btn--line">Back to bookings</a>
+      <a [routerLink]="bookingsLink" class="vw-btn vw-btn--line">Back to bookings</a>
     </div>
-    <div class="vw-card customer row">
-      <div>
-        <b>[Customer name]</b>
-        <div class="vw-hint">
-          [email] · returning customer · 2 existing bookings · <app-sample-badge />
+    @if (current.status === 'loading') {
+      <p class="muted" role="status">Loading customer and packages…</p>
+    } @else if (current.status === 'error') {
+      <app-booking-error
+        title="Booking could not be started"
+        [error]="current.error"
+        (reload)="load()"
+      />
+    } @else if (!current.customer.isActive) {
+      <app-booking-error title="Booking not possible" error="customer-deactivated" />
+    } @else {
+      <div class="vw-card box">
+        <div>
+          <b>{{ current.customer.fullName }}</b>
+          <div class="vw-hint">{{ current.customer.email }}</div>
         </div>
       </div>
-      <span class="muted">This creates a <b>new, separate event booking</b></span>
-    </div>
-    <div class="cols">
-      <section class="vw-card box requirements">
-        <div class="row">
-          <h2>1 · Customer requirements</h2>
-          <span class="vw-hint">Sent [date]</span>
-        </div>
-        <dl>
-          @for (item of requirements; track item.label) {
-            <div>
-              <dt>{{ item.label }}</dt>
-              <dd>{{ item.value }}</dd>
-            </div>
+      <form class="form" novalidate (submit)="save($event)">
+        <section class="vw-card box">
+          <h2>1 · Wedding details</h2>
+          <app-wedding-details-fields [(draft)]="draft" [problems]="shownProblems()" />
+        </section>
+        <section class="vw-card box">
+          <h2>2 · Package</h2>
+          <app-package-choice [packages]="current.packages" [(chosenId)]="packageId" />
+          @if (submitted() && !packageId()) {
+            <span class="problem">Choose a package.</span>
           }
-        </dl>
-      </section>
-      <section class="vw-card box recommendation">
-        <div class="row">
-          <h2>2 · Recommend a package</h2>
-          <app-sample-badge label="Sample packages, prices and limits · not final" />
+          <span class="vw-hint">
+            The price and contents are kept as they are now. Later package changes do not affect
+            this booking.
+          </span>
+        </section>
+        @if (saveError(); as failure) {
+          <app-booking-error title="Booking not saved" [error]="failure" (reload)="load()" />
+        }
+        <div class="vw-card box">
+          <span class="muted small">
+            The event is created when you confirm the payment. Until then you can correct or cancel
+            the booking.
+          </span>
+          <button type="submit" class="vw-btn vw-btn--primary start" [disabled]="saving()">
+            {{ saving() ? 'Saving booking…' : 'Save booking' }}
+          </button>
         </div>
-        <div class="options" role="radiogroup" aria-label="Package">
-          @for (item of options; track item.id) {
-            <label class="option" [class.chosen]="chosen() === item.id">
-              <span class="row">
-                <span class="vw-serif package-name">{{ item.name }}</span>
-                <input
-                  type="radio"
-                  name="package"
-                  [checked]="chosen() === item.id"
-                  (change)="chosen.set(item.id)"
-                />
-              </span>
-              <span class="muted small">
-                Up to {{ item.guestCapacity.toLocaleString() }} guests ·
-                {{ item.photosPerGuest }} photos each · {{ formatRm(item.priceSen) }}
-              </span>
-              <span class="fit" [attr.data-tone]="fit(item).tone">{{ fit(item).text }}</span>
-            </label>
-          }
-        </div>
-        <span class="vw-hint">
-          Share the recommendation with the customer before confirming. Nothing is booked until
-          payment is verified.
-        </span>
-      </section>
-    </div>
-    <div class="cols">
-      <form class="vw-card box half">
-        <h2>3 · Confirm the booking</h2>
-        <div class="two">
-          <label class="vw-field">
-            Payment reference
-            <input
-              class="vw-input"
-              name="paymentReference"
-              placeholder="e.g. bank transfer ref."
-              [(ngModel)]="paymentReference"
-            />
-          </label>
-          <label class="vw-field">
-            Booking date
-            <input class="vw-input" type="date" name="bookingDate" />
-          </label>
-        </div>
-        <label class="confirm">
-          <input type="checkbox" name="verified" [(ngModel)]="verified" />
-          Payment verified manually by Dua Dara
-        </label>
-        <span class="vw-hint"
-          >Vowed doesn’t take payments. This only records what the customer bought.</span
-        >
       </form>
-      <section class="vw-card box half">
-        <h2>4 · This event gets</h2>
-        <div class="tiles">
-          <div class="vw-tile">
-            <div class="vw-hint">Guest capacity</div>
-            <div class="value vw-serif">{{ selected().guestCapacity }}</div>
-            <div class="vw-hint">guests can join</div>
-          </div>
-          <div class="vw-tile">
-            <div class="vw-hint">Photos per guest</div>
-            <div class="value vw-serif">{{ selected().photosPerGuest }}</div>
-            <div class="vw-hint">fixed by package</div>
-          </div>
-          <div class="vw-tile">
-            <div class="vw-hint">Album retention</div>
-            <div class="value vw-serif">{{ selected().retentionMonths }} months</div>
-            <div class="vw-hint">after the wedding</div>
-          </div>
-          <div class="internal">
-            <div class="row">
-              <span class="vw-hint">Internal allocation</span>
-              <span class="admin-only">Admin only</span>
-            </div>
-            <div class="value vw-serif">{{ selected().internalStorageGb }} GB</div>
-            <div class="vw-hint">editable until published</div>
-          </div>
-        </div>
-        <!-- Disabled until booking creation exists on the backend. It will then also need a
-             payment reference and the "verified manually" tick. -->
-        <button type="button" class="vw-btn vw-btn--primary vw-btn--lg" disabled>
-          Confirm booking · assign {{ selected().name }}
-        </button>
-        <span class="vw-hint center">Capacity locks when the couple publishes this event.</span>
-      </section>
-    </div>
+    }
   `,
   styles: [
     ADMIN_PAGE_STYLES,
     `
-      .customer {
-        padding: 18px 22px;
-      }
-
-      .requirements {
-        flex: 1 1 340px;
-      }
-
-      .recommendation {
-        flex: 2 1 560px;
-      }
-
-      .half {
-        flex: 1 1 420px;
-      }
-
-      dl {
-        margin: 0;
-      }
-
-      dl div {
-        border-bottom: 1px solid rgb(48 59 45 / 0.08);
+      .form {
         display: flex;
-        font-size: 14px;
-        gap: 12px;
-        justify-content: space-between;
-        padding: 9px 0;
-      }
-
-      dt {
-        color: var(--v-text-muted);
-      }
-
-      dd {
-        font-weight: 600;
-        margin: 0;
-        text-align: right;
-      }
-
-      .options {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-      }
-
-      .option {
-        background: var(--v-surface);
-        border: 1px solid rgb(48 59 45 / 0.16);
-        border-radius: 14px;
-        cursor: pointer;
-        display: flex;
-        flex: 1 1 220px;
         flex-direction: column;
-        gap: 6px;
-        padding: 16px;
+        gap: 16px;
       }
 
-      .option.chosen {
-        border: 2px solid var(--v-primary);
-      }
-
-      .option input,
-      .confirm input {
-        accent-color: var(--v-primary);
-        height: 18px;
-        width: 18px;
-      }
-
-      .package-name {
-        font-size: 22px;
-        font-weight: 600;
-      }
-
-      .fit {
-        font-size: 13px;
-        font-weight: 600;
-      }
-
-      .fit[data-tone='ok'] {
-        color: var(--v-primary);
-      }
-
-      .fit[data-tone='warn'] {
-        color: var(--v-warning);
-      }
-
-      .fit[data-tone='muted'] {
-        color: var(--v-text-subtle);
-      }
-
-      .confirm {
-        align-items: center;
-        display: flex;
-        font-size: 14px;
-        gap: 10px;
-      }
-
-      .tiles {
-        display: grid;
-        gap: 10px;
-        grid-template-columns: 1fr 1fr;
-      }
-
-      .internal {
-        background: var(--v-surface);
-        border: 1px dashed var(--v-border-strong);
-        border-radius: 12px;
-        padding: 14px;
-      }
-
-      .center {
-        text-align: center;
+      p {
+        margin: 0;
       }
     `,
   ],
 })
 export class NewBookingComponent {
-  // SAMPLE: read from the customer's booking request.
-  private readonly expectedAttendance = 480;
-  protected readonly requirements = [
-    { label: 'Event', value: 'Sanding' },
-    { label: 'Date', value: '[Wedding date]' },
-    { label: 'Venue', value: '[Venue]' },
-    { label: 'Expected attendance', value: `${this.expectedAttendance} guests` },
-    { label: 'Features wanted', value: 'Invitation, guest camera, wishes' },
-  ];
-  protected readonly options = SAMPLE_PACKAGES.filter((item) => item.status === 'active');
-  private readonly recommendedId = this.recommend();
-  protected readonly chosen = signal(this.recommendedId);
-  protected readonly selected = computed(
-    () => this.options.find((item) => item.id === this.chosen()) ?? this.options[0],
-  );
-  protected readonly formatRm = formatRm;
-  protected paymentReference = '';
-  protected verified = false;
+  private readonly bookings = inject(BookingService);
+  private readonly customers = inject(CustomerService);
+  private readonly packages = inject(PackageService);
+  private readonly router = inject(Router);
+  private readonly customerId = inject(ActivatedRoute).snapshot.paramMap.get('customerId') ?? '';
 
-  protected fit(item: ServicePackage): PackageFit {
-    if (item.guestCapacity < this.expectedAttendance) {
-      return { text: `Too small for ${this.expectedAttendance} guests`, tone: 'warn' };
-    }
-    if (item.id === this.recommendedId) {
-      return { text: `✓ Recommended · fits ${this.expectedAttendance} guests`, tone: 'ok' };
-    }
-    return { text: 'More than this event needs', tone: 'muted' };
+  protected readonly bookingsLink = ['/admin/customers', this.customerId, 'bookings'];
+  protected readonly state = signal<PageState>({ status: 'loading' });
+  protected readonly draft = signal<DetailsDraft>({
+    eventName: '',
+    eventDate: '',
+    venueName: '',
+    expectedAttendance: null,
+  });
+  protected readonly packageId = signal<string | null>(null);
+  protected readonly submitted = signal(false);
+  protected readonly saving = signal(false);
+  protected readonly saveError = signal<BookingErrorKind | null>(null);
+  protected readonly shownProblems = computed(() =>
+    this.submitted() ? detailsProblems(this.draft(), todayInMalaysia()) : {},
+  );
+
+  constructor() {
+    void this.load();
   }
 
-  /** The smallest active package whose capacity fits the expected attendance. */
-  private recommend(): string {
-    const fitting = this.options
-      .filter((item) => item.guestCapacity >= this.expectedAttendance)
-      .sort((a, b) => a.guestCapacity - b.guestCapacity);
-    return (fitting[0] ?? this.options.at(-1))?.id ?? '';
+  protected async load(): Promise<void> {
+    this.state.set({ status: 'loading' });
+    this.saveError.set(null);
+    const [customer, packages] = await Promise.all([
+      this.customers.getCustomer(this.customerId),
+      this.packages.listPackages(),
+    ]);
+    if (!customer.ok) {
+      this.state.set({ status: 'error', error: loadError(customer.error.kind) });
+    } else if (!packages.ok) {
+      this.state.set({ status: 'error', error: loadError(packages.error) });
+    } else {
+      this.state.set({
+        status: 'ready',
+        customer: customer.value,
+        packages: packages.value.filter((item) => item.status !== 'inactive'),
+      });
+    }
+  }
+
+  protected async save(event: Event): Promise<void> {
+    event.preventDefault();
+    if (this.saving()) {
+      return;
+    }
+    this.submitted.set(true);
+    this.saveError.set(null);
+    const packageId = this.packageId();
+    if (!packageId || Object.keys(this.shownProblems()).length > 0) {
+      return;
+    }
+
+    this.saving.set(true);
+    try {
+      const result = await this.bookings.createRequest(
+        this.customerId,
+        packageId,
+        toDetails(this.draft()),
+      );
+      if (result.ok) {
+        await this.router.navigate(['/admin/bookings', result.value]);
+      } else {
+        this.saveError.set(result.error);
+      }
+    } finally {
+      this.saving.set(false);
+    }
   }
 }

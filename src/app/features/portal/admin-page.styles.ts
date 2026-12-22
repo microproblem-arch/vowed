@@ -132,4 +132,14 @@ export const ADMIN_PAGE_STYLES = `
   .small {
     font-size: 13px;
   }
+
+  .problem {
+    color: var(--v-danger);
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .vw-input[aria-invalid='true'] {
+    border-color: var(--v-danger);
+  }
 `;

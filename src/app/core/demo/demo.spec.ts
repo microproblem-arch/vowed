@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
+import { BookingService } from '../../features/bookings/booking.service';
 import { CustomerService } from '../../features/customers/customer.service';
 import { AuthService } from '../auth/auth.service';
 import { DEMO_ACCESS } from './demo-access';
@@ -66,6 +67,24 @@ describe('client demo build', () => {
     await harness.fixture.whenStable();
 
     expect(harness.routeNativeElement?.querySelectorAll('tbody tr').length).toBe(4);
+  });
+
+  it('takes a sample booking from request to paid event', async () => {
+    const bookings = TestBed.inject(BookingService);
+    const listed = await bookings.listRequests({ customerId: 'c1' }, 0);
+    const request = listed.ok ? listed.value.requests[0] : undefined;
+    const payment = {
+      amountSen: 129000,
+      reference: 'DEMO-1',
+      paidOn: '2026-12-22',
+      replacedEventId: null,
+    };
+
+    expect((await bookings.confirmPayment(request!, 'classic', payment)).ok).toBe(true);
+    const events = await bookings.listCustomerEvents('c1');
+    expect(events.ok && events.value[0].eventName).toBe(request!.eventName);
+    const again = await bookings.closeRequest(request!.id, 'cancel', 'Too late');
+    expect(again).toEqual({ ok: false, error: 'not-open' });
   });
 
   it('groups the sample photos by guest for the Couple demo', async () => {

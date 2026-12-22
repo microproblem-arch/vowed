@@ -52,6 +52,19 @@ export const adminRoutes: Routes = [
           import('../bookings/new-booking.component').then((m) => m.NewBookingComponent),
       },
       {
+        path: 'bookings',
+        title: 'Bookings',
+        data: { icon: 'list' },
+        loadComponent: () =>
+          import('../bookings/booking-list.component').then((m) => m.BookingListComponent),
+      },
+      {
+        path: 'bookings/:requestId',
+        title: 'Booking',
+        loadComponent: () =>
+          import('../bookings/booking-request.component').then((m) => m.BookingRequestComponent),
+      },
+      {
         path: 'events',
         title: 'Events',
         data: { icon: 'event' },
@@ -96,8 +109,7 @@ export const adminRoutes: Routes = [
       },
       {
         path: 'settings',
-        title: 'Settings',
-        data: { icon: 'settings' },
+        // Without a title it stays out of the navigation. The page is unfinished.
         loadComponent: () =>
           import('../admin/admin-settings.component').then((m) => m.AdminSettingsComponent),
       },

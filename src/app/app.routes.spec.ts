@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { routes } from './app.routes';
 import { AuthService, type ReadyAuthState } from './core/auth/auth.service';
 import type { PortalRole } from './core/auth/portal-role';
+import { BookingService } from './features/bookings/booking.service';
 import { CoupleAlbumService } from './features/couple/couple-album.service';
 import { CustomerService } from './features/customers/customer.service';
 import { GUEST_API, GuestProblem } from './features/guest/guest-api';
@@ -53,6 +54,14 @@ describe('Vowed application routes', () => {
           },
         },
         {
+          provide: BookingService,
+          useValue: {
+            listRequests: async () => ({ ok: true, value: { requests: [], hasNextPage: false } }),
+            getRequest: async () => ({ ok: false, error: 'not-found' }),
+            listCustomerEvents: async () => ({ ok: true, value: [] }),
+          },
+        },
+        {
           provide: PackageService,
           useValue: {
             listPackages: async () => ({ ok: true, value: [] }),
@@ -90,7 +99,6 @@ describe('Vowed application routes', () => {
   it.each<[string, string, string, string, PortalRole]>([
     ['/admin', '/admin/dashboard', 'Admin portal', 'Dashboard', 'ADMIN'],
     ['/admin/events', '/admin/events', 'Admin portal', 'Events', 'ADMIN'],
-    ['/admin/settings', '/admin/settings', 'Admin portal', 'Settings', 'ADMIN'],
     ['/couple/events', '/couple/events', 'Couple portal', 'My events', 'COUPLE'],
     ['/couple/event', '/couple/event', 'Couple portal', 'Event details', 'COUPLE'],
     ['/couple/wishes', '/couple/wishes', 'Couple portal', 'Guest wishes', 'COUPLE'],
@@ -178,6 +186,8 @@ describe('Vowed application routes', () => {
   });
 
   it.each([
+    ['/admin/bookings', 'Bookings'],
+    ['/admin/bookings/request-id', 'Bookings'],
     ['/admin/packages', 'Packages'],
     ['/admin/packages/new', 'Packages'],
     ['/admin/packages/package-id', 'Packages'],
@@ -189,6 +199,8 @@ describe('Vowed application routes', () => {
     expect(TestBed.inject(Router).url).toBe(url);
     expect(view?.querySelector('nav [aria-current="page"]')?.textContent?.trim()).toBe(navItem);
     expect(view?.querySelector('app-sample-badge')).toBeNull();
+    // The Settings page is unfinished, so nothing links to it.
+    expect(view?.querySelector('nav a[href="/admin/settings"]')).toBeNull();
   });
 
   it.each<[string, string, string, PortalRole]>([

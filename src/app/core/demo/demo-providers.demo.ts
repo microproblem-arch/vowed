@@ -1,4 +1,5 @@
 import type { Provider } from '@angular/core';
+import { BookingService } from '../../features/bookings/booking.service';
 import { CoupleAlbumService } from '../../features/couple/couple-album.service';
 import { CustomerService } from '../../features/customers/customer.service';
 import { GUEST_API } from '../../features/guest/guest-api';
@@ -7,6 +8,7 @@ import { PackageService } from '../../features/packages/package.service';
 import { AuthService } from '../auth/auth.service';
 import { DEMO_ACCESS } from './demo-access';
 import { DemoAuthService } from './demo-auth.service';
+import { DemoBookingService } from './demo-booking.service';
 import { DemoCoupleAlbumService } from './demo-couple-album.service';
 import { DemoCustomerService } from './demo-customer.service';
 import { DemoPackageService } from './demo-package.service';
@@ -18,6 +20,7 @@ export const DEMO_PROVIDERS: Provider[] = [
   { provide: DEMO_ACCESS, useExisting: DemoAuthService },
   { provide: CustomerService, useClass: DemoCustomerService },
   { provide: PackageService, useClass: DemoPackageService },
+  { provide: BookingService, useClass: DemoBookingService },
   { provide: CoupleAlbumService, useClass: DemoCoupleAlbumService },
   // Only the sample events exist here, so any other link is unavailable.
   { provide: GUEST_API, useExisting: SampleGuestApi },

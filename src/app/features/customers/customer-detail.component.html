@@ -27,7 +27,7 @@
     @let customer = current.customer;
     @let accountStatus = customerStatus(customer);
     <h1 id="customer-title">{{ customer.fullName }}</h1>
-    <a class="text-link" routerLink="bookings">Event bookings (sample)</a>
+    <a class="text-link" routerLink="bookings">Event bookings</a>
 
     @if (saved()) {
       <div class="notice" role="status">

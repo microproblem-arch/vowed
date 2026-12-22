@@ -23,6 +23,8 @@ export interface Package {
   /** Guidance such as "Up to 300 guests". It is never enforced. */
   recommendedFor: string;
   priceSen: number;
+  /** Set only while a promotion is running. The database then charges this price. */
+  promoPriceSen?: number;
   /** Days after the event date. */
   uploadDays: number;
   /** Days after the event date. Always longer than the upload period. */
@@ -35,19 +37,23 @@ export interface Package {
   status: PackageStatus;
 }
 
-export type PackageValues = Omit<Package, 'id'>;
+export type PackageValues = Omit<Package, 'id' | 'promoPriceSen'>;
 
 export type PackageErrorKind =
   'invalid-input' | 'name-exists' | 'signed-out' | 'forbidden' | 'not-found' | 'unavailable';
 
 export type PackageResult<T> = { ok: true; value: T } | { ok: false; error: PackageErrorKind };
 
-interface PackageRow {
+/** Columns of `cfg_package`. A booking request keeps a copy of them. */
+export interface PackageRow {
   id: string;
   name: string;
   description: string;
   recommended_for: string;
   price_sen: number;
+  promo_price_sen: number | null;
+  promo_starts_at: string | null;
+  promo_ends_at: string | null;
   upload_days: number;
   retention_days: number;
   features: PackageFeature[];
@@ -57,10 +63,10 @@ interface PackageRow {
   status: PackageStatus;
 }
 
-// Promotions, badges and display order have no screen yet, so they are neither read nor overwritten.
+// Promotions, badges and display order cannot be edited yet, so they are never overwritten.
 const COLUMNS =
-  'id, name, description, recommended_for, price_sen, upload_days, retention_days, features, ' +
-  'themes, photo_filters, storage_allocation_gb, status';
+  'id, name, description, recommended_for, price_sen, promo_price_sen, promo_starts_at, ' +
+  'promo_ends_at, upload_days, retention_days, features, themes, photo_filters, storage_allocation_gb, status';
 
 /**
  * Reads and changes `cfg_package` as documented in supabase/README.md. The row policy enforces Admin
@@ -119,13 +125,14 @@ export class PackageService {
   }
 }
 
-function toPackage(row: PackageRow): Package {
+export function toPackage(row: PackageRow): Package {
   return {
     id: row.id,
     name: row.name,
     description: row.description,
     recommendedFor: row.recommended_for,
     priceSen: row.price_sen,
+    promoPriceSen: runningPromoPrice(row),
     uploadDays: row.upload_days,
     retentionDays: row.retention_days,
     features: row.features,
@@ -136,7 +143,23 @@ function toPackage(row: PackageRow): Package {
   };
 }
 
-function toColumns(values: PackageValues): Omit<PackageRow, 'id'> {
+function runningPromoPrice(row: PackageRow): number | undefined {
+  const { promo_price_sen, promo_starts_at, promo_ends_at } = row;
+  if (promo_price_sen === null || !promo_starts_at || !promo_ends_at) {
+    return undefined;
+  }
+  const now = Date.now();
+  return now >= Date.parse(promo_starts_at) && now < Date.parse(promo_ends_at)
+    ? promo_price_sen
+    : undefined;
+}
+
+type EditableColumns = Omit<
+  PackageRow,
+  'id' | 'promo_price_sen' | 'promo_starts_at' | 'promo_ends_at'
+>;
+
+function toColumns(values: PackageValues): EditableColumns {
   return {
     name: values.name,
     description: values.description,

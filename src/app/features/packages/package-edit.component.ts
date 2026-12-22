@@ -407,16 +407,6 @@ type EditState = { status: 'loading' | 'ready' } | { status: 'error'; error: Pac
         color: var(--v-text-muted);
       }
 
-      .problem {
-        color: var(--v-danger);
-        font-size: 13px;
-        font-weight: 400;
-      }
-
-      .vw-input[aria-invalid='true'] {
-        border-color: var(--v-danger);
-      }
-
       .swatch {
         border: 1px solid;
         border-radius: 6px;

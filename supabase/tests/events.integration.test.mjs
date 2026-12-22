@@ -36,7 +36,7 @@ test('local bookings, events and upgrades', async (t) => {
       target_event_id: eventId,
       target_package_id: packageId,
       paid_amount_sen: amount,
-      paid_reference: 'UPGRADE-1',
+      paid_reference: `UPGRADE-${eventId}`,
       paid_on: dateFromToday(0),
     });
 
@@ -56,7 +56,10 @@ test('local bookings, events and upgrades', async (t) => {
           new_event_date: dateFromToday(60),
           change_reason: 'Later',
         }),
-        client.rpc('decline_booking_request', { target_request_id: randomUUID() }),
+        client.rpc('decline_booking_request', {
+          target_request_id: randomUUID(),
+          change_reason: 'No',
+        }),
         client.rpc('correct_request_package', {
           target_request_id: randomUUID(),
           new_package_id: basic.id,
@@ -93,15 +96,20 @@ test('local bookings, events and upgrades', async (t) => {
     );
     assert.equal(forOther.error?.details, 'REQUEST_NOT_OPEN');
 
+    const requested = {
+      target_request_id: sent.id,
+      new_event_name: request.event_name,
+      new_event_date: request.event_date,
+      new_venue_name: request.venue_name,
+      attendance: request.expected_attendance,
+    };
     const attempts = await Promise.all(
-      [1, 2, 3].map(() =>
-        admin.client.rpc('create_booking', bookingFor(couple, { target_request_id: sent.id })),
-      ),
+      [1, 2, 3].map(() => admin.client.rpc('create_booking', bookingFor(couple, requested))),
     );
     assert.equal(attempts.filter(({ error }) => error === null).length, 1);
 
     const { data: declined } = await sendRequest();
-    const decline = { target_request_id: declined.id };
+    const decline = { target_request_id: declined.id, change_reason: 'Fully booked' };
     assert.equal((await admin.client.rpc('decline_booking_request', decline)).error, null);
     const again = await admin.client.rpc('decline_booking_request', decline);
     assert.equal(again.error?.details, 'REQUEST_NOT_OPEN');
@@ -424,7 +432,14 @@ test('local bookings, events and upgrades', async (t) => {
     const confirm = (packageId) =>
       admin.client.rpc(
         'create_booking',
-        bookingFor(couple, { target_request_id: request.id, target_package_id: packageId }),
+        bookingFor(couple, {
+          target_request_id: request.id,
+          target_package_id: packageId,
+          new_event_name: 'Tandang',
+          new_event_date: dateFromToday(50),
+          new_venue_name: 'Dewan',
+          attendance: 200,
+        }),
       );
 
     assert.equal((await confirm(right.id)).error?.details, 'PACKAGE_NOT_REQUESTED');
@@ -444,7 +459,8 @@ test('local bookings, events and upgrades', async (t) => {
 
     const [record] = await queryLocalDatabase(
       `select actor_user_id, details->>'before' as before, details->>'after' as after
-       from public.aud_activity_log where details->>'booking_request_id' = '${request.id}'`,
+       from public.aud_activity_log
+       where booking_request_id = '${request.id}' and action = 'request_package_corrected'`,
     );
     assert.deepEqual(record, { actor_user_id: admin.id, before: chosen.id, after: right.id });
   });

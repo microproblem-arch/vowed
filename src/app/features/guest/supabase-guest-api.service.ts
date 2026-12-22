@@ -1,6 +1,7 @@
 import { Injectable, Injector, inject } from '@angular/core';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { environment } from '../../../environments/environment';
+import { todayInMalaysia } from '../../core/business-date';
 import { EventLanguage, WeddingTheme } from '../../core/models/wedding-event.model';
 import { SUPABASE_CLIENT } from '../../core/supabase/supabase-client';
 import type { PhotoFilter } from './camera/camera-presets';
@@ -237,9 +238,4 @@ function storageUrl(path: string): string {
 async function readErrorCode(response: Response): Promise<string> {
   const body: { code?: string } | null = await response.json().catch(() => null);
   return body?.code ?? '';
-}
-
-/** Deadlines are Malaysian calendar dates. `en-CA` formats them as `YYYY-MM-DD`. */
-function todayInMalaysia(): string {
-  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
 }

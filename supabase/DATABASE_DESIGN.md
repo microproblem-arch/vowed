@@ -36,7 +36,8 @@ Nothing is on staging or production. Branch, commits and test results are in [PR
 - Admins read and change `cfg_package` directly, under a row policy, instead of through functions. A save function would need about 17 parameters, and the constraints already validate the data.
 - A trigger records package changes in `aud_activity_log`, so no change can skip it. The table starts with only what packages need, and the events migration extends it.
 - A package with video must also include the camera or gallery upload.
-- Feature and filter values use `snake_case`, such as `gallery_upload` and `golden_hour`. The package pages use the same values. The sample booking data still uses `guestAlbum`, so it must change when bookings are connected.
+- Feature and filter values use `snake_case`, such as `gallery_upload` and `golden_hour`. The package and booking pages use the same values. The sample data of the Couple pages still uses `guestAlbum`.
+- A booking request keeps the whole `cfg_package` row as JSON instead of copied columns. `create_booking` reads it back as a package, so both ways of booking share the same code. A later migration that adds a required column to `cfg_package` must also add it to open requests.
 - Purchases are only ever added. Each keeps a copy of what the event included after it, so an upgrade does not erase what was originally bought. The planned function to replace a draft event's package is removed.
 - An upgrade keeps the better value of the current event and the new package, and combines their lists.
 - Admins read events, purchases and storage directly, under row policies, instead of through list functions.
@@ -133,7 +134,7 @@ erDiagram
 | `mst_event`: `kept_uploads_end_on`, `kept_retention_ends_on`                                        | Minimum deadlines of a published event that has moved                                 |
 | `mst_event`: `cancelled_at`                                                                         | A cancelled event stays on record. The reason is in the audit log                     |
 | `mst_event`: `replaces_event_id`                                                                    | Links a rebooking to the cancelled event, so one payment counts as revenue once       |
-| `trn_booking_request`: `package_id`                                                                 | The package the couple chose, if any                                                  |
+| `trn_booking_request`: `package_id`, `quoted_price_sen`, `package_snapshot`                         | The package that was chosen, if any, with its price and contents at that moment       |
 | `mst_event`: `uploads_enabled`, `wishes_enabled`                                                    | Switches for the couple during the upload period                                      |
 | `trn_event_purchase`: `package_name`, `entitlements`, `amount_sen`                                  | What was actually sold, even if the event or package later changes                    |
 | `trn_media`: `kind`, `storage_folder`                                                               | Calculated, so they always match the file type and IDs                                |
@@ -173,6 +174,10 @@ Promotional prices and badges could also be left out of the first release. They 
 | A couple cannot change dates, package values or status                                      | Column permissions                                  | Enforced            |
 | Moving a published event never shortens its deadlines, unless an Admin allows it            | `update_event_date`                                 | Enforced            |
 | The booked package is the one on the request                                                | `create_booking`                                    | Enforced            |
+| An open request keeps the agreed price and contents                                         | Trigger on `trn_booking_request`                    | Enforced            |
+| A deactivated customer gets no booking                                                      | `lock_customer_for_booking`                         | Enforced            |
+| One open request per customer, event name and date                                          | Unique index                                        | Enforced            |
+| A payment reference is recorded once, except for a replaced event                           | Trigger on `trn_event_purchase`                     | Enforced            |
 | A payment moved from a cancelled event counts as revenue once                               | `create_booking`, `revenue_purchase` view           | Enforced            |
 | A cancelled event cannot be edited, upgraded, moved or published                            | `lock_event_for_admin`, `publish_event`, row policy | Enforced            |
 | Sold packages, buyers, and Admins who confirmed a payment cannot be deleted                 | Foreign keys                                        | Enforced            |
@@ -188,7 +193,7 @@ Promotional prices and badges could also be left out of the first release. They 
 | Media, guests and wishes are deleted 7 days after retention ends, also for cancelled events | Daily job                                           | Drafted             |
 
 - **Event states:** `draft` → `published` → `completed`. An Admin can cancel a draft or published event, which is final. Publishing cannot be undone. Nothing sets `completed` until the cleanup job exists.
-- **Booking requests:** `submitted` becomes `booked`, `declined` or `withdrawn`.
+- **Booking requests:** `submitted` becomes `booked`, `declined`, `cancelled` or `withdrawn`.
 - **The event date** is changed only by an Admin, with a reason, because both periods count from it. A published event keeps its end dates when it moves earlier, unless the Admin explicitly allows shorter ones.
 
 ## 5. Packages and event configuration
@@ -338,20 +343,20 @@ Cost beyond the Supabase Pro plan's included 100 GB of [storage](https://supabas
 
 ## Functions
 
-Errors use an HTTP status and a stable code in `details`. Admin functions call the existing `require_customer_admin()` and write to the audit log in the same transaction, except when declining a request. "Done" means applied locally. Parameters and errors are in [README.md](README.md#bookings-and-events).
+Errors use an HTTP status and a stable code in `details`. Admin functions call the existing `require_customer_admin()` and write to the audit log in the same transaction. "Done" means applied locally. Parameters and errors are in [README.md](README.md#bookings-and-events).
 
-| Caller                      | Function                                                                                                                                     | State    |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| Admin                       | `list_customers`, `get_customer`, `update_customer`, `start_invitation_resend`, `set_customer_active`, `delete_customer`                     | Done     |
-| Public                      | `list_public_packages`: no storage fields                                                                                                    | Done     |
-| Admin                       | `create_booking`, `upgrade_event`, `extend_event`, `update_event_date`, `cancel_event`, `correct_request_package`, `decline_booking_request` | Done     |
-| Admin                       | `get_event_storage_report`: comes with media. Reopening an event during the 7-day grace period comes with cleanup                            | To build |
-| Couple                      | `publish_event`: rejected after the upload period. `withdraw_booking_request`                                                                | Done     |
-| Couple                      | `list_guest_albums`                                                                                                                          | Done     |
-| Couple                      | `delete_media`                                                                                                                               | Drafted  |
-| Guest                       | `get_invitation`, `join_event`, `get_guest_session`, `send_wish`                                                                             | Done     |
-| `guest-media` Edge Function | `reserve_upload`, `find_guest_upload`, `confirm_upload`, `list_guest_media`                                                                  | Done     |
-| Daily job                   | `complete_expired_events`, `claim_media_for_deletion`, `finish_media_deletion`, `delete_expired_guests`                                      | Drafted  |
+| Caller                      | Function                                                                                                                                                                                                                                                                    | State    |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Admin                       | `list_customers`, `get_customer`, `update_customer`, `start_invitation_resend`, `set_customer_active`, `delete_customer`                                                                                                                                                    | Done     |
+| Public                      | `list_public_packages`: no storage fields                                                                                                                                                                                                                                   | Done     |
+| Admin                       | `create_booking_request`, `list_booking_requests`, `get_booking_request`, `correct_booking_request`, `cancel_booking_request`, `create_booking`, `upgrade_event`, `extend_event`, `update_event_date`, `cancel_event`, `correct_request_package`, `decline_booking_request` | Done     |
+| Admin                       | `get_event_storage_report`: comes with media. Reopening an event during the 7-day grace period comes with cleanup                                                                                                                                                           | To build |
+| Couple                      | `publish_event`: rejected after the upload period. `withdraw_booking_request`                                                                                                                                                                                               | Done     |
+| Couple                      | `list_guest_albums`                                                                                                                                                                                                                                                         | Done     |
+| Couple                      | `delete_media`                                                                                                                                                                                                                                                              | Drafted  |
+| Guest                       | `get_invitation`, `join_event`, `get_guest_session`, `send_wish`                                                                                                                                                                                                            | Done     |
+| `guest-media` Edge Function | `reserve_upload`, `find_guest_upload`, `confirm_upload`, `list_guest_media`                                                                                                                                                                                                 | Done     |
+| Daily job                   | `complete_expired_events`, `claim_media_for_deletion`, `finish_media_deletion`, `delete_expired_guests`                                                                                                                                                                     | Drafted  |
 
 Cleanup needs one more Edge Function, `media-cleanup`. Building a ZIP in an Edge Function is not realistic, because hosted functions [are limited](https://supabase.com/docs/guides/functions/limits) to 256 MB of memory and 2 seconds of CPU time.
 
@@ -383,7 +388,7 @@ Each step is one ticket with its functions, tests and README update.
 
 1. Rename `profiles` to `mst_profile`. **Committed:** `20261220100051_rename_profiles_to_mst_profile.sql`
 2. Types, packages and the audit log. **Committed:** `20261220100922_create_packages.sql`
-3. Booking requests, events, purchases, event storage and upgrades. **Committed:** `20261220101804_create_events.sql`, `20261220104223_events_business_rules.sql` and `20261220110221_record_event_replacements.sql`
+3. Booking requests, events, purchases, event storage and upgrades. **Committed:** `20261220101804_create_events.sql`, `20261220104223_events_business_rules.sql` and `20261220110221_record_event_replacements.sql` Agreed packages and unpaid bookings: `20261222135128_booking_requests.sql`, applied locally only.
 4. Guests and wishes: invitation, joining, guest session and sending wishes. **Committed:** `20261220104539_create_guests_and_wishes.sql`
 5. Done: photos, their Storage bucket and the `guest-media` function. Videos are drafted.
 6. Deleting media, and retention and cleanup jobs. The database part is drafted. **Must be live before the first paid event's retention ends.**
@@ -392,7 +397,7 @@ The remaining steps add tables and functions, and extend the list of audit actio
 
 ## Verification
 
-**Implemented tables:** 77 integration tests pass on the local Supabase stack, using real sign-ins and the API: 19 for events, 12 for guests and wishes, 12 for photos with real files in Storage, 9 for packages, 20 for customers and 5 for profiles. They cover access for each role, package edits after a sale, duplicate and simultaneous bookings, upgrades, and audit records. Commands are in [README.md](README.md).
+**Implemented tables:** 90 integration tests pass on the local Supabase stack, using real sign-ins and the API: 13 for booking requests, 19 for events, 12 for guests and wishes, 12 for photos with real files in Storage, 9 for packages, 20 for customers and 5 for profiles. They cover access for each role, package edits after a sale, duplicate and simultaneous bookings, upgrades, and audit records. Commands are in [README.md](README.md).
 
 **Draft for videos, deletion and cleanup:** it still loads on top of the current migrations, but its behaviour was last tested before the guest module was built. At that time, 146 checks passed on a scratch PostgreSQL 17, on top of the real migrations, with simplified stand-ins for Supabase Auth and Storage. They covered simultaneous joins and uploads, storage limits, retries, deadlines and cleanup. **That script is not in the repository.** Write these cases as integration tests when each draft becomes a migration.
 
