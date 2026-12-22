@@ -19,7 +19,7 @@ import { SAMPLE_COUPLE_EVENTS, SELECTED_EVENT } from './couple-sample';
         <div class="vw-eyebrow">Your account</div>
         <h1>My events</h1>
       </div>
-      <a class="vw-btn vw-btn--primary" routerLink="../package/request">Request another event</a>
+      <a class="vw-btn vw-btn--primary" routerLink="/couple/bookings/new">Book another event</a>
     </div>
     <app-sample-badge label="Sample data" class="start" />
 

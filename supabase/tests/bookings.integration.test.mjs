@@ -75,6 +75,10 @@ test('local booking requests', async (t) => {
           { target_customer_id: couple.id, target_package_id: onSale.id, ...detailsOf() },
         ],
         ['correct_booking_request', { target_request_id, ...detailsOf() }],
+        [
+          'approve_booking_request',
+          { target_request_id, reviewed_package_id: onSale.id, reviewed_price_sen: 7900 },
+        ],
         ['decline_booking_request', { target_request_id, change_reason: 'No' }],
         ['cancel_booking_request', { target_request_id, change_reason: 'No' }],
         ['list_booking_requests', {}],
@@ -83,7 +87,7 @@ test('local booking requests', async (t) => {
         assert.equal((await rpc(name, parameters, account)).error?.code, '42501', name);
       }
     }
-    assert.equal((await readRequest(target_request_id)).status, 'submitted');
+    assert.equal((await readRequest(target_request_id)).status, 'approved');
   });
 
   await t.test('a request keeps its price and contents when the package changes', async () => {
@@ -117,6 +121,15 @@ test('local booking requests', async (t) => {
     assert.equal((await readRequest(sent.id)).quoted_price_sen, 4990);
 
     // The package is no longer sold, but this request is still valid.
+    assert.equal((await confirm(sent.id)).error?.details, 'REQUEST_NOT_APPROVED');
+    const approval = {
+      target_request_id: sent.id,
+      reviewed_package_id: offered.id,
+      reviewed_price_sen: 4990,
+    };
+    assert.equal((await rpc('approve_booking_request', approval)).error, null);
+    const twice = await rpc('approve_booking_request', approval);
+    assert.equal(twice.error?.details, 'NOTHING_TO_CHANGE');
     const booked = await confirm(sent.id);
     assert.equal(booked.error, null);
     const event = await readEvent(booked.data);
@@ -148,7 +161,12 @@ test('local booking requests', async (t) => {
       expected_attendance: 100,
       package_id: onSale.id,
     };
-    for (const spoof of [{ quoted_price_sen: 1 }, { package_snapshot: {} }]) {
+    for (const spoof of [
+      { quoted_price_sen: 1 },
+      { package_snapshot: {} },
+      { status: 'approved' },
+      { event_date: dateFromToday(-1) },
+    ]) {
       const insert = await couple.client.from('trn_booking_request').insert({ ...row, ...spoof });
       assert.equal(insert.error?.code, '42501');
     }
@@ -196,7 +214,7 @@ test('local booking requests', async (t) => {
       assert.equal(correct.error, null);
       const late = await confirm(id, { new_event_date: stale.event_date });
       assert.equal(late.error?.details, 'REQUEST_CHANGED');
-      assert.equal((await readRequest(id)).status, 'submitted');
+      assert.equal((await readRequest(id)).status, 'approved');
       assert.equal((await confirm(id)).error, null);
     },
   );
@@ -211,7 +229,7 @@ test('local booking requests', async (t) => {
       for (const reason of [null, ' ']) {
         assert.equal((await close(reason)).error?.code, '23514');
       }
-      assert.equal((await readRequest(id)).status, 'submitted', 'A refused change is undone');
+      assert.equal((await readRequest(id)).status, 'approved', 'A refused change is undone');
 
       assert.equal((await close('Date not available')).error, null);
       const request = await readRequest(id);
@@ -250,7 +268,7 @@ test('local booking requests', async (t) => {
     for (const { error } of await Promise.all(attempts)) {
       assert.equal(error?.details, 'CUSTOMER_DEACTIVATED');
     }
-    assert.equal((await readRequest(id)).status, 'submitted');
+    assert.equal((await readRequest(id)).status, 'approved');
     assert.equal((await setActive(true)).error, null);
     assert.equal((await confirm(id)).error, null);
   });
@@ -341,7 +359,7 @@ test('local booking requests', async (t) => {
     const id = await record({ target_customer_id: otherCouple.id });
     const list = async (parameters) =>
       (await rpc('list_booking_requests', { page_limit: 100, ...parameters })).data;
-    const own = await list({ target_customer_id: otherCouple.id, request_status: 'submitted' });
+    const own = await list({ target_customer_id: otherCouple.id, request_status: 'open' });
     assert.ok(own.some((request) => request.id === id));
     assert.ok(own.every((request) => request.customer_id === otherCouple.id));
     assert.equal(own[0].customer_name, 'Test other');

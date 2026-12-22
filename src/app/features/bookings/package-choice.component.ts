@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
 import { formatRm } from '../../core/models/booking.model';
 import { StatusChipComponent } from '../../shared/ui/status-chip.component';
-import type { Package } from '../packages/package.service';
+import type { PackageOption } from '../packages/package.service';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
 
-/** Packages an Admin can assign, with their current price. */
+/** Packages to choose from, with their current price. */
 @Component({
   selector: 'app-package-choice',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,7 +38,23 @@ import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
           }
         </label>
       } @empty {
-        <p class="muted">No package can be sold right now. Activate one on the Packages page.</p>
+        @if (!noneLabel()) {
+          <p class="muted">No package can be sold right now. Activate one on the Packages page.</p>
+        }
+      }
+      @if (noneLabel(); as label) {
+        <label class="option" [class.chosen]="chosenId() === null">
+          <span class="row">
+            <span class="vw-serif package-name">{{ label }}</span>
+            <input
+              type="radio"
+              name="package"
+              [checked]="chosenId() === null"
+              (change)="chosenId.set(null)"
+            />
+          </span>
+          <span class="muted small">Dua Dara suggests a package and its price before you pay.</span>
+        </label>
       }
     </div>
   `,
@@ -82,7 +98,9 @@ import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
   ],
 })
 export class PackageChoiceComponent {
-  readonly packages = input.required<readonly Package[]>();
+  readonly packages = input.required<readonly PackageOption[]>();
   readonly chosenId = model.required<string | null>();
+  /** Adds the choice of no package, for customers who want advice. */
+  readonly noneLabel = input<string>();
   protected readonly formatRm = formatRm;
 }

@@ -32,25 +32,33 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Admin packages:** the package pages create, view, edit, activate and deactivate real packages. Tested manually and **approved**. Not deployed. It needed no migration.
 
-**Admin bookings:** Admins record bookings, correct them, decline or cancel them, and confirm payments. The rules are in the [bookings section](supabase/README.md#bookings-and-events). This awaits review and is not deployed.
+**Admin bookings:** Admins record, approve, correct, decline and cancel bookings, and confirm payments. The rules are in the [bookings section](supabase/README.md#bookings-and-events). Committed, awaits review and is not deployed.
 
-**Database:** the first ten migrations are applied locally and on the hosted project `vowed-staging`. The eleventh, `20261222135128_booking_requests.sql`, is applied **locally only**. The local database has three sample packages, one inactive test package and no events.
+**Simulated FPX payments:** customers can pay an approved booking with a test bank, for development and staging. The rules and the switch are in the [online payments section](supabase/README.md#online-payments). Committed, awaits review and is not deployed.
+
+**Customer bookings:** customers send a booking for approval at `/couple/bookings/new`, and can withdraw an unpaid one. The [bookings section](supabase/README.md#bookings-and-events) has the rules. Committed, awaits review and is not deployed.
+
+**Database:** the first ten migrations are applied locally and on the hosted project `vowed-staging`. `20261222135128_booking_requests.sql` and `20261222150000_online_payments.sql` are applied **locally only**. The local database has three sample packages, one inactive test package and no events. The test bank is switched on there.
 
 **Last test results**, on the local Supabase stack:
 
-| Check                                                                                       | Result                    |
-| ------------------------------------------------------------------------------------------- | ------------------------- |
-| Customers, events, guests, media and profiles integration suites, with the customer changes | 68 of 68 passed           |
-| Packages integration suite, 22 December                                                     | 9 of 9 passed             |
-| Booking requests integration suite, 22 December                                             | 13 of 13 passed           |
-| Events integration suite, 22 December                                                       | 19 of 19 passed           |
-| Angular tests of bookings, packages, routes and the demo, 22 December                       | 169 of 169 passed         |
-| Admin bookings in headless Edge on local Supabase, 22 December                              | Passed                    |
-| Customer management in headless Edge                                                        | 8 of 8 passed             |
-| Guest pages and couple albums in headless Edge, with a simulated camera                     | 16 of 16 scenarios passed |
-| All Angular tests, before the package pages                                                 | 245 of 245 passed         |
-| All ten migrations replayed on an empty database                                            | No differences            |
-| Browser check of sign-in, customer creation and activation, before the packages migration   | 11 of 11 passed           |
+| Check                                                                                        | Result                    |
+| -------------------------------------------------------------------------------------------- | ------------------------- |
+| Customers, events, guests, media and profiles integration suites, with the customer changes  | 68 of 68 passed           |
+| Packages integration suite, 22 December                                                      | 9 of 9 passed             |
+| Booking requests integration suite, 22 December                                              | 13 of 13 passed           |
+| Simulated payments integration suite, 22 December                                            | 17 of 17 passed           |
+| Customers integration suite, 22 December                                                     | 20 of 20 passed           |
+| Events integration suite, 22 December                                                        | 19 of 19 passed           |
+| Angular tests of bookings, payments, packages, routes and the demo, 22 December              | 166 of 166 passed         |
+| Admin bookings in headless Edge on local Supabase, 22 December                               | Passed                    |
+| Customer sends, withdraws and pays a booking in headless Edge on local Supabase, 22 December | Passed                    |
+| Approval and simulated payments in headless Edge on local Supabase, 22 December              | Passed                    |
+| Customer management in headless Edge                                                         | 8 of 8 passed             |
+| Guest pages and couple albums in headless Edge, with a simulated camera                      | 16 of 16 scenarios passed |
+| All Angular tests, before the package pages                                                  | 245 of 245 passed         |
+| All twelve migrations replayed on an empty database, 22 December                             | Only line endings differ  |
+| Browser check of sign-in, customer creation and activation, before the packages migration    | 11 of 11 passed           |
 
 **Next steps**
 
@@ -74,9 +82,9 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 - **Expired media is hidden but not deleted yet.** Files of abandoned or rejected uploads also stay in Storage. The cleanup job must be live before the first paid event's retention ends.
 - **Unsent photos are lost when the page is closed or reloaded.** The browser asks for confirmation first, although iPhones may not show it. Photos that were sent are safe.
 - **The decorative frame of a photo style is not saved,** only its colours. Decide whether guests expect the frame in the photo.
-- **The Admin dashboard, events and storage pages, and most Couple pages, still show sample data,** including photos per guest, guest capacity and retention in months. The Admin customer, package and booking pages use real records. The guest pages and the Guest album page use real events.
+- **The Admin dashboard, events and storage pages, and most Couple pages, still show sample data,** including photos per guest, guest capacity and retention in months. The Admin customer, package and booking pages use real records, and so do the Couple pages for bookings and payment. The guest pages and the Guest album page use real events.
 - **Before applying the booking migration to staging, check for duplicate open requests.** It fails if one customer has two `submitted` rows in `trn_booking_request` with the same event name and date.
-- **Release the booking migration and the app together.** The older app never called `decline_booking_request`, which now needs a reason, so only the new booking pages depend on the order.
+- **Release both new migrations, the app and the functions together.** `payment` is a new function, and `create-customer` and `resend-invitation` now share its sign-in check.
 - **Release `mst_profile` as one change.** The migration, the Angular app and the `create-customer` function must go out together, or sign-in fails.
 - **Deploy the `guest-media` function with the media migration and the app.** Guest pages need all three.
 - **Customer and media tests need the function server running.** Run `npx supabase functions serve` and wait until a `POST` to `create-customer` returns `401`. Starting it restarts the local gateway, which can fail tests that are already running.
@@ -119,7 +127,8 @@ Boomerang is a possible future feature for eligible packages.
 - Customers register with Google or with email.
 - Customers manage their account and submit their own bookings.
 - Admins can still create customers and bookings. Both routes end in the same kind of event.
-- There is no payment gateway. An Admin confirms each payment.
+- Payment comes after an Admin approves the booking. An Admin confirms a payment manually, or the customer pays online.
+- The payment gateway is **not chosen**. Until then, online payment is a simulated FPX bank for development and staging. It never runs in production.
 
 What the database already supports:
 
@@ -127,7 +136,8 @@ What the database already supports:
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | See packages on sale                                | `list_public_packages` returns active packages, also to visitors                                                               |
 | Customer submits a booking                          | `trn_booking_request` accepts one from a signed-in couple, and the database keeps the price and contents of the chosen package |
-| Admin confirms it, or records one                   | Both become the same kind of request. `create_booking` turns a paid one into an event                                          |
+| Admin approves it, or records one                   | `approve_booking_request` lets the customer pay. A booking that an Admin records is approved at once                           |
+| Customer pays, or an Admin confirms a payment       | Both use the same database function, which creates one event and one purchase                                                  |
 | Package changes or becomes inactive after a request | The request stays valid with the agreed price and contents. There is no expiry until one is approved                           |
 | Package changes after a sale                        | The event and its purchase record keep the values they were booked with                                                        |
 | Customer registers without an invitation            | **Missing.** Sign-up is off, and only an Admin's invitation creates the `COUPLE` profile                                       |
@@ -228,13 +238,13 @@ Customer registration and self-service booking are approved, but wait for their 
 
 Do not build these without explicit scope approval:
 
-- Automated payment gateway, advanced invoicing or an advanced package editor.
+- A real payment gateway, advanced invoicing or an advanced package editor.
 - Voice messages, digital salam kaut or Boomerang.
 - Live projector gallery.
 - Advanced theme editor.
 - Automated storage top-ups.
 - Advanced analytics.
-- Package downgrades, refunds and automated payments.
+- Package downgrades, refunds and partial payments.
 - Server-side video conversion or duration checks.
 
 ## Architectural decisions
@@ -270,6 +280,7 @@ Do not build these without explicit scope approval:
 - Whether a payment may be confirmed when guest uploads for the wedding date have already ended. The page warns, and the database accepts it.
 - Whether an unpaid booking expires. Nothing expires until a period is approved.
 - How to correct a confirmed payment, and refunds.
+- Which payment gateway to use.
 - Whether an account created by an Admin and a Google sign-in with the same email become one account.
 
 ## Development roadmap
@@ -291,7 +302,7 @@ Do not build these without explicit scope approval:
 **Approved development sequence:**
 
 1. Admin package management. Done.
-2. Admin booking management. Built, awaiting review.
+2. Admin booking management, with approval and simulated FPX payments. Built, awaiting review.
 3. Admin event management: one event page, and wedding detail corrections without cancelling.
 4. Couple event setup and invitation publishing.
 5. Storage monitoring.

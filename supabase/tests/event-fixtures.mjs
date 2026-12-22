@@ -51,6 +51,7 @@ export async function createEventFixtures(t, suite) {
       `delete from public.aud_activity_log where event_id in ${events} or package_id in ${packages}
          or customer_id in (${users}) or booking_request_id in ${requests}`,
       `delete from public.trn_event_purchase where event_id in ${events}`,
+      `delete from public.trn_payment where customer_id in (${users})`,
       `delete from public.cfg_event_storage where event_id in ${events}`,
       `delete from public.mst_event where id in ${events}`,
       `delete from public.trn_booking_request where package_id in ${packages} or customer_id in (${users})`,

@@ -35,10 +35,11 @@ const request: BookingRequest = {
   eventDate: '2090-09-12',
   venueName: 'Dewan Seri',
   expectedAttendance: 300,
-  status: 'submitted',
+  status: 'approved',
   createdAt: '2026-12-22T08:00:00Z',
   agreedPackage: { priceSen: 7900, contents },
   closingReason: null,
+  hasPaymentToReview: false,
 };
 const cancelledEvent: CustomerEvent = {
   id: 'e1',
@@ -48,6 +49,7 @@ const cancelledEvent: CustomerEvent = {
   status: 'cancelled',
   retentionEndsOn: '2090-02-01',
   paidSen: 4900,
+  isSimulated: false,
   replacesEventId: null,
 };
 const ok = <T>(value: T) => ({ ok: true as const, value });
@@ -60,6 +62,9 @@ describe('Admin booking pages', () => {
     correctDetails: vi.fn<BookingService['correctDetails']>(),
     changePackage: vi.fn<BookingService['changePackage']>(),
     closeRequest: vi.fn<BookingService['closeRequest']>(),
+    approveRequest: vi.fn<BookingService['approveRequest']>(),
+    resolvePayment: vi.fn<BookingService['resolvePayment']>(),
+    listPayments: vi.fn<BookingService['listPayments']>(),
     confirmPayment: vi.fn<BookingService['confirmPayment']>(),
     listCustomerEvents: vi.fn<BookingService['listCustomerEvents']>(),
   };
@@ -72,6 +77,7 @@ describe('Admin booking pages', () => {
     bookings.listRequests.mockResolvedValue(ok({ requests: [request], hasNextPage: false }));
     bookings.getRequest.mockResolvedValue(ok(request));
     bookings.listCustomerEvents.mockResolvedValue(ok([]));
+    bookings.listPayments.mockResolvedValue(ok([]));
     const retired = { ...contents, id: 'p2', name: 'Retired', status: 'inactive' as const };
     listPackages.mockReset().mockResolvedValue(ok([contents, retired]));
     TestBed.configureTestingModule({
@@ -131,10 +137,10 @@ describe('Admin booking pages', () => {
     };
   }
 
-  it('lists bookings that wait for payment first, with the agreed price', async () => {
+  it('lists unpaid bookings first, with the agreed price', async () => {
     const page = await open('/admin/bookings');
 
-    expect(bookings.listRequests).toHaveBeenCalledWith({ status: 'submitted' }, 0);
+    expect(bookings.listRequests).toHaveBeenCalledWith({ status: 'open' }, 0);
     expect(page.view().querySelector('tbody')?.textContent).toContain('Sofea Aziz');
     expect(page.view().querySelector('tbody')?.textContent).toContain('RM 79');
     await page.click('All');
@@ -187,6 +193,46 @@ describe('Admin booking pages', () => {
       expectedAttendance: 300,
     });
     expect(page.text()).toContain('Wedding details corrected.');
+  });
+
+  it('approves a booking before its payment can be confirmed', async () => {
+    bookings.getRequest.mockResolvedValue(ok({ ...request, status: 'submitted' }));
+    bookings.approveRequest.mockResolvedValue(ok(undefined));
+    const page = await open('/admin/bookings/r1');
+    expect(page.view().querySelector('app-booking-payment')).toBeNull();
+    bookings.getRequest.mockResolvedValue(ok(request));
+    await page.click('Approve booking');
+    expect(bookings.approveRequest).toHaveBeenCalledExactlyOnceWith('r1', request.agreedPackage);
+    expect(page.view().querySelector('app-booking-payment')).not.toBeNull();
+  });
+
+  it('cannot approve a booking without a package', async () => {
+    const undecided = { ...request, status: 'submitted' as const, agreedPackage: null };
+    bookings.getRequest.mockResolvedValue(ok(undecided));
+    const page = await open('/admin/bookings/r1');
+    expect(page.button('Approve booking')!.disabled).toBe(true);
+  });
+
+  it('marks simulated payments and explains one that needs review', async () => {
+    const payment = {
+      id: 'pay1',
+      amountSen: 7900,
+      status: 'review' as const,
+      isSimulated: true,
+      reviewReason: 'AMOUNT_MISMATCH',
+      updatedAt: '2026-12-22T08:00:00Z',
+    };
+    bookings.listPayments.mockResolvedValue(ok([payment]));
+    const page = await open('/admin/bookings/r1');
+    expect(page.text()).toContain('Simulated');
+    expect(page.text()).toContain('another amount than the agreed price');
+
+    bookings.resolvePayment.mockResolvedValue(ok(undefined));
+    await page.click('Resolve payment');
+    await page.fill('reason', 'Checked with the bank');
+    await page.view().querySelector('textarea')!.form!.requestSubmit();
+    await vi.waitFor(() => expect(page.text()).toContain('Payment resolved.'));
+    expect(bookings.resolvePayment).toHaveBeenCalledWith('pay1', 'Checked with the bank');
   });
 
   it('needs a reason to decline or cancel', async () => {
@@ -313,10 +359,7 @@ describe('Admin booking pages', () => {
   it('shows unpaid bookings and paid events of one customer', async () => {
     bookings.listCustomerEvents.mockResolvedValue(ok([cancelledEvent]));
     const page = await open('/admin/customers/c1/bookings');
-    expect(bookings.listRequests).toHaveBeenCalledWith(
-      { status: 'submitted', customerId: 'c1' },
-      0,
-    );
+    expect(bookings.listRequests).toHaveBeenCalledWith({ status: 'open', customerId: 'c1' }, 0);
     const [unpaid, paid] = page.view().querySelectorAll('tbody');
     expect(unpaid.textContent).toContain('Awaiting payment');
     expect(paid.textContent).toContain('RM 49');

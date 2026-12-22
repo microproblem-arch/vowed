@@ -36,6 +36,7 @@ const row = {
     status: 'active',
   },
   closing_reason: null,
+  has_payment_to_review: false,
 };
 
 describe('BookingService', () => {

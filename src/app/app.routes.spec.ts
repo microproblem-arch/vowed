@@ -11,6 +11,7 @@ import { CoupleAlbumService } from './features/couple/couple-album.service';
 import { CustomerService } from './features/customers/customer.service';
 import { GUEST_API, GuestProblem } from './features/guest/guest-api';
 import { PackageService } from './features/packages/package.service';
+import { OwnBookingService } from './features/payments/own-booking.service';
 
 describe('Vowed application routes', () => {
   let authState: WritableSignal<ReadyAuthState>;
@@ -59,6 +60,15 @@ describe('Vowed application routes', () => {
             listRequests: async () => ({ ok: true, value: { requests: [], hasNextPage: false } }),
             getRequest: async () => ({ ok: false, error: 'not-found' }),
             listCustomerEvents: async () => ({ ok: true, value: [] }),
+            listPayments: async () => ({ ok: true, value: [] }),
+          },
+        },
+        {
+          provide: OwnBookingService,
+          useValue: {
+            listBookings: async () => ({ ok: true, value: [] }),
+            listPackages: async () => ({ ok: true, value: [] }),
+            getPayment: async () => ({ ok: false, error: 'not-found' }),
           },
         },
         {
@@ -101,6 +111,7 @@ describe('Vowed application routes', () => {
     ['/admin/events', '/admin/events', 'Admin portal', 'Events', 'ADMIN'],
     ['/couple/events', '/couple/events', 'Couple portal', 'My events', 'COUPLE'],
     ['/couple/event', '/couple/event', 'Couple portal', 'Event details', 'COUPLE'],
+    ['/couple/bookings', '/couple/bookings', 'Couple portal', 'Bookings and payment', 'COUPLE'],
     ['/couple/wishes', '/couple/wishes', 'Couple portal', 'Guest wishes', 'COUPLE'],
     ['/couple/downloads', '/couple/downloads', 'Couple portal', 'Downloads', 'COUPLE'],
     ['/couple/settings', '/couple/settings', 'Couple portal', 'Event settings', 'COUPLE'],
@@ -124,6 +135,7 @@ describe('Vowed application routes', () => {
 
   it.each<[string, string, string]>([
     ['/couple/invitation', 'Invitation', 'Invitation editor'],
+    ['/couple/bookings/new', 'Bookings and payment', 'Tell us about your event'],
     ['/couple/account', 'Account settings', 'Account settings'],
     ['/couple/album', 'Guest album', 'Guest album'],
     ['/couple/album/event-id/guest-id', 'Guest album', 'Aina'],
@@ -162,6 +174,14 @@ describe('Vowed application routes', () => {
     ).toBe('Dashboard');
     expect(view?.querySelector('app-sample-badge')).toBeTruthy();
     expect(view?.querySelector('.vw-eyebrow')?.textContent).toBe('Assalamualaikum, Couple Fixture');
+  });
+
+  it('opens the test bank only for a signed-in Couple account', async () => {
+    const harness = await RouterTestingHarness.create('/test-bank/payment-id');
+    expect(TestBed.inject(Router).url).toBe('/login');
+    authState.set({ status: 'authorized', profile: { fullName: 'Couple', role: 'COUPLE' } });
+    await harness.navigateByUrl('/test-bank/payment-id');
+    expect(harness.routeNativeElement?.textContent).toContain('NO REAL MONEY');
   });
 
   it.each([
@@ -207,7 +227,6 @@ describe('Vowed application routes', () => {
     ['/admin/storage', 'Admin portal', 'Storage monitoring', 'ADMIN'],
     ['/admin/storage/b2', 'Admin portal', 'Storage monitoring', 'ADMIN'],
     ['/couple/package', 'Couple portal', 'Package', 'COUPLE'],
-    ['/couple/package/request', 'Couple portal', 'Package', 'COUPLE'],
     ['/couple/uploads', 'Couple portal', 'Guest uploads', 'COUPLE'],
   ])(
     'opens %s, labelled as sample data, under the %s item "%s"',

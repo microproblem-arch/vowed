@@ -12,7 +12,7 @@ import {
   BookingService,
   type BookingErrorKind,
   type BookingRequestPage,
-  type RequestStatus,
+  type RequestFilter,
 } from './booking.service';
 
 type ListState =
@@ -20,7 +20,7 @@ type ListState =
   | { status: 'loaded'; page: BookingRequestPage }
   | { status: 'error'; error: BookingErrorKind };
 
-/** Bookings of every customer, starting with those that wait for payment. */
+/** Bookings of every customer, starting with those that are not paid yet. */
 @Component({
   selector: 'app-booking-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,8 +36,8 @@ type ListState =
     <div class="vw-card info">
       <app-icon name="info" [size]="20" />
       <span>
-        <b>A booking becomes an event when you confirm its payment.</b> Until then it keeps the
-        price and package that were agreed, and you can correct or cancel it.
+        <b>Approve a booking so the customer can pay.</b> It becomes an event when the payment is
+        confirmed. Until then you can correct or cancel it.
       </span>
     </div>
     <div class="actions" role="group" aria-label="Filter bookings by status">
@@ -99,6 +99,9 @@ type ListState =
                       [kind]="chips[item.status].kind"
                       [label]="chips[item.status].label"
                     />
+                    @if (item.hasPaymentToReview) {
+                      <div class="problem">Payment to check</div>
+                    }
                   </td>
                   <td>
                     <a [routerLink]="item.id" [attr.aria-label]="'Open ' + item.eventName">Open</a>
@@ -141,15 +144,18 @@ export class BookingListComponent {
   private readonly bookings = inject(BookingService);
   private latestRequest = 0;
 
-  protected readonly filters: readonly { value: RequestStatus | null; label: string }[] = [
-    { value: 'submitted', label: 'Awaiting payment' },
+  protected readonly filters: readonly { value: RequestFilter | null; label: string }[] = [
+    { value: 'open', label: 'Unpaid' },
+    { value: 'submitted', label: 'Needs review' },
+    { value: 'approved', label: 'Awaiting payment' },
+    { value: 'payment_review', label: 'Payment to check' },
     { value: 'booked', label: 'Booked' },
     { value: 'declined', label: 'Declined' },
     { value: 'cancelled', label: 'Cancelled' },
     { value: 'withdrawn', label: 'Withdrawn' },
     { value: null, label: 'All' },
   ];
-  protected readonly filter = signal<RequestStatus | null>('submitted');
+  protected readonly filter = signal<RequestFilter | null>('open');
   protected readonly pageIndex = signal(0);
   protected readonly state = signal<ListState>({ status: 'loading' });
   protected readonly chips = REQUEST_STATUS;
@@ -159,7 +165,7 @@ export class BookingListComponent {
     void this.load(0);
   }
 
-  protected show(filter: RequestStatus | null): void {
+  protected show(filter: RequestFilter | null): void {
     this.filter.set(filter);
     void this.load(0);
   }

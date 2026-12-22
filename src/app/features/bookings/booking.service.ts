@@ -1,11 +1,17 @@
 import { Injectable, inject } from '@angular/core';
 import { SUPABASE_CLIENT } from '../../core/supabase/supabase-client';
 import { type Package, type PackageRow, toPackage } from '../packages/package.service';
+import type { PaymentStatus } from '../payments/own-booking.service';
 
 export const BOOKING_PAGE_SIZE = 25;
+const PAYMENT_LIMIT = 20;
 
-/** submitted: waiting for payment. booked: paid, so it is an event. withdrawn: stopped by the couple. */
-export type RequestStatus = 'submitted' | 'booked' | 'declined' | 'cancelled' | 'withdrawn';
+/**
+ * submitted: waiting for an Admin. approved: waiting for payment. booked: paid, so it is an event.
+ * withdrawn: stopped by the couple.
+ */
+export type RequestStatus =
+  'submitted' | 'approved' | 'booked' | 'declined' | 'cancelled' | 'withdrawn';
 
 export interface WeddingDetails {
   eventName: string;
@@ -33,6 +39,7 @@ export interface BookingRequest extends WeddingDetails {
   agreedPackage: AgreedPackage | null;
   /** Why an Admin declined or cancelled it. */
   closingReason: string | null;
+  hasPaymentToReview: boolean;
 }
 
 export interface BookingRequestPage {
@@ -41,7 +48,7 @@ export interface BookingRequestPage {
 }
 
 export interface BookingFilter {
-  status?: RequestStatus;
+  status?: RequestFilter;
   customerId?: string;
 }
 
@@ -51,6 +58,19 @@ export interface Payment {
   paidOn: string;
   /** The cancelled event that this booking replaces, when its payment is used again. */
   replacedEventId: string | null;
+}
+
+/** open: submitted or approved. payment_review: a payment needs an Admin, whatever the booking's status. */
+export type RequestFilter = RequestStatus | 'open' | 'payment_review';
+
+/** One attempt to pay online. */
+export interface PaymentAttempt {
+  id: string;
+  amountSen: number;
+  status: PaymentStatus;
+  isSimulated: boolean;
+  reviewReason: string | null;
+  updatedAt: string;
 }
 
 export type EventStatus = 'draft' | 'published' | 'completed' | 'cancelled';
@@ -64,6 +84,8 @@ export interface CustomerEvent {
   status: EventStatus;
   retentionEndsOn: string;
   paidSen: number;
+  /** Paid with the test bank, so it is not revenue. */
+  isSimulated: boolean;
   replacesEventId: string | null;
 }
 
@@ -75,6 +97,9 @@ export type BookingErrorKind =
   | 'customer-deactivated'
   | 'package-unavailable'
   | 'request-changed'
+  | 'not-approved'
+  | 'package-required'
+  | 'payment-pending'
   | 'not-open'
   | 'nothing-to-change'
   | 'duplicate-request'
@@ -101,6 +126,7 @@ interface RequestRow {
   quoted_price_sen: number | null;
   package_snapshot: PackageRow | null;
   closing_reason: string | null;
+  has_payment_to_review: boolean;
 }
 
 interface EventRow {
@@ -111,7 +137,7 @@ interface EventRow {
   status: EventStatus;
   retention_ends_on: string;
   replaces_event_id: string | null;
-  trn_event_purchase: { amount_sen: number }[];
+  trn_event_purchase: { amount_sen: number; is_simulated: boolean }[];
 }
 
 /**
@@ -166,6 +192,20 @@ export class BookingService {
     });
   }
 
+  /** The customer can pay after this. */
+  approveRequest(id: string, reviewed: AgreedPackage): Promise<BookingResult<void>> {
+    return this.call('approve_booking_request', {
+      target_request_id: id,
+      reviewed_package_id: reviewed.contents.id,
+      reviewed_price_sen: reviewed.priceSen,
+    });
+  }
+
+  /** Ends a payment that needs review, or that the bank never decided. It refunds nothing. */
+  resolvePayment(paymentId: string, reason: string): Promise<BookingResult<void>> {
+    return this.call('resolve_payment', { target_payment_id: paymentId, change_reason: reason });
+  }
+
   correctDetails(id: string, details: WeddingDetails): Promise<BookingResult<void>> {
     return this.call('correct_booking_request', {
       target_request_id: id,
@@ -208,12 +248,35 @@ export class BookingService {
     });
   }
 
+  /** Attempts to pay a booking online, newest first. */
+  async listPayments(requestId: string): Promise<BookingResult<PaymentAttempt[]>> {
+    const { data, error, status } = await this.client
+      .from('trn_payment')
+      .select('id, amount_sen, status, is_simulated, review_reason, updated_at')
+      .eq('booking_request_id', requestId)
+      .order('created_at', { ascending: false })
+      .limit(PAYMENT_LIMIT);
+    return error
+      ? { ok: false, error: errorKind(error, status) }
+      : {
+          ok: true,
+          value: data.map((row) => ({
+            id: row.id,
+            amountSen: row.amount_sen,
+            status: row.status as PaymentStatus,
+            isSimulated: row.is_simulated,
+            reviewReason: row.review_reason,
+            updatedAt: row.updated_at,
+          })),
+        };
+  }
+
   async listCustomerEvents(customerId: string): Promise<BookingResult<CustomerEvent[]>> {
     const { data, error, status } = await this.client
       .from('mst_event')
       .select(
         'id, event_name, event_date, package_name, status, retention_ends_on, replaces_event_id, ' +
-          'trn_event_purchase(amount_sen)',
+          'trn_event_purchase(amount_sen, is_simulated)',
       )
       .eq('customer_id', customerId)
       .order('event_date', { ascending: false })
@@ -256,6 +319,7 @@ function toRequest(row: RequestRow): BookingRequest {
         ? { priceSen: row.quoted_price_sen, contents: toPackage(row.package_snapshot) }
         : null,
     closingReason: row.closing_reason,
+    hasPaymentToReview: row.has_payment_to_review,
   };
 }
 
@@ -268,6 +332,7 @@ function toCustomerEvent(row: EventRow): CustomerEvent {
     status: row.status,
     retentionEndsOn: row.retention_ends_on,
     paidSen: row.trn_event_purchase.reduce((total, { amount_sen }) => total + amount_sen, 0),
+    isSimulated: row.trn_event_purchase.some((purchase) => purchase.is_simulated),
     replacesEventId: row.replaces_event_id,
   };
 }
@@ -279,6 +344,10 @@ const KIND_BY_DETAIL: Record<string, BookingErrorKind> = {
   PACKAGE_UNAVAILABLE: 'package-unavailable',
   PACKAGE_NOT_REQUESTED: 'request-changed',
   REQUEST_CHANGED: 'request-changed',
+  REQUEST_NOT_APPROVED: 'not-approved',
+  PACKAGE_REQUIRED: 'package-required',
+  PAYMENT_PENDING: 'payment-pending',
+  PAYMENT_CLOSED: 'request-changed',
   REQUEST_NOT_OPEN: 'not-open',
   NOTHING_TO_CHANGE: 'nothing-to-change',
   DUPLICATE_BOOKING: 'duplicate-booking',

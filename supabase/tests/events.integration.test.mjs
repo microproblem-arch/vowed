@@ -90,6 +90,18 @@ test('local bookings, events and upgrades', async (t) => {
     assert.equal(error, null);
     assert.equal(sent.status, 'submitted');
 
+    const approve = {
+      target_request_id: sent.id,
+      reviewed_package_id: basic.id,
+      reviewed_price_sen: 4900,
+    };
+    // The couple left the package to Dua Dara, so an Admin chooses it before approving.
+    const early = await admin.client.rpc('approve_booking_request', approve);
+    assert.equal(early.error?.details, 'PACKAGE_REQUIRED');
+    const chosen = { target_request_id: sent.id, new_package_id: basic.id };
+    assert.equal((await admin.client.rpc('correct_request_package', chosen)).error, null);
+    assert.equal((await admin.client.rpc('approve_booking_request', approve)).error, null);
+
     const forOther = await admin.client.rpc(
       'create_booking',
       bookingFor(otherCouple, { target_request_id: sent.id }),
@@ -442,7 +454,6 @@ test('local bookings, events and upgrades', async (t) => {
         }),
       );
 
-    assert.equal((await confirm(right.id)).error?.details, 'PACKAGE_NOT_REQUESTED');
     assert.equal((await correct(inactive.id)).error?.details, 'PACKAGE_UNAVAILABLE');
     assert.equal((await correct(chosen.id)).error?.details, 'NOTHING_TO_CHANGE');
     assert.equal((await correct(right.id)).error, null);
@@ -452,6 +463,13 @@ test('local bookings, events and upgrades', async (t) => {
       .eq('id', request.id);
     assert.equal(direct.error?.code, '42501', 'Corrections cannot skip the history');
 
+    assert.equal((await confirm(right.id)).error?.details, 'REQUEST_NOT_APPROVED');
+    const approval = await admin.client.rpc('approve_booking_request', {
+      target_request_id: request.id,
+      reviewed_package_id: right.id,
+      reviewed_price_sen: 4900,
+    });
+    assert.equal(approval.error, null);
     const booked = await confirm(right.id);
     assert.equal(booked.error, null);
     assert.equal((await readEvent(booked.data)).package_id, right.id);

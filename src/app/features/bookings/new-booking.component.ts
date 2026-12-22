@@ -76,8 +76,8 @@ type PageState =
         }
         <div class="vw-card box">
           <span class="muted small">
-            The event is created when you confirm the payment. Until then you can correct or cancel
-            the booking.
+            The booking is approved when you save it. The event is created when the payment is
+            confirmed. Until then you can correct or cancel the booking.
           </span>
           <button type="submit" class="vw-btn vw-btn--primary start" [disabled]="saving()">
             {{ saving() ? 'Saving booking…' : 'Save booking' }}

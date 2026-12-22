@@ -34,6 +34,11 @@ export const routes: Routes = [
     loadChildren: () => import('./features/portal/portal.routes').then((m) => m.coupleRoutes),
   },
   {
+    // Outside the portal, so nobody mistakes the pretend bank for a part of Vowed.
+    path: 'test-bank',
+    loadChildren: () => import('./features/portal/portal.routes').then((m) => m.testBankRoutes),
+  },
+  {
     path: '',
     component: PublicLayoutComponent,
     children: [

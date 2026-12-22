@@ -23,3 +23,7 @@ values
         enum_range(null::public.photo_filter), 60, 'active', null, 3
     )
 on conflict (name) do nothing;
+
+-- Allows the simulated bank on the local stack. This is the address that local functions see. Never run this
+-- file on a hosted project.
+update public.cfg_payment_provider set allowed_server_url = 'http://kong:8000' where name = 'mock_fpx';

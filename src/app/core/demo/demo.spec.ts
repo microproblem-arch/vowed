@@ -4,6 +4,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { BookingService } from '../../features/bookings/booking.service';
 import { CustomerService } from '../../features/customers/customer.service';
+import { OwnBookingService } from '../../features/payments/own-booking.service';
 import { AuthService } from '../auth/auth.service';
 import { DEMO_ACCESS } from './demo-access';
 import { DEMO_ROLE_STORAGE_KEY } from './demo-auth.service';
@@ -67,6 +68,21 @@ describe('client demo build', () => {
     await harness.fixture.whenStable();
 
     expect(harness.routeNativeElement?.querySelectorAll('tbody tr').length).toBe(4);
+  });
+
+  it('pays a sample booking with the simulated bank after a failed attempt', async () => {
+    const payments = TestBed.inject(OwnBookingService);
+    for (const [outcome, status] of [
+      ['failed', 'approved'],
+      ['succeeded', 'booked'],
+    ] as const) {
+      const start = await payments.start('demo-booking');
+      const id = start.ok ? start.value.split('/').at(-1)! : '';
+      expect(await payments.simulate(id, outcome)).toEqual({ ok: true, value: outcome });
+      const listed = await payments.listBookings();
+      expect(listed.ok && listed.value[0].status).toBe(status);
+    }
+    expect((await payments.start('demo-booking')).ok).toBe(false);
   });
 
   it('takes a sample booking from request to paid event', async () => {

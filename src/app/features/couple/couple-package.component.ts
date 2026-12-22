@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SAMPLE_BOOKINGS } from '../../core/data/sample-bookings';
-import { EventBooking, isLocked } from '../../core/models/booking.model';
+import { isLocked } from '../../core/models/booking.model';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { LockBannerComponent } from '../../shared/ui/lock-banner.component';
 import { SampleBadgeComponent } from '../../shared/ui/sample-badge.component';
@@ -81,41 +81,15 @@ import { COUPLE_PAGE_STYLES } from './couple-page.styles';
       </div>
       <div class="narrow">
         <section class="vw-pane bookings">
-          <div class="row">
-            <h2>Your bookings</h2>
-            <app-sample-badge />
-          </div>
-          @for (booking of bookings; track booking.id) {
-            <article class="booking" [class.selected]="booking.id === current().id">
-              <div class="row">
-                <b>[Event] · {{ booking.eventName }}</b>
-                <span class="chips">
-                  @switch (booking.status) {
-                    @case ('published') {
-                      <app-status-chip kind="live" /><app-status-chip kind="locked" />
-                    }
-                    @case ('completed') {
-                      <app-status-chip kind="completed" />
-                    }
-                    @default {
-                      <app-status-chip kind="draft" />
-                    }
-                  }
-                </span>
-              </div>
-              <div class="muted small">
-                {{ booking.packageName }} · up to {{ booking.guestCapacity }} guests
-              </div>
-              <div class="vw-hint">{{ hint(booking) }}</div>
-            </article>
-          }
-          <a routerLink="request" class="vw-btn vw-btn--line">
-            <app-icon name="plus" [size]="18" />Request a new event booking
+          <h2>Your bookings</h2>
+          <p class="muted small">Send a booking, follow its approval and pay for it.</p>
+          <a routerLink="/couple/bookings" class="vw-btn vw-btn--line">See your bookings</a>
+          <a routerLink="/couple/bookings/new" class="vw-btn vw-btn--line">
+            <app-icon name="plus" [size]="18" />New booking
           </a>
         </section>
         <div class="vw-pane note">
-          Each booking is separate. Guest capacity and photos can’t be moved from one event to
-          another.
+          Each event is booked on its own, with its own package and album.
         </div>
       </div>
     </div>
@@ -186,19 +160,8 @@ import { COUPLE_PAGE_STYLES } from './couple-page.styles';
         padding: 20px;
       }
 
-      .booking {
-        background: rgb(255 253 248 / 0.6);
-        border: 1px solid rgb(48 59 45 / 0.12);
-        border-radius: 14px;
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        padding: 14px;
-      }
-
-      .booking.selected {
-        background: var(--v-surface);
-        border: 2px solid var(--v-primary);
+      .bookings p {
+        margin: 0;
       }
 
       .small {
@@ -208,8 +171,7 @@ import { COUPLE_PAGE_STYLES } from './couple-page.styles';
   ],
 })
 export class CouplePackageComponent {
-  // SAMPLE: load the couple's bookings. RLS must limit them to the couple's own customer record.
-  protected readonly bookings = SAMPLE_BOOKINGS;
+  // SAMPLE
   protected readonly current = signal(SAMPLE_BOOKINGS[1]);
   protected readonly locked = computed(() => isLocked(this.current()));
   protected readonly included = [
@@ -220,17 +182,4 @@ export class CouplePackageComponent {
     'Private guest album',
     'Album download',
   ];
-
-  protected hint(booking: EventBooking): string {
-    if (booking.id === this.current().id) {
-      return 'Selected event';
-    }
-    if (booking.status === 'completed') {
-      return 'Album download ended [date]';
-    }
-    if (booking.status === 'draft') {
-      return 'Not published yet. Ask Dua Dara before publishing if anything needs to change.';
-    }
-    return '';
-  }
 }

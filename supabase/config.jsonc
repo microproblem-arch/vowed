@@ -460,6 +460,9 @@
     // Guests have no account. The function checks their secret instead.
     "guest-media": {
       "verify_jwt": false
+    },
+    "payment": {
+      "verify_jwt": false
     }
   },
   "edge_runtime": {

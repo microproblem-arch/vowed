@@ -37,6 +37,19 @@ export interface Package {
   status: PackageStatus;
 }
 
+/** What someone needs to know to choose a package. Couples may see all of it. */
+export type PackageOption = Pick<
+  Package,
+  | 'id'
+  | 'name'
+  | 'recommendedFor'
+  | 'priceSen'
+  | 'promoPriceSen'
+  | 'uploadDays'
+  | 'retentionDays'
+  | 'status'
+>;
+
 export type PackageValues = Omit<Package, 'id' | 'promoPriceSen'>;
 
 export type PackageErrorKind =

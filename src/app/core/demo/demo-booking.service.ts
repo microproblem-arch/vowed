@@ -10,6 +10,7 @@ import {
   type BookingService,
   type CustomerEvent,
   type Payment,
+  type PaymentAttempt,
   type WeddingDetails,
 } from '../../features/bookings/booking.service';
 import { CustomerService } from '../../features/customers/customer.service';
@@ -38,7 +39,9 @@ export class DemoBookingService implements BookingApi {
     await this.samples;
     const matching = this.requests.filter(
       (request) =>
-        (!filter.status || request.status === filter.status) &&
+        (!filter.status ||
+          request.status === filter.status ||
+          (filter.status === 'open' && isOpen(request))) &&
         (!filter.customerId || request.customerId === filter.customerId),
     );
     const end = offset + BOOKING_PAGE_SIZE;
@@ -61,6 +64,18 @@ export class DemoBookingService implements BookingApi {
   ): Promise<BookingResult<string>> {
     await this.samples;
     return this.add(customerId, packageId, details);
+  }
+
+  async approveRequest(id: string): Promise<BookingResult<void>> {
+    return this.changeOpen(id, { status: 'approved' });
+  }
+
+  async resolvePayment(): Promise<BookingResult<void>> {
+    return failure('not-found');
+  }
+
+  async listPayments(): Promise<BookingResult<PaymentAttempt[]>> {
+    return { ok: true, value: [] };
   }
 
   async correctDetails(id: string, details: WeddingDetails): Promise<BookingResult<void>> {
@@ -89,6 +104,9 @@ export class DemoBookingService implements BookingApi {
     if (this.events.some((event) => event.reference === payment.reference)) {
       return failure('payment-recorded');
     }
+    if (request.status !== 'approved') {
+      return failure('not-approved');
+    }
     const booked = this.changeOpen(request.id, { status: 'booked' });
     if (!booked.ok) {
       return booked;
@@ -107,6 +125,7 @@ export class DemoBookingService implements BookingApi {
         status: 'draft',
         retentionEndsOn: new Date(retentionEnd).toISOString().slice(0, 10),
         paidSen: payment.amountSen,
+        isSimulated: false,
         replacesEventId: payment.replacedEventId,
       },
       ...this.events,
@@ -123,6 +142,10 @@ export class DemoBookingService implements BookingApi {
     const details = { venueName: 'Dewan Seri', expectedAttendance: 480 };
     await this.add('c1', 'classic', { ...details, eventName: 'Sanding', eventDate: '2027-09-12' });
     await this.add('c3', 'grand', { ...details, eventName: 'Resepsi', eventDate: '2027-11-20' });
+    // This one still needs a review.
+    this.requests = this.requests.map((request) =>
+      request.customerId === 'c3' ? { ...request, status: 'submitted' } : request,
+    );
   }
 
   private async add(
@@ -149,10 +172,11 @@ export class DemoBookingService implements BookingApi {
         customerName: customer.value.fullName,
         customerEmail: customer.value.email,
         customerIsActive: customer.value.isActive,
-        status: 'submitted',
+        status: 'approved',
         createdAt: new Date().toISOString(),
         agreedPackage,
         closingReason: null,
+        hasPaymentToReview: false,
       },
       ...this.requests,
     ];
@@ -167,7 +191,7 @@ export class DemoBookingService implements BookingApi {
   }
 
   private changeOpen(id: string, changes: Partial<BookingRequest>): BookingResult<void> {
-    if (!this.requests.some((request) => request.id === id && request.status === 'submitted')) {
+    if (!this.requests.some((request) => request.id === id && isOpen(request))) {
       return failure('not-open');
     }
     this.requests = this.requests.map((request) =>
@@ -175,6 +199,10 @@ export class DemoBookingService implements BookingApi {
     );
     return { ok: true, value: undefined };
   }
+}
+
+function isOpen(request: BookingRequest): boolean {
+  return request.status === 'submitted' || request.status === 'approved';
 }
 
 function failure(error: BookingErrorKind): { ok: false; error: BookingErrorKind } {

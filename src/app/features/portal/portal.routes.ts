@@ -142,6 +142,25 @@ export const coupleRoutes: Routes = [
           import('../couple/couple-events.component').then((m) => m.CoupleEventsComponent),
       },
       {
+        path: 'bookings',
+        title: 'Bookings and payment',
+        data: { icon: 'list', navGroup: 'account' },
+        loadComponent: () =>
+          import('../payments/own-bookings.component').then((m) => m.OwnBookingsComponent),
+      },
+      {
+        path: 'bookings/new',
+        title: 'New booking',
+        loadComponent: () =>
+          import('../payments/request-booking.component').then((m) => m.RequestBookingComponent),
+      },
+      {
+        path: 'payments/:paymentId',
+        title: 'Payment',
+        loadComponent: () =>
+          import('../payments/payment-status.component').then((m) => m.PaymentStatusComponent),
+      },
+      {
         path: 'account',
         title: 'Account settings',
         data: { icon: 'customers', navGroup: 'account' },
@@ -191,14 +210,7 @@ export const coupleRoutes: Routes = [
         loadComponent: () =>
           import('../couple/couple-package.component').then((m) => m.CouplePackageComponent),
       },
-      {
-        path: 'package/request',
-        title: 'New booking request',
-        loadComponent: () =>
-          import('../couple/couple-booking-request.component').then(
-            (m) => m.CoupleBookingRequestComponent,
-          ),
-      },
+      { path: 'package/request', redirectTo: 'bookings/new' },
       {
         path: 'uploads',
         title: 'Guest uploads',
@@ -221,6 +233,23 @@ export const coupleRoutes: Routes = [
           import('../couple/couple-event-settings.component').then(
             (m) => m.CoupleEventSettingsComponent,
           ),
+      },
+    ],
+  },
+];
+
+/** The pretend bank for simulated payments. Only the customer who pays may open it. */
+export const testBankRoutes: Routes = [
+  {
+    path: '',
+    canActivateChild: [portalAccessGuard],
+    data: { requiredRole: 'COUPLE' },
+    children: [
+      {
+        path: ':paymentId',
+        title: 'Test banking simulator',
+        loadComponent: () =>
+          import('../payments/test-bank.component').then((m) => m.TestBankComponent),
       },
     ],
   },

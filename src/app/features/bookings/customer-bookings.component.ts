@@ -27,7 +27,7 @@ type PageState =
       events: CustomerEvent[];
     };
 
-/** One customer's bookings: those waiting for payment, and the events they paid for. */
+/** One customer's bookings: those not paid yet, and the events they paid for. */
 @Component({
   selector: 'app-customer-bookings',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,7 +66,7 @@ type PageState =
         </p>
       }
       <section class="vw-card table-card">
-        <h2 class="table-title">Awaiting payment</h2>
+        <h2 class="table-title">Unpaid bookings</h2>
         <div class="scroll">
           <table class="vw-table">
             <thead>
@@ -104,7 +104,7 @@ type PageState =
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="6" class="muted">No bookings are waiting for payment.</td>
+                  <td colspan="6" class="muted">No unpaid bookings.</td>
                 </tr>
               }
             </tbody>
@@ -140,7 +140,12 @@ type PageState =
                   </td>
                   <td>{{ item.eventDate | date: 'd MMM y' }}</td>
                   <td>{{ item.packageName }}</td>
-                  <td>{{ formatRm(item.paidSen) }}</td>
+                  <td>
+                    {{ formatRm(item.paidSen) }}
+                    @if (item.isSimulated) {
+                      <div class="vw-hint">Simulated, not revenue</div>
+                    }
+                  </td>
                   <td>{{ item.retentionEndsOn | date: 'd MMM y' }}</td>
                   <td class="status-cell">
                     <app-status-chip [kind]="chip.kind" [label]="chip.label" />
@@ -196,7 +201,7 @@ export class CustomerBookingsComponent {
     const { customerId } = this;
     const [customer, unpaid, events] = await Promise.all([
       this.customers.getCustomer(customerId),
-      this.bookings.listRequests({ status: 'submitted', customerId }, 0),
+      this.bookings.listRequests({ status: 'open', customerId }, 0),
       this.bookings.listCustomerEvents(customerId),
     ]);
     if (!customer.ok) {

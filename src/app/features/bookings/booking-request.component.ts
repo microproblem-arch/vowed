@@ -8,7 +8,7 @@ import { StatusChipComponent } from '../../shared/ui/status-chip.component';
 import { PackageService, type Package } from '../packages/package.service';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
 import { BookingErrorComponent } from './booking-error.component';
-import { REQUEST_STATUS, loadError } from './booking-feedback';
+import { PAYMENT_STATUS, REQUEST_STATUS, loadError, reviewReason } from './booking-feedback';
 import { BookingPaymentComponent } from './booking-payment.component';
 import { type DetailsDraft, detailsProblems, toDetails } from './booking-validation';
 import {
@@ -18,6 +18,7 @@ import {
   type BookingRequest,
   type BookingResult,
   type Payment,
+  type PaymentAttempt,
 } from './booking.service';
 import { PackageChoiceComponent } from './package-choice.component';
 import { WeddingDetailsFieldsComponent } from './wedding-details-fields.component';
@@ -27,7 +28,28 @@ type PageState =
   | { status: 'ready'; request: BookingRequest }
   | { status: 'error'; error: BookingErrorKind };
 
-type Task = 'details' | 'package' | 'decline' | 'cancel';
+type Task = 'details' | 'package' | 'decline' | 'cancel' | 'resolve';
+
+type ClosingTask = 'decline' | 'cancel' | 'resolve';
+
+/** The tasks that need a reason and cannot be undone. */
+const CLOSING: Record<ClosingTask, { title: string; button: string; notice: string }> = {
+  decline: {
+    title: 'Decline this booking?',
+    button: 'Decline booking',
+    notice: 'Booking declined.',
+  },
+  cancel: {
+    title: 'Cancel this booking?',
+    button: 'Cancel booking',
+    notice: 'Booking cancelled.',
+  },
+  resolve: {
+    title: 'Resolve this payment?',
+    button: 'Mark as resolved',
+    notice: 'Payment resolved.',
+  },
+};
 
 const EMPTY_DETAILS: DetailsDraft = {
   eventName: '',
@@ -37,7 +59,7 @@ const EMPTY_DETAILS: DetailsDraft = {
 };
 const REASON_MAX_LENGTH = 300;
 
-/** One booking: correct it, decline or cancel it, or confirm its payment. */
+/** One booking: approve it, correct it, decline or cancel it, or confirm its payment. */
 @Component({
   selector: 'app-booking-request',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -73,7 +95,7 @@ const REASON_MAX_LENGTH = 300;
       />
     } @else {
       @let request = current.request;
-      @let isOpen = request.status === 'submitted';
+      @let isOpen = request.status === 'submitted' || request.status === 'approved';
       <section class="vw-card box">
         <div class="row">
           <div>
@@ -222,13 +244,32 @@ const REASON_MAX_LENGTH = 300;
             </span>
           } @else {
             <p class="muted">
-              The customer did not choose a package. Choose one before confirming a payment.
+              The customer did not choose a package. Choose one before approving.
             </p>
           }
         </section>
       </div>
       @if (isOpen && !task()) {
-        @if (request.agreedPackage && request.customerIsActive) {
+        @if (request.status === 'submitted') {
+          <section class="vw-card box">
+            <h2>Approve this booking</h2>
+            <span class="muted small">
+              Check the wedding details, package and price first. After approval the customer can
+              pay.
+            </span>
+            @if (error(); as failure) {
+              <app-booking-error title="Not approved" [error]="failure" (reload)="load()" />
+            }
+            <button
+              type="button"
+              class="vw-btn vw-btn--primary start"
+              [disabled]="saving() || !request.agreedPackage"
+              (click)="approve(request, request.agreedPackage!)"
+            >
+              {{ saving() ? 'Approving…' : 'Approve booking' }}
+            </button>
+          </section>
+        } @else if (request.agreedPackage && request.customerIsActive) {
           <app-booking-payment
             [request]="request"
             [agreed]="request.agreedPackage"
@@ -264,10 +305,57 @@ const REASON_MAX_LENGTH = 300;
           </div>
         </section>
       }
+      @let attempts = payments();
+      @if (attempts === null) {
+        <p class="vw-card info">
+          Online payments could not be loaded. Reload the page to see them.
+        </p>
+      } @else if (attempts.length) {
+        <section class="vw-card box">
+          <h2>Online payments</h2>
+          <ul>
+            @for (item of attempts; track item.id) {
+              <li>
+                <div class="row">
+                  <span>
+                    {{ formatRm(item.amountSen) }} · {{ item.updatedAt | date: 'd MMM y, h:mm a' }}
+                    @if (item.isSimulated) {
+                      · <b>Simulated</b>
+                    }
+                  </span>
+                  <app-status-chip
+                    [kind]="paymentChips[item.status].kind"
+                    [label]="paymentChips[item.status].label"
+                  />
+                </div>
+                @if (item.reviewReason) {
+                  <p class="problem">{{ reviewReason(item.reviewReason) }}</p>
+                }
+                @if (!task() && (item.status === 'review' || item.status === 'pending')) {
+                  <button
+                    type="button"
+                    class="vw-btn vw-btn--line"
+                    [disabled]="saving()"
+                    (click)="startResolving(item.id)"
+                  >
+                    Resolve payment
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+      }
       @let action = task();
-      @if (action === 'decline' || action === 'cancel') {
+      @if (action === 'decline' || action === 'cancel' || action === 'resolve') {
         <form class="vw-card box" novalidate (ngSubmit)="close(request, action)">
-          <h2>{{ action === 'decline' ? 'Decline' : 'Cancel' }} this booking?</h2>
+          <h2>{{ closing[action].title }}</h2>
+          @if (action === 'resolve') {
+            <span class="muted small">
+              Check the bank first. This refunds nothing. If the booking is still unpaid, the
+              customer can pay again afterwards.
+            </span>
+          }
           <label class="vw-field">
             Reason
             <textarea
@@ -286,9 +374,7 @@ const REASON_MAX_LENGTH = 300;
           </label>
           <div class="actions">
             <button type="submit" class="vw-btn vw-btn--primary" [disabled]="saving()">
-              {{
-                saving() ? 'Saving…' : action === 'decline' ? 'Decline booking' : 'Cancel booking'
-              }}
+              {{ saving() ? 'Saving…' : closing[action].button }}
             </button>
             <button
               type="button"
@@ -319,6 +405,15 @@ const REASON_MAX_LENGTH = 300;
       dl,
       p {
         margin: 0;
+      }
+
+      ul {
+        display: grid;
+        font-size: 14px;
+        gap: 12px;
+        list-style: none;
+        margin: 0;
+        padding: 0;
       }
 
       dl div {
@@ -367,7 +462,14 @@ export class BookingRequestComponent {
   protected readonly reason = signal('');
   protected readonly reasonMissing = computed(() => this.submitted() && !this.reason().trim());
 
+  /** Null when loading them failed. */
+  protected readonly payments = signal<PaymentAttempt[] | null>([]);
+
   protected readonly chips = REQUEST_STATUS;
+  protected readonly closing = CLOSING;
+  private readonly resolvingId = signal('');
+  protected readonly paymentChips = PAYMENT_STATUS;
+  protected readonly reviewReason = reviewReason;
   protected readonly formatRm = formatRm;
   protected readonly reasonMaxLength = REASON_MAX_LENGTH;
 
@@ -379,7 +481,11 @@ export class BookingRequestComponent {
     this.stop();
     this.notice.set('');
     this.state.set({ status: 'loading' });
-    const result = await this.bookings.getRequest(this.requestId);
+    const [result, payments] = await Promise.all([
+      this.bookings.getRequest(this.requestId),
+      this.bookings.listPayments(this.requestId),
+    ]);
+    this.payments.set(payments.ok ? payments.value : null);
     this.state.set(
       result.ok
         ? { status: 'ready', request: result.value }
@@ -443,6 +549,12 @@ export class BookingRequestComponent {
     );
   }
 
+  protected async approve(request: BookingRequest, reviewed: AgreedPackage): Promise<void> {
+    await this.save('Booking approved. The customer can pay now.', () =>
+      this.bookings.approveRequest(request.id, reviewed),
+    );
+  }
+
   protected async confirmPayment(
     request: BookingRequest,
     agreed: AgreedPackage,
@@ -453,11 +565,19 @@ export class BookingRequestComponent {
     );
   }
 
-  protected async close(request: BookingRequest, action: 'decline' | 'cancel'): Promise<void> {
+  protected startResolving(paymentId: string): void {
+    this.start('resolve');
+    this.resolvingId.set(paymentId);
+  }
+
+  protected async close(request: BookingRequest, action: ClosingTask): Promise<void> {
     this.submitted.set(true);
     if (!this.reasonMissing()) {
-      await this.save(action === 'decline' ? 'Booking declined.' : 'Booking cancelled.', () =>
-        this.bookings.closeRequest(request.id, action, this.reason().trim()),
+      const reason = this.reason().trim();
+      await this.save(CLOSING[action].notice, () =>
+        action === 'resolve'
+          ? this.bookings.resolvePayment(this.resolvingId(), reason)
+          : this.bookings.closeRequest(request.id, action, reason),
       );
     }
   }
