@@ -9,6 +9,7 @@ import type { PortalRole } from './core/auth/portal-role';
 import { CoupleAlbumService } from './features/couple/couple-album.service';
 import { CustomerService } from './features/customers/customer.service';
 import { GUEST_API, GuestProblem } from './features/guest/guest-api';
+import { PackageService } from './features/packages/package.service';
 
 describe('Vowed application routes', () => {
   let authState: WritableSignal<ReadyAuthState>;
@@ -49,6 +50,13 @@ describe('Vowed application routes', () => {
             listCustomers: () =>
               Promise.resolve({ ok: true, value: { customers: [], hasNextPage: false } }),
             getCustomer: () => Promise.resolve({ ok: false, error: { kind: 'not-found' } }),
+          },
+        },
+        {
+          provide: PackageService,
+          useValue: {
+            listPackages: async () => ({ ok: true, value: [] }),
+            getPackage: async () => ({ ok: false, error: 'not-found' }),
           },
         },
       ],
@@ -169,9 +177,21 @@ describe('Vowed application routes', () => {
     expect(navigation?.textContent).not.toContain('Event bookings');
   });
 
+  it.each([
+    ['/admin/packages', 'Packages'],
+    ['/admin/packages/new', 'Packages'],
+    ['/admin/packages/package-id', 'Packages'],
+  ])('opens %s with real data under the Admin item "%s"', async (url, navItem) => {
+    authState.set({ status: 'authorized', profile: { fullName: 'Admin Fixture', role: 'ADMIN' } });
+    const harness = await RouterTestingHarness.create(url);
+    const view = harness.routeNativeElement;
+
+    expect(TestBed.inject(Router).url).toBe(url);
+    expect(view?.querySelector('nav [aria-current="page"]')?.textContent?.trim()).toBe(navItem);
+    expect(view?.querySelector('app-sample-badge')).toBeNull();
+  });
+
   it.each<[string, string, string, PortalRole]>([
-    ['/admin/packages', 'Admin portal', 'Packages', 'ADMIN'],
-    ['/admin/packages/classic', 'Admin portal', 'Packages', 'ADMIN'],
     ['/admin/storage', 'Admin portal', 'Storage monitoring', 'ADMIN'],
     ['/admin/storage/b2', 'Admin portal', 'Storage monitoring', 'ADMIN'],
     ['/couple/package', 'Couple portal', 'Package', 'COUPLE'],
