@@ -68,6 +68,12 @@ export const adminRoutes: Routes = [
           ),
       },
       {
+        path: 'packages/new',
+        title: 'Create package',
+        loadComponent: () =>
+          import('../packages/package-edit.component').then((m) => m.PackageEditComponent),
+      },
+      {
         path: 'packages/:packageId',
         title: 'Edit package',
         loadComponent: () =>

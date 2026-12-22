@@ -13,7 +13,7 @@ Status labels used below:
 
 ## Current state
 
-Snapshot from 20 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
+Snapshot from 22 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
 
 **Branch:** `staging`. It includes the customer account changes from `vowed-customer-management`, which are deployed to staging but not merged into `dev`.
 
@@ -30,6 +30,8 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Customer accounts:** Admins can see the invitation status, resend invitations, and deactivate, reactivate or delete customers. The rules are in the [customer section](supabase/README.md#invitation-status). This awaits review.
 
+**Admin packages:** the package pages create, view, edit, activate and deactivate real packages. Tested manually and **approved**. Not deployed. It needed no migration.
+
 **Database:** all ten migrations are applied locally and on the hosted project `vowed-staging`. The local database has the three sample packages and no events.
 
 **Last test results**, on the local Supabase stack:
@@ -37,19 +39,22 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 | Check                                                                                       | Result                    |
 | ------------------------------------------------------------------------------------------- | ------------------------- |
 | Customers, events, guests, media and profiles integration suites, with the customer changes | 68 of 68 passed           |
-| Packages integration suite, before the customer changes                                     | 9 of 9 passed             |
+| Packages integration suite, 22 December                                                     | 9 of 9 passed             |
+| Events integration suite, 22 December                                                       | 19 of 19 passed           |
+| Package pages and demo Angular tests, 22 December                                           | 49 of 49 passed           |
 | Customer management in headless Edge                                                        | 8 of 8 passed             |
 | Guest pages and couple albums in headless Edge, with a simulated camera                     | 16 of 16 scenarios passed |
-| Angular tests                                                                               | 245 of 245 passed         |
+| All Angular tests, before the package pages                                                 | 245 of 245 passed         |
 | All ten migrations replayed on an empty database                                            | No differences            |
 | Browser check of sign-in, customer creation and activation, before the packages migration   | 11 of 11 passed           |
 
 **Next steps**
 
-1. Finish the staging deployment: test accounts, Auth settings and website. See [DEPLOYMENT_READINESS.md](DEPLOYMENT_READINESS.md). Feature work is paused until then.
-2. Review the photo module, then test it on real phones with the list below.
-3. Build deleting media, retention and cleanup. The order and drafts are in the [migration sequence](supabase/DATABASE_DESIGN.md#migration-sequence). Ask before running `db reset`, because it erases local data.
-4. Build [downloads](supabase/DATABASE_DESIGN.md#downloads) and videos as separate tasks.
+1. Follow the [approved development sequence](#development-roadmap).
+2. Finish the staging deployment: test accounts, Auth settings and website. See [DEPLOYMENT_READINESS.md](DEPLOYMENT_READINESS.md).
+3. Review the photo module, then test it on real phones with the list below.
+4. Build deleting media, retention and cleanup. The order and drafts are in the [migration sequence](supabase/DATABASE_DESIGN.md#migration-sequence). Ask before running `db reset`, because it erases local data.
+5. Build [downloads](supabase/DATABASE_DESIGN.md#downloads) and videos as separate tasks.
 
 **To test on a real iPhone (Safari) and Android phone (Chrome)**. A simulated camera cannot confirm these:
 
@@ -65,11 +70,14 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 - **Expired media is hidden but not deleted yet.** Files of abandoned or rejected uploads also stay in Storage. The cleanup job must be live before the first paid event's retention ends.
 - **Unsent photos are lost when the page is closed or reloaded.** The browser asks for confirmation first, although iPhones may not show it. Photos that were sent are safe.
 - **The decorative frame of a photo style is not saved,** only its colours. Decide whether guests expect the frame in the photo.
-- **Most Admin and Couple pages still show sample data,** including photos per guest, guest capacity and retention in months. The guest pages and the Guest album page use real events. The portal header above the Guest album still names a sample event.
+- **Most Admin and Couple pages still show sample data,** including photos per guest, guest capacity and retention in months. The Admin customer and package pages use real records. The guest pages and the Guest album page use real events. The portal header above the Guest album still names a sample event.
 - **Release `mst_profile` as one change.** The migration, the Angular app and the `create-customer` function must go out together, or sign-in fails.
 - **Deploy the `guest-media` function with the media migration and the app.** Guest pages need all three.
 - **Customer and media tests need the function server running.** Run `npx supabase functions serve` and wait until a `POST` to `create-customer` returns `401`. Starting it restarts the local gateway, which can fail tests that are already running.
 - **The sample packages were loaded directly.** Loading them through a full `db reset` has not been tested.
+
+- **Package promotions, badges and display order have no screen.** They can only be set in the database. The package pages keep them unchanged.
+- **Two Admins editing the same package overwrite each other.** The last save wins, and the history keeps both versions.
 
 **Database only, no screens:** booking an event with its package and storage (step 6), editing invitation details, and publishing (parts of steps 7 and 8).
 
@@ -97,6 +105,26 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 - The backend enforces package features, upload periods, file types, file sizes and storage.
 
 Boomerang is a possible future feature for eligible packages.
+
+### Customer registration and booking
+
+**Approved, not built.** Customers will be able to register themselves and book their own events. The Admin portal comes first.
+
+- Customers register with Google or with email.
+- Customers manage their account and submit their own bookings.
+- Admins can still create customers and bookings. Both routes end in the same kind of event.
+- There is no payment gateway. An Admin confirms each payment.
+
+What the database already supports:
+
+| Step                                     | Now                                                                                       |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------- |
+| See packages on sale                     | `list_public_packages` returns active packages, also to visitors                          |
+| Customer submits a booking               | `trn_booking_request` accepts one from a signed-in couple, for an active package or none  |
+| Admin confirms it, or books without one  | `create_booking` does both. Admins can also use hidden packages                           |
+| Package becomes inactive after a request | The booking is refused until an Admin corrects the package with `correct_request_package` |
+| Package changes after a sale             | The event and its purchase record keep the values they were booked with                   |
+| Customer registers without an invitation | **Missing.** Sign-up is off, and only an Admin's invitation creates the `COUPLE` profile  |
 
 ## Functional requirements
 
@@ -190,9 +218,10 @@ Final UI/UX refinement is deferred until core functionality is established.
 
 The MVP establishes the complete workflow: Admin onboards a customer, the customer manages events, guests participate, and the customer retrieves wedding memories. The MVP baseline requirements above define it.
 
+Customer registration and self-service booking are approved, but wait for their place in the [development sequence](#development-roadmap).
+
 Do not build these without explicit scope approval:
 
-- Public customer registration.
 - Automated payment gateway, advanced invoicing or an advanced package editor.
 - Voice messages, digital salam kaut or Boomerang.
 - Live projector gallery.
@@ -232,6 +261,8 @@ Do not build these without explicit scope approval:
 - Production email configuration.
 - Final theme designs and marketing content.
 - Quotation, booking verification and payment procedures.
+- Which price applies when a package changes between a customer's booking request and its confirmation. The request stores only the package, not its price or contents.
+- Whether an account created by an Admin and a Google sign-in with the same email become one account.
 
 ## Development roadmap
 
@@ -247,9 +278,18 @@ Do not build these without explicit scope approval:
 
 **Merged, acceptance outstanding:** VOW-10, customer account activation and first-password setup. A browser check of activation passed locally. The manual acceptance checks have not been recorded as done.
 
-**In progress:** the database foundation. See [Current state](#current-state).
+**In progress:** the Admin portal. See [Current state](#current-state).
 
-**Later, to be sequenced in Kaneo:** package and event screens, themes and event language, invitation links and QR codes, guest identity, persistent uploads and wishes with private storage, couple access and downloads, limits and retention enforcement, hosted staging deployment with mobile verification.
+**Approved development sequence:**
+
+1. Admin package management. Done.
+2. Admin booking management.
+3. Admin event management.
+4. Customer registration with Google and email.
+5. Customer account and self-service booking management.
+6. Reporting and storage monitoring.
+
+**Later, to be sequenced in Kaneo:** themes and event language, invitation links and QR codes, guest identity, persistent uploads and wishes with private storage, couple access and downloads, limits and retention enforcement, hosted staging deployment with mobile verification.
 
 **Agreed sequencing constraints:**
 

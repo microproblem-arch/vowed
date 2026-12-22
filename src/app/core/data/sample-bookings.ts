@@ -1,5 +1,5 @@
 /**
- * SAMPLE DATA ONLY, for the package and booking screens until their backend exists.
+ * SAMPLE DATA ONLY, for the demo, and for the booking screens until they are connected.
  * Prices and limits are placeholders, not business decisions. Screens that read this file show a
  * "Sample" badge.
  */

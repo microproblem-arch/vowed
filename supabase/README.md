@@ -213,6 +213,7 @@ The integration suite uses disposable local identities and tests both the standa
 | Couple   | None on the table                    | Reads return no rows, updates change none, and inserts return `42501`                              |
 | Everyone | Delete                               | Not allowed. Set `status` to `inactive` instead                                                    |
 
+- The Admin package pages use the table through [`package.service.ts`](../src/app/features/packages/package.service.ts). They do not read or change promotions, badges and display order, which have no screen yet.
 - Video is the `video` feature. It also needs `camera` or `gallery_upload`.
 - `aud_activity_log` records each new or changed package with the Admin and the values before and after. The API cannot read or change it.
 - Package changes never affect sold events, because each event has its own copy of the values.

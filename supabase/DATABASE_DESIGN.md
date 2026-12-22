@@ -36,7 +36,7 @@ Nothing is on staging or production. Branch, commits and test results are in [PR
 - Admins read and change `cfg_package` directly, under a row policy, instead of through functions. A save function would need about 17 parameters, and the constraints already validate the data.
 - A trigger records package changes in `aud_activity_log`, so no change can skip it. The table starts with only what packages need, and the events migration extends it.
 - A package with video must also include the camera or gallery upload.
-- Feature and filter values use `snake_case`, such as `gallery_upload` and `golden_hour`. The frontend still uses `guestAlbum`, so it must change when it is connected.
+- Feature and filter values use `snake_case`, such as `gallery_upload` and `golden_hour`. The package pages use the same values. The sample booking data still uses `guestAlbum`, so it must change when bookings are connected.
 - Purchases are only ever added. Each keeps a copy of what the event included after it, so an upgrade does not erase what was originally bought. The planned function to replace a draft event's package is removed.
 - An upgrade keeps the better value of the current event and the new package, and combines their lists.
 - Admins read events, purchases and storage directly, under row policies, instead of through list functions.

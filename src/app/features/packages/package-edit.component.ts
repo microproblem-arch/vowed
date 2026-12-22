@@ -1,23 +1,42 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { SAMPLE_PACKAGES } from '../../core/data/sample-bookings';
 import {
-  PackageFeature,
-  PackageStatus,
-  formatRm,
-  suggestedStorageGb,
-} from '../../core/models/booking.model';
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { formatRm } from '../../core/models/booking.model';
 import { WeddingTheme } from '../../core/models/wedding-event.model';
-import { SampleBadgeComponent } from '../../shared/ui/sample-badge.component';
+import { PRESETS } from '../guest/camera/camera-presets';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
+import { PACKAGE_ERROR_MESSAGES } from './package-feedback';
+import {
+  PackageDraft,
+  PackageProblems,
+  packageProblems,
+  toPackageValues,
+  toSen,
+} from './package-validation';
+import {
+  PackageService,
+  type PackageErrorKind,
+  type PackageFeature,
+  type PackageStatus,
+} from './package.service';
 
 const FEATURES: readonly { id: PackageFeature; label: string }[] = [
   { id: 'invitation', label: 'Digital invitation' },
   { id: 'qr', label: 'QR code' },
-  { id: 'camera', label: 'Guest camera · 8 presets' },
+  { id: 'camera', label: 'Guest camera' },
+  { id: 'gallery_upload', label: 'Gallery upload' },
+  { id: 'video', label: 'Short videos' },
   { id: 'wishes', label: 'Guest wishes' },
-  { id: 'guestAlbum', label: 'Personal guest album' },
+  { id: 'guest_album', label: 'Personal guest album' },
   { id: 'download', label: 'Album download' },
 ];
 
@@ -27,195 +46,309 @@ const THEMES: readonly { id: WeddingTheme; label: string; background: string; ac
   { id: 'ivory', label: 'Ivory', background: '#efe6d3', accent: '#303b2d' },
 ];
 
-const RETENTION_MONTHS = [3, 6, 12] as const;
+/** Prices and periods stay empty, because the business has not approved default values. */
+const NEW_PACKAGE: PackageDraft = {
+  name: '',
+  description: '',
+  recommendedFor: '',
+  priceRm: null,
+  uploadDays: null,
+  retentionDays: null,
+  storageGb: null,
+  features: [],
+  themes: [],
+  photoFilters: ['original'],
+  status: 'hidden',
+};
 
-/** Create or edit a package. Saving waits for the package backend, so it is disabled for now. */
+type EditState = { status: 'loading' | 'ready' } | { status: 'error'; error: PackageErrorKind };
+
+/** Creates a package, or edits the one in :packageId. */
 @Component({
   selector: 'app-package-edit',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, SampleBadgeComponent],
+  imports: [FormsModule, RouterLink],
   template: `
+    @let current = state();
+    @let values = draft();
     <div class="head">
       <div>
-        <div class="crumbs">Admin / Packages / {{ name() || 'New package' }}</div>
+        <div class="crumbs">
+          Admin / Packages / {{ values.name || (isNew ? 'New package' : '') }}
+        </div>
         <h1>{{ isNew ? 'Create package' : 'Edit package' }}</h1>
       </div>
       <div class="actions">
-        <app-sample-badge label="Sample values · saving not connected" />
-        <a routerLink=".." class="vw-btn vw-btn--line">Cancel</a>
-        <button type="button" class="vw-btn vw-btn--primary" disabled>Save package</button>
+        <a routerLink="/admin/packages" class="vw-btn vw-btn--line">Cancel</a>
+        @if (current.status === 'ready') {
+          <button
+            type="submit"
+            form="package-form"
+            class="vw-btn vw-btn--primary"
+            [disabled]="saving()"
+          >
+            {{ saving() ? 'Saving package…' : 'Save package' }}
+          </button>
+        }
       </div>
     </div>
-    <div class="cols">
-      <form class="main">
-        <section class="vw-card box">
-          <h2>Basics</h2>
-          <div class="two">
-            <label class="vw-field">
-              Package name
-              <input
-                class="vw-input"
-                name="name"
-                [ngModel]="name()"
-                (ngModelChange)="name.set($event)"
-              />
-            </label>
-            <label class="vw-field">
-              Price per event (RM)
-              <input
-                class="vw-input"
-                type="number"
-                min="0"
-                name="price"
-                [ngModel]="priceRm()"
-                (ngModelChange)="priceRm.set(+$event)"
-              />
-              <span class="vw-hint">Payment is confirmed manually.</span>
-            </label>
-          </div>
-          <label class="vw-field">
-            Description
-            <textarea
-              class="vw-input"
-              name="description"
-              rows="2"
-              [ngModel]="description"
-            ></textarea>
-          </label>
-          <label class="vw-field">
-            Recommend for expected attendance
-            <input class="vw-input" name="recommendedFor" [ngModel]="recommendedFor" />
-            <span class="vw-hint">
-              Used when Dua Dara matches a customer’s requirements to a package.
-            </span>
-          </label>
-        </section>
-        <section class="vw-card box">
-          <div class="row">
-            <h2>Event capacity</h2>
-            <span class="vw-hint">Fixed per event · couples can’t change it</span>
-          </div>
-          <div class="three">
-            <label class="vw-field">
-              Guest capacity
-              <input
-                class="vw-input"
-                type="number"
-                min="1"
-                name="capacity"
-                [ngModel]="capacity()"
-                (ngModelChange)="capacity.set(+$event)"
-              />
-              <span class="vw-hint">Guests who can join the album</span>
-            </label>
-            <label class="vw-field">
-              Photos per guest
-              <input
-                class="vw-input"
-                type="number"
-                min="1"
-                name="photos"
-                [ngModel]="photos()"
-                (ngModelChange)="photos.set(+$event)"
-              />
-              <span class="vw-hint">Shown as “photos left”</span>
-            </label>
-            <label class="vw-field">
-              Album retention
-              <select
-                class="vw-input"
-                name="retention"
-                [ngModel]="retention()"
-                (ngModelChange)="retention.set(+$event)"
-              >
-                @for (months of retentionOptions; track months) {
-                  <option [ngValue]="months">{{ months }} months</option>
+    @if (current.status === 'loading') {
+      <p class="muted" role="status">Loading package…</p>
+    } @else if (current.status === 'error') {
+      <div class="vw-card box" role="alert">
+        <h2>Package could not be loaded</h2>
+        <p class="muted">{{ errorMessages[current.error] }}</p>
+        @if (current.error === 'signed-out') {
+          <a class="vw-btn vw-btn--line start" routerLink="/login">Log in again</a>
+        } @else if (current.error === 'unavailable') {
+          <button type="button" class="vw-btn vw-btn--line start" (click)="load()">
+            Try again
+          </button>
+        }
+      </div>
+    } @else {
+      @let issues = shownProblems();
+      @if (saveError(); as failure) {
+        <div class="vw-card box" role="alert">
+          <h2>Package not saved</h2>
+          <p class="problem">{{ errorMessages[failure] }}</p>
+          @if (failure === 'signed-out') {
+            <a class="vw-btn vw-btn--line start" routerLink="/login">Log in again</a>
+          }
+        </div>
+      }
+      <div class="cols">
+        <form id="package-form" class="main" novalidate (ngSubmit)="save()">
+          <section class="vw-card box">
+            <h2>Basics</h2>
+            <div class="two">
+              <label class="vw-field">
+                Package name
+                <input
+                  class="vw-input"
+                  name="name"
+                  autocomplete="off"
+                  [attr.aria-invalid]="issues.name ? true : null"
+                  [ngModel]="values.name"
+                  (ngModelChange)="change({ name: $event })"
+                />
+                @if (issues.name) {
+                  <span class="problem">{{ issues.name }}</span>
                 }
-              </select>
-            </label>
-          </div>
-        </section>
-        <section class="vw-card box">
-          <h2>Features included</h2>
-          <div class="checks">
-            @for (feature of features; track feature.id) {
-              <label class="check">
-                <input type="checkbox" [checked]="selectedFeatures.has(feature.id)" />
-                {{ feature.label }}
               </label>
-            }
-          </div>
-          <h2 class="sub-heading">Wedding themes</h2>
-          <div class="checks">
-            @for (theme of themes; track theme.id) {
-              <label class="check">
-                <input type="checkbox" [checked]="selectedThemes.has(theme.id)" />
-                <span
-                  class="swatch"
-                  [style.background]="theme.background"
-                  [style.border-color]="theme.accent"
-                ></span>
-                {{ theme.label }}
+              <label class="vw-field">
+                Price per event (RM)
+                <input
+                  class="vw-input"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  name="price"
+                  [attr.aria-invalid]="issues.priceRm ? true : null"
+                  [ngModel]="values.priceRm"
+                  (ngModelChange)="change({ priceRm: $event })"
+                />
+                @if (issues.priceRm) {
+                  <span class="problem">{{ issues.priceRm }}</span>
+                }
+                <span class="vw-hint">Payment is confirmed manually.</span>
               </label>
-            }
-          </div>
-        </section>
-        <section class="vw-card box row">
-          <div>
-            <h2>Availability</h2>
-            <div class="vw-hint">
-              Hidden packages can still be assigned by an admin, but aren’t shown on the website.
             </div>
-          </div>
-          <div class="segmented" role="group" aria-label="Availability">
-            @for (option of availabilityOptions; track option.value) {
-              <button
-                type="button"
-                [attr.aria-pressed]="availability() === option.value"
-                (click)="availability.set(option.value)"
-              >
-                {{ option.label }}
-              </button>
+            <label class="vw-field">
+              Description
+              <textarea
+                class="vw-input"
+                name="description"
+                rows="2"
+                [attr.aria-invalid]="issues.description ? true : null"
+                [ngModel]="values.description"
+                (ngModelChange)="change({ description: $event })"
+              ></textarea>
+              @if (issues.description) {
+                <span class="problem">{{ issues.description }}</span>
+              }
+            </label>
+            <label class="vw-field">
+              Recommend for expected attendance
+              <input
+                class="vw-input"
+                name="recommendedFor"
+                [attr.aria-invalid]="issues.recommendedFor ? true : null"
+                [ngModel]="values.recommendedFor"
+                (ngModelChange)="change({ recommendedFor: $event })"
+              />
+              @if (issues.recommendedFor) {
+                <span class="problem">{{ issues.recommendedFor }}</span>
+              }
+              <span class="vw-hint">
+                Guidance such as “Up to 300 guests”. The number of guests is never limited.
+              </span>
+            </label>
+          </section>
+          <section class="vw-card box">
+            <div class="row">
+              <h2>Event periods</h2>
+              <span class="vw-hint">Counted from the event date · couples can’t change them</span>
+            </div>
+            <div class="two">
+              <label class="vw-field">
+                Guest upload period (days)
+                <input
+                  class="vw-input"
+                  type="number"
+                  min="0"
+                  name="uploadDays"
+                  [attr.aria-invalid]="issues.uploadDays ? true : null"
+                  [ngModel]="values.uploadDays"
+                  (ngModelChange)="change({ uploadDays: $event })"
+                />
+                @if (issues.uploadDays) {
+                  <span class="problem">{{ issues.uploadDays }}</span>
+                }
+                <span class="vw-hint">0 closes uploads at the end of the event day</span>
+              </label>
+              <label class="vw-field">
+                Album retention (days)
+                <input
+                  class="vw-input"
+                  type="number"
+                  min="1"
+                  name="retentionDays"
+                  [attr.aria-invalid]="issues.retentionDays ? true : null"
+                  [ngModel]="values.retentionDays"
+                  (ngModelChange)="change({ retentionDays: $event })"
+                />
+                @if (issues.retentionDays) {
+                  <span class="problem">{{ issues.retentionDays }}</span>
+                }
+                <span class="vw-hint">Must be longer than the upload period</span>
+              </label>
+            </div>
+          </section>
+          <section class="vw-card box">
+            <h2>Features included</h2>
+            <div class="checks" role="group" aria-label="Features included">
+              @for (feature of features; track feature.id) {
+                <label class="check">
+                  <input
+                    type="checkbox"
+                    [checked]="values.features.includes(feature.id)"
+                    (change)="change({ features: toggled(values.features, feature.id) })"
+                  />
+                  {{ feature.label }}
+                </label>
+              }
+            </div>
+            @if (issues.features) {
+              <span class="problem">{{ issues.features }}</span>
             }
-          </div>
-        </section>
-      </form>
-      <aside class="aside">
-        <section class="preview">
-          <div class="preview-eyebrow">HOW COUPLES SEE IT</div>
-          <div class="vw-serif preview-name">{{ name() || 'New package' }}</div>
-          <div class="lines">
-            One wedding event<br />Up to {{ capacity() }} guests can join<br />{{ photos() }} photos
-            per guest<br />Camera with 8 photo styles<br />Invitation in 3 themes · guest wishes<br />
-            Album kept for {{ retention() }} months
-          </div>
-          <div class="vw-serif price">{{ priceLabel() }}</div>
-        </section>
-        <section class="vw-card box">
-          <div class="row">
-            <h2>Internal allocation</h2>
-            <span class="admin-only">Admin only</span>
-          </div>
-          <label class="vw-field">
-            Storage per event (GB)
-            <input
-              class="vw-input"
-              type="number"
-              min="1"
-              name="storage"
-              [ngModel]="storage() ?? suggested()"
-              (ngModelChange)="storage.set(+$event)"
-            />
-          </label>
-          <p class="muted small">
-            Suggested:
-            <b>{{ capacity() }} guests × {{ photos() }} photos × 1.5 MB ≈ {{ suggested() }} GB</b>.
-            At this size the album can’t fill up while guests stay within capacity.
-          </p>
-          <span class="vw-hint">Never shown to couples. Photo size is a system estimate.</span>
-        </section>
-      </aside>
-    </div>
+            <h2 class="sub-heading">Photo styles</h2>
+            <div class="checks" role="group" aria-label="Photo styles">
+              @for (style of photoStyles; track style.key) {
+                <label class="check">
+                  <input
+                    type="checkbox"
+                    [checked]="values.photoFilters.includes(style.key)"
+                    [disabled]="style.key === 'original'"
+                    (change)="change({ photoFilters: toggled(values.photoFilters, style.key) })"
+                  />
+                  {{ style.name }}
+                </label>
+              }
+            </div>
+            <span class="vw-hint">Original is always included.</span>
+            <h2 class="sub-heading">Wedding themes</h2>
+            <div class="checks" role="group" aria-label="Wedding themes">
+              @for (theme of themes; track theme.id) {
+                <label class="check">
+                  <input
+                    type="checkbox"
+                    [checked]="values.themes.includes(theme.id)"
+                    (change)="change({ themes: toggled(values.themes, theme.id) })"
+                  />
+                  <span
+                    class="swatch"
+                    [style.background]="theme.background"
+                    [style.border-color]="theme.accent"
+                  ></span>
+                  {{ theme.label }}
+                </label>
+              }
+            </div>
+            @if (issues.themes) {
+              <span class="problem">{{ issues.themes }}</span>
+            }
+          </section>
+          <section class="vw-card box row">
+            <div>
+              <h2>Availability</h2>
+              <div class="vw-hint">
+                Active packages are on sale. Hidden ones can only be assigned by an admin. Inactive
+                ones can’t be sold, and events already sold keep working.
+              </div>
+            </div>
+            <div class="segmented" role="group" aria-label="Availability">
+              @for (option of availabilityOptions; track option.value) {
+                <button
+                  type="button"
+                  [attr.aria-pressed]="values.status === option.value"
+                  (click)="change({ status: option.value })"
+                >
+                  {{ option.label }}
+                </button>
+              }
+            </div>
+          </section>
+        </form>
+        <aside class="aside">
+          <section class="preview">
+            <div class="preview-eyebrow">HOW COUPLES SEE IT</div>
+            <div class="vw-serif preview-name">{{ values.name || 'New package' }}</div>
+            <div class="lines">
+              One wedding event<br />
+              @if (values.recommendedFor) {
+                {{ values.recommendedFor }}<br />
+              }
+              @for (feature of includedFeatures(); track feature.id) {
+                {{ feature.label }}<br />
+              }
+              Photo styles: {{ values.photoFilters.length }} · themes: {{ values.themes.length
+              }}<br />
+              Guest uploads for {{ values.uploadDays ?? '–' }} days after the event<br />
+              Album kept for {{ values.retentionDays ?? '–' }} days after the event
+            </div>
+            <div class="vw-serif price">{{ priceLabel() }}</div>
+          </section>
+          <section class="vw-card box">
+            <div class="row">
+              <h2>Internal allocation</h2>
+              <span class="admin-only">Admin only</span>
+            </div>
+            <label class="vw-field">
+              Storage per event (GB)
+              <input
+                class="vw-input"
+                type="number"
+                min="1"
+                name="storage"
+                form="package-form"
+                [attr.aria-invalid]="issues.storageGb ? true : null"
+                [ngModel]="values.storageGb"
+                (ngModelChange)="change({ storageGb: $event })"
+              />
+              @if (issues.storageGb) {
+                <span class="problem">{{ issues.storageGb }}</span>
+              }
+            </label>
+            <p class="muted small">
+              Guests can’t upload once the event reaches this limit. As a guide, 1 GB holds about
+              650 photos of 1.5 MB. Videos use much more.
+            </p>
+            <span class="vw-hint">Never shown to couples.</span>
+          </section>
+        </aside>
+      </div>
+    }
   `,
   styles: [
     ADMIN_PAGE_STYLES,
@@ -270,6 +403,20 @@ const RETENTION_MONTHS = [3, 6, 12] as const;
         width: 18px;
       }
 
+      .check:has(:disabled) {
+        color: var(--v-text-muted);
+      }
+
+      .problem {
+        color: var(--v-danger);
+        font-size: 13px;
+        font-weight: 400;
+      }
+
+      .vw-input[aria-invalid='true'] {
+        border-color: var(--v-danger);
+      }
+
       .swatch {
         border: 1px solid;
         border-radius: 6px;
@@ -282,7 +429,7 @@ const RETENTION_MONTHS = [3, 6, 12] as const;
         border-radius: 12px;
         display: grid;
         gap: 4px;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(3, 1fr);
         padding: 4px;
       }
 
@@ -341,32 +488,105 @@ const RETENTION_MONTHS = [3, 6, 12] as const;
   ],
 })
 export class PackageEditComponent {
-  // SAMPLE: load the package by :packageId from the backend once it exists.
-  private readonly existing = SAMPLE_PACKAGES.find(
-    (item) => item.id === inject(ActivatedRoute).snapshot.paramMap.get('packageId'),
+  private readonly packages = inject(PackageService);
+  private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Missing on /admin/packages/new. */
+  private readonly packageId = inject(ActivatedRoute).snapshot.paramMap.get('packageId');
+  private readonly submitted = signal(false);
+
+  protected readonly isNew = this.packageId === null;
+  protected readonly state = signal<EditState>({ status: this.isNew ? 'ready' : 'loading' });
+  protected readonly draft = signal<PackageDraft>(NEW_PACKAGE);
+  protected readonly saving = signal(false);
+  protected readonly saveError = signal<PackageErrorKind | null>(null);
+  /** Problems appear after the first attempt to save, then update while the Admin types. */
+  protected readonly shownProblems = computed<PackageProblems>(() =>
+    this.submitted() ? packageProblems(this.draft()) : {},
   );
-  protected readonly isNew = !this.existing;
+  protected readonly includedFeatures = computed(() =>
+    FEATURES.filter(({ id }) => this.draft().features.includes(id)),
+  );
+  protected readonly priceLabel = computed(() => {
+    const { priceRm } = this.draft();
+    return priceRm === null ? 'Price not set' : formatRm(toSen(priceRm));
+  });
 
-  protected readonly name = signal(this.existing?.name ?? '');
-  protected readonly priceRm = signal((this.existing?.priceSen ?? 0) / 100);
-  protected readonly description = this.existing?.description ?? '';
-  protected readonly recommendedFor = this.existing?.recommendedFor ?? '';
-  protected readonly capacity = signal(this.existing?.guestCapacity ?? 150);
-  protected readonly photos = signal(this.existing?.photosPerGuest ?? 15);
-  protected readonly retention = signal<number>(this.existing?.retentionMonths ?? 6);
-  protected readonly availability = signal<PackageStatus>(this.existing?.status ?? 'hidden');
-  protected readonly storage = signal<number | null>(this.existing?.internalStorageGb ?? null);
-  protected readonly selectedFeatures = new Set(this.existing?.features ?? []);
-  protected readonly selectedThemes = new Set(this.existing?.themes ?? []);
-
+  protected readonly errorMessages = PACKAGE_ERROR_MESSAGES;
   protected readonly features = FEATURES;
+  protected readonly photoStyles = PRESETS;
   protected readonly themes = THEMES;
-  protected readonly retentionOptions = RETENTION_MONTHS;
   protected readonly availabilityOptions: readonly { value: PackageStatus; label: string }[] = [
     { value: 'active', label: 'Active' },
     { value: 'hidden', label: 'Hidden' },
+    { value: 'inactive', label: 'Inactive' },
   ];
 
-  protected readonly suggested = computed(() => suggestedStorageGb(this.capacity(), this.photos()));
-  protected readonly priceLabel = computed(() => formatRm(this.priceRm() * 100));
+  constructor() {
+    if (!this.isNew) {
+      void this.load();
+    }
+  }
+
+  protected async load(): Promise<void> {
+    this.state.set({ status: 'loading' });
+    const result = await this.packages.getPackage(this.packageId!);
+    if (!result.ok) {
+      this.state.set({ status: 'error', error: result.error });
+      return;
+    }
+    const { id, priceSen, ...values } = result.value;
+    this.draft.set({ ...values, priceRm: priceSen / 100 });
+    this.state.set({ status: 'ready' });
+  }
+
+  protected change(changes: Partial<PackageDraft>): void {
+    this.draft.update((draft) => ({ ...draft, ...changes }));
+  }
+
+  protected toggled<T>(selected: readonly T[], item: T): T[] {
+    return selected.includes(item)
+      ? selected.filter((other) => other !== item)
+      : [...selected, item];
+  }
+
+  protected async save(): Promise<void> {
+    if (this.saving()) {
+      return;
+    }
+    this.submitted.set(true);
+    this.saveError.set(null);
+    if (Object.keys(this.shownProblems()).length > 0) {
+      afterNextRender(() => this.showFirstProblem(), { injector: this.injector });
+      return;
+    }
+
+    const values = toPackageValues(this.draft());
+    this.saving.set(true);
+    try {
+      const result = this.packageId
+        ? await this.packages.updatePackage(this.packageId, values)
+        : await this.packages.createPackage(values);
+      if (result.ok) {
+        await this.router.navigateByUrl('/admin/packages', {
+          state: { savedPackageName: values.name },
+        });
+      } else {
+        this.saveError.set(result.error);
+      }
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  private showFirstProblem(): void {
+    const host = this.host.nativeElement;
+    const invalidField = host.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (invalidField) {
+      invalidField.focus();
+    } else {
+      host.querySelector('.problem')?.scrollIntoView({ block: 'center' });
+    }
+  }
 }

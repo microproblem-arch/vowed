@@ -1,0 +1,171 @@
+import { Injectable, inject } from '@angular/core';
+import type { WeddingTheme } from '../../core/models/wedding-event.model';
+import { SUPABASE_CLIENT } from '../../core/supabase/supabase-client';
+import type { PhotoFilter } from '../guest/camera/camera-presets';
+
+/** active: sold publicly. hidden: only an Admin can assign it. inactive: cannot be sold. */
+export type PackageStatus = 'active' | 'hidden' | 'inactive';
+
+export type PackageFeature =
+  | 'invitation'
+  | 'qr'
+  | 'camera'
+  | 'gallery_upload'
+  | 'video'
+  | 'wishes'
+  | 'guest_album'
+  | 'download';
+
+export interface Package {
+  id: string;
+  name: string;
+  description: string;
+  /** Guidance such as "Up to 300 guests". It is never enforced. */
+  recommendedFor: string;
+  priceSen: number;
+  /** Days after the event date. */
+  uploadDays: number;
+  /** Days after the event date. Always longer than the upload period. */
+  retentionDays: number;
+  features: readonly PackageFeature[];
+  themes: readonly WeddingTheme[];
+  photoFilters: readonly PhotoFilter[];
+  /** Admin only. Never show it to couples or guests. */
+  storageGb: number;
+  status: PackageStatus;
+}
+
+export type PackageValues = Omit<Package, 'id'>;
+
+export type PackageErrorKind =
+  'invalid-input' | 'name-exists' | 'signed-out' | 'forbidden' | 'not-found' | 'unavailable';
+
+export type PackageResult<T> = { ok: true; value: T } | { ok: false; error: PackageErrorKind };
+
+interface PackageRow {
+  id: string;
+  name: string;
+  description: string;
+  recommended_for: string;
+  price_sen: number;
+  upload_days: number;
+  retention_days: number;
+  features: PackageFeature[];
+  themes: WeddingTheme[];
+  photo_filters: PhotoFilter[];
+  storage_allocation_gb: number;
+  status: PackageStatus;
+}
+
+// Promotions, badges and display order have no screen yet, so they are neither read nor overwritten.
+const COLUMNS =
+  'id, name, description, recommended_for, price_sen, upload_days, retention_days, features, ' +
+  'themes, photo_filters, storage_allocation_gb, status';
+
+/**
+ * Reads and changes `cfg_package` as documented in supabase/README.md. The row policy enforces Admin
+ * access, constraints reject inconsistent packages, and a trigger records every change.
+ */
+@Injectable({ providedIn: 'root' })
+export class PackageService {
+  private readonly client = inject(SUPABASE_CLIENT);
+
+  async listPackages(): Promise<PackageResult<Package[]>> {
+    const { data, error, status } = await this.client
+      .from('cfg_package')
+      .select(COLUMNS)
+      .order('display_order')
+      .order('name')
+      .overrideTypes<PackageRow[], { merge: false }>();
+    return error
+      ? { ok: false, error: errorKind(error.code, status) }
+      : { ok: true, value: data.map(toPackage) };
+  }
+
+  async getPackage(id: string): Promise<PackageResult<Package>> {
+    const { data, error, status } = await this.client
+      .from('cfg_package')
+      .select(COLUMNS)
+      .eq('id', id)
+      .maybeSingle()
+      .overrideTypes<PackageRow, { merge: false }>();
+    if (error) {
+      const kind = errorKind(error.code, status);
+      // The ID is the only input, so a rejected ID (such as a malformed link) means no such package.
+      return { ok: false, error: kind === 'invalid-input' ? 'not-found' : kind };
+    }
+    return data ? { ok: true, value: toPackage(data) } : { ok: false, error: 'not-found' };
+  }
+
+  async createPackage(values: PackageValues): Promise<PackageResult<void>> {
+    const { error, status } = await this.client.from('cfg_package').insert(toColumns(values));
+    return error
+      ? { ok: false, error: errorKind(error.code, status) }
+      : { ok: true, value: undefined };
+  }
+
+  /** Events that were already sold keep the values they were booked with. */
+  async updatePackage(id: string, values: PackageValues): Promise<PackageResult<void>> {
+    const { data, error, status } = await this.client
+      .from('cfg_package')
+      .update(toColumns(values))
+      .eq('id', id)
+      .select('id');
+    if (error) {
+      return { ok: false, error: errorKind(error.code, status) };
+    }
+    // A row that is missing or hidden by the row policy is not an error to PostgREST.
+    return data.length === 1 ? { ok: true, value: undefined } : { ok: false, error: 'not-found' };
+  }
+}
+
+function toPackage(row: PackageRow): Package {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    recommendedFor: row.recommended_for,
+    priceSen: row.price_sen,
+    uploadDays: row.upload_days,
+    retentionDays: row.retention_days,
+    features: row.features,
+    themes: row.themes,
+    photoFilters: row.photo_filters,
+    storageGb: row.storage_allocation_gb,
+    status: row.status,
+  };
+}
+
+function toColumns(values: PackageValues): Omit<PackageRow, 'id'> {
+  return {
+    name: values.name,
+    description: values.description,
+    recommended_for: values.recommendedFor,
+    price_sen: values.priceSen,
+    upload_days: values.uploadDays,
+    retention_days: values.retentionDays,
+    features: [...values.features],
+    themes: [...values.themes],
+    photo_filters: [...values.photoFilters],
+    storage_allocation_gb: values.storageGb,
+    status: values.status,
+  };
+}
+
+const UNIQUE_VIOLATION = '23505';
+
+function errorKind(code: string, status: number): PackageErrorKind {
+  if (code === UNIQUE_VIOLATION) {
+    return 'name-exists';
+  }
+  switch (status) {
+    case 400:
+      return 'invalid-input';
+    case 401:
+      return 'signed-out';
+    case 403:
+      return 'forbidden';
+    default:
+      return 'unavailable';
+  }
+}

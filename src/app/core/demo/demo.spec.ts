@@ -60,6 +60,14 @@ describe('client demo build', () => {
     expect(harness.routeNativeElement?.querySelectorAll('tbody tr').length).toBe(5);
   });
 
+  it('lists sample packages for the Admin demo', async () => {
+    TestBed.inject(DEMO_ACCESS).enter('ADMIN');
+    const harness = await RouterTestingHarness.create('/admin/packages');
+    await harness.fixture.whenStable();
+
+    expect(harness.routeNativeElement?.querySelectorAll('tbody tr').length).toBe(4);
+  });
+
   it('groups the sample photos by guest for the Couple demo', async () => {
     TestBed.inject(DEMO_ACCESS).enter('COUPLE');
     const harness = await RouterTestingHarness.create('/couple/album');

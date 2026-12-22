@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 export type StatusKind =
   | 'active'
   | 'hidden'
+  | 'inactive'
   | 'draft'
   | 'live'
   | 'locked'
@@ -15,6 +16,11 @@ export type StatusKind =
 const STATUS: Record<StatusKind, { label: string; background: string; colour: string }> = {
   active: { label: 'Active', background: 'var(--v-success-soft)', colour: 'var(--v-primary)' },
   hidden: { label: 'Hidden', background: 'var(--v-secondary)', colour: 'var(--v-text-muted)' },
+  inactive: {
+    label: 'Inactive',
+    background: 'var(--v-danger-soft)',
+    colour: 'var(--v-danger)',
+  },
   draft: { label: 'Draft', background: 'var(--v-accent-soft)', colour: 'var(--v-accent-ink)' },
   live: { label: 'Live', background: 'var(--v-success-soft)', colour: 'var(--v-primary)' },
   locked: { label: 'Locked', background: 'var(--v-secondary)', colour: 'var(--v-primary)' },

@@ -3,8 +3,8 @@
  * One package covers one event booking, and its capacity locks when the event is published.
  * Storage (GB) is an internal Admin figure and must never be shown to couples or guests.
  *
- * Package pricing and entitlement rules are still open business decisions (PROJECT_CONTEXT.md),
- * so these shapes may change when the backend contract is designed.
+ * Used by the booking, storage and couple screens that still show sample data. The real package model
+ * is in features/packages/package.service.ts.
  */
 import { WeddingTheme } from './wedding-event.model';
 
@@ -65,13 +65,10 @@ export function isLocked(booking: Pick<EventBooking, 'status'>): boolean {
 }
 
 export function formatRm(sen: number): string {
-  return 'RM ' + (sen / 100).toLocaleString('en-MY', { maximumFractionDigits: 0 });
-}
-
-/** Estimated size of one guest photo, used only to suggest an internal allocation. */
-const ESTIMATED_MB_PER_PHOTO = 1.5;
-
-/** Suggested allocation when every guest uses their full photo allowance. */
-export function suggestedStorageGb(guests: number, photosPerGuest: number): number {
-  return Math.ceil((guests * photosPerGuest * ESTIMATED_MB_PER_PHOTO) / 1000);
+  const decimals = sen % 100 === 0 ? 0 : 2;
+  const amount = (sen / 100).toLocaleString('en-MY', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+  return `RM ${amount}`;
 }
