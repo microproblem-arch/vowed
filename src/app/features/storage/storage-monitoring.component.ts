@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { MeterComponent } from '../../shared/ui/meter.component';
 import { SampleBadgeComponent } from '../../shared/ui/sample-badge.component';
 import { StatCardComponent } from '../../shared/ui/stat-card.component';
@@ -22,13 +21,7 @@ const WATCH_PERCENT = 80;
 @Component({
   selector: 'app-storage-monitoring',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    MeterComponent,
-    RouterLink,
-    SampleBadgeComponent,
-    StatCardComponent,
-    StatusChipComponent,
-  ],
+  imports: [MeterComponent, SampleBadgeComponent, StatCardComponent, StatusChipComponent],
   template: `
     <div class="head">
       <div>
@@ -50,8 +43,8 @@ const WATCH_PERCENT = 80;
         value="231 GB"
         sub="uploads + thumbnails on the server"
       />
-      <app-stat-card label="Live events" value="18" sub="capacity locked" />
-      <app-stat-card label="Draft bookings" value="5" sub="allocation still editable" />
+      <app-stat-card label="Live events" value="18" sub="guests can upload" />
+      <app-stat-card label="Not published" value="5" sub="paid, no uploads yet" />
     </div>
     <div class="cols">
       <section class="vw-card box watch">
@@ -62,7 +55,7 @@ const WATCH_PERCENT = 80;
         @for (item of watchList; track item.id) {
           <div class="watch-item">
             <div class="row small">
-              <a [routerLink]="item.id">{{ item.event }}</a>
+              <b>{{ item.event }}</b>
               <span class="vw-hint">{{ item.packageName }}</span>
             </div>
             <div class="small percent">
@@ -72,8 +65,7 @@ const WATCH_PERCENT = 80;
           </div>
         }
         <span class="vw-hint">
-          Live allocations are locked. Use this to spot unusual uploads and to tune future package
-          allocations.
+          Raise an event's allocation on its event page, with Extend or an upgrade.
         </span>
       </section>
       <section class="vw-card table-card usage">
@@ -95,9 +87,7 @@ const WATCH_PERCENT = 80;
               @for (item of events; track item.id) {
                 <tr>
                   <td>
-                    <b
-                      ><a [routerLink]="item.id">{{ item.event }}</a></b
-                    >
+                    <b>{{ item.event }}</b>
                   </td>
                   <td>[Customer]</td>
                   <td>{{ item.packageName }}</td>
@@ -111,9 +101,9 @@ const WATCH_PERCENT = 80;
                   </td>
                   <td class="status-cell">
                     @if (item.live) {
-                      <app-status-chip kind="live" /> <app-status-chip kind="locked" />
+                      <app-status-chip kind="live" />
                     } @else {
-                      <app-status-chip kind="draft" />
+                      <app-status-chip kind="draft" label="Not published" />
                     }
                   </td>
                 </tr>

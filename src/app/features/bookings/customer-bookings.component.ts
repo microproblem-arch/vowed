@@ -129,6 +129,7 @@ type PageState =
                 <th scope="col">Paid</th>
                 <th scope="col">Album kept until</th>
                 <th scope="col">Status</th>
+                <th scope="col"><span class="vw-visually-hidden">Actions</span></th>
               </tr>
             </thead>
             <tbody>
@@ -150,10 +151,17 @@ type PageState =
                   <td class="status-cell">
                     <app-status-chip [kind]="chip.kind" [label]="chip.label" />
                   </td>
+                  <td>
+                    <a
+                      [routerLink]="['/admin/events', item.id]"
+                      [attr.aria-label]="'Open event ' + item.eventName"
+                      >Open</a
+                    >
+                  </td>
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="6" class="muted">No paid events yet.</td>
+                  <td colspan="7" class="muted">No paid events yet.</td>
                 </tr>
               }
             </tbody>

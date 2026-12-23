@@ -1,3 +1,4 @@
+import { addDays } from '../../core/business-date';
 import { toSen } from '../packages/package-validation';
 import type { Payment, WeddingDetails } from './booking.service';
 
@@ -103,7 +104,5 @@ function textProblem(text: string, maxLength: number, whenEmpty: string): string
 
 /** Uploads stay open until the end of the last day, as in publish_event. */
 export function uploadsHaveEnded(eventDate: string, uploadDays: number, today: string): boolean {
-  const lastDay = new Date(`${eventDate}T00:00:00Z`);
-  lastDay.setUTCDate(lastDay.getUTCDate() + uploadDays);
-  return lastDay.toISOString().slice(0, 10) < today;
+  return addDays(eventDate, uploadDays) < today;
 }

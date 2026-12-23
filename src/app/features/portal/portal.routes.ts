@@ -69,7 +69,13 @@ export const adminRoutes: Routes = [
         title: 'Events',
         data: { icon: 'event' },
         loadComponent: () =>
-          import('../admin/admin-events.component').then((m) => m.AdminEventsComponent),
+          import('../events/event-list.component').then((m) => m.EventListComponent),
+      },
+      {
+        path: 'events/:eventId',
+        title: 'Event',
+        loadComponent: () =>
+          import('../events/event-detail.component').then((m) => m.EventDetailComponent),
       },
       {
         path: 'packages',
@@ -100,12 +106,6 @@ export const adminRoutes: Routes = [
           import('../storage/storage-monitoring.component').then(
             (m) => m.StorageMonitoringComponent,
           ),
-      },
-      {
-        path: 'storage/:bookingId',
-        title: 'Event storage',
-        loadComponent: () =>
-          import('../storage/event-storage.component').then((m) => m.EventStorageComponent),
       },
       {
         path: 'settings',

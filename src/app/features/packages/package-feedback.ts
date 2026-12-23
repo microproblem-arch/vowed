@@ -1,4 +1,15 @@
-import type { PackageErrorKind } from './package.service';
+import type { PackageErrorKind, PackageFeature } from './package.service';
+
+export const FEATURE_LABELS: Record<PackageFeature, string> = {
+  invitation: 'Digital invitation',
+  qr: 'QR code',
+  camera: 'Guest camera',
+  gallery_upload: 'Gallery upload',
+  video: 'Short videos',
+  wishes: 'Guest wishes',
+  guest_album: 'Personal guest album',
+  download: 'Album download',
+};
 
 export const PACKAGE_ERROR_MESSAGES: Record<PackageErrorKind, string> = {
   'invalid-input': 'The package was not accepted. Check the values and try again.',

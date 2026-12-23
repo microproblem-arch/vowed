@@ -14,7 +14,7 @@ import { formatRm } from '../../core/models/booking.model';
 import { WeddingTheme } from '../../core/models/wedding-event.model';
 import { PRESETS } from '../guest/camera/camera-presets';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
-import { PACKAGE_ERROR_MESSAGES } from './package-feedback';
+import { FEATURE_LABELS, PACKAGE_ERROR_MESSAGES } from './package-feedback';
 import {
   PackageDraft,
   PackageProblems,
@@ -29,16 +29,10 @@ import {
   type PackageStatus,
 } from './package.service';
 
-const FEATURES: readonly { id: PackageFeature; label: string }[] = [
-  { id: 'invitation', label: 'Digital invitation' },
-  { id: 'qr', label: 'QR code' },
-  { id: 'camera', label: 'Guest camera' },
-  { id: 'gallery_upload', label: 'Gallery upload' },
-  { id: 'video', label: 'Short videos' },
-  { id: 'wishes', label: 'Guest wishes' },
-  { id: 'guest_album', label: 'Personal guest album' },
-  { id: 'download', label: 'Album download' },
-];
+const FEATURES = (Object.keys(FEATURE_LABELS) as PackageFeature[]).map((id) => ({
+  id,
+  label: FEATURE_LABELS[id],
+}));
 
 const THEMES: readonly { id: WeddingTheme; label: string; background: string; accent: string }[] = [
   { id: 'glasshouse', label: 'Glasshouse', background: '#dce5d6', accent: '#2e4a2b' },

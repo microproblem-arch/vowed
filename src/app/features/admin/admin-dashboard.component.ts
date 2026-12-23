@@ -97,7 +97,7 @@ import {
         @for (event of attention; track event.id) {
           <div class="attention">
             <div class="row small">
-              <a [routerLink]="['../storage', event.id]">{{ event.eventName }} · storage</a>
+              <a routerLink="../storage">{{ event.eventName }} · storage</a>
               <span class="muted">
                 {{ event.storagePercent }}% ·
                 {{ event.storagePercent >= 90 ? 'limit soon' : 'watch' }}

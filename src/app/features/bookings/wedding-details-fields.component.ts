@@ -27,20 +27,22 @@ import type { DetailsDraft, Problems } from './booking-validation';
           <span class="problem">{{ issues.eventName }}</span>
         }
       </label>
-      <label class="vw-field">
-        Wedding date
-        <input
-          class="vw-input"
-          type="date"
-          name="eventDate"
-          [attr.aria-invalid]="issues.eventDate ? true : null"
-          [ngModel]="values.eventDate"
-          (ngModelChange)="change({ eventDate: $event })"
-        />
-        @if (issues.eventDate) {
-          <span class="problem">{{ issues.eventDate }}</span>
-        }
-      </label>
+      @if (withDate()) {
+        <label class="vw-field">
+          Wedding date
+          <input
+            class="vw-input"
+            type="date"
+            name="eventDate"
+            [attr.aria-invalid]="issues.eventDate ? true : null"
+            [ngModel]="values.eventDate"
+            (ngModelChange)="change({ eventDate: $event })"
+          />
+          @if (issues.eventDate) {
+            <span class="problem">{{ issues.eventDate }}</span>
+          }
+        </label>
+      }
     </div>
     <div class="two">
       <label class="vw-field">
@@ -87,6 +89,8 @@ import type { DetailsDraft, Problems } from './booking-validation';
 export class WeddingDetailsFieldsComponent {
   readonly draft = model.required<DetailsDraft>();
   readonly problems = input<Problems<DetailsDraft>>({});
+  /** A paid event moves through its own form, because deadlines depend on the date. */
+  readonly withDate = input(true);
 
   protected change(changes: Partial<DetailsDraft>): void {
     this.draft.update((draft) => ({ ...draft, ...changes }));

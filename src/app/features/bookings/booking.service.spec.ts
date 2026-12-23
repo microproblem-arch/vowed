@@ -17,6 +17,7 @@ const row = {
   expected_attendance: 300,
   status: 'submitted',
   created_at: '2026-12-22T08:00:00Z',
+  event_id: null,
   quoted_price_sen: 4990,
   package_snapshot: {
     id: 'p1',

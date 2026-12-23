@@ -129,6 +129,21 @@ export const ADMIN_PAGE_STYLES = `
     align-self: flex-start;
   }
 
+  .check {
+    align-items: center;
+    display: flex;
+    font-size: 14px;
+    gap: 10px;
+    min-height: 44px;
+  }
+
+  .check input {
+    accent-color: var(--v-primary);
+    flex-shrink: 0;
+    height: 18px;
+    width: 18px;
+  }
+
   .small {
     font-size: 13px;
   }

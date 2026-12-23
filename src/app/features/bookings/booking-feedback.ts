@@ -1,3 +1,4 @@
+import { EVENT_STAGE } from '../events/event-feedback';
 import type { StatusKind } from '../../shared/ui/status-chip.component';
 import type { PaymentStatus } from '../payments/own-booking.service';
 import type { BookingErrorKind, CustomerEvent, RequestStatus } from './booking.service';
@@ -69,14 +70,12 @@ export function eventStatus(
   today: string,
 ): { kind: StatusKind; label: string } {
   if (event.status === 'cancelled') {
-    return { kind: 'inactive', label: 'Cancelled' };
+    return EVENT_STAGE.cancelled;
   }
   if (event.status === 'completed' || event.retentionEndsOn < today) {
-    return { kind: 'completed', label: 'Ended' };
+    return EVENT_STAGE.ended;
   }
-  return event.status === 'published'
-    ? { kind: 'live', label: 'Published' }
-    : { kind: 'draft', label: 'Not published' };
+  return EVENT_STAGE[event.status];
 }
 
 /** Customers and packages load next to bookings, and their errors overlap only in these kinds. */

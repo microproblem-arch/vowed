@@ -9,6 +9,7 @@ import type { PortalRole } from './core/auth/portal-role';
 import { BookingService } from './features/bookings/booking.service';
 import { CoupleAlbumService } from './features/couple/couple-album.service';
 import { CustomerService } from './features/customers/customer.service';
+import { EventService } from './features/events/event.service';
 import { GUEST_API, GuestProblem } from './features/guest/guest-api';
 import { PackageService } from './features/packages/package.service';
 import { OwnBookingService } from './features/payments/own-booking.service';
@@ -64,6 +65,15 @@ describe('Vowed application routes', () => {
           },
         },
         {
+          provide: EventService,
+          useValue: {
+            listEvents: async () => ({ ok: true, value: { events: [], hasNextPage: false } }),
+            getEvent: async () => ({ ok: false, error: 'not-found' }),
+            listPurchases: async () => ({ ok: true, value: [] }),
+            listHistory: async () => ({ ok: true, value: [] }),
+          },
+        },
+        {
           provide: OwnBookingService,
           useValue: {
             listBookings: async () => ({ ok: true, value: [] }),
@@ -108,7 +118,6 @@ describe('Vowed application routes', () => {
 
   it.each<[string, string, string, string, PortalRole]>([
     ['/admin', '/admin/dashboard', 'Admin portal', 'Dashboard', 'ADMIN'],
-    ['/admin/events', '/admin/events', 'Admin portal', 'Events', 'ADMIN'],
     ['/couple/events', '/couple/events', 'Couple portal', 'My events', 'COUPLE'],
     ['/couple/event', '/couple/event', 'Couple portal', 'Event details', 'COUPLE'],
     ['/couple/bookings', '/couple/bookings', 'Couple portal', 'Bookings and payment', 'COUPLE'],
@@ -208,6 +217,8 @@ describe('Vowed application routes', () => {
   it.each([
     ['/admin/bookings', 'Bookings'],
     ['/admin/bookings/request-id', 'Bookings'],
+    ['/admin/events', 'Events'],
+    ['/admin/events/event-id', 'Events'],
     ['/admin/packages', 'Packages'],
     ['/admin/packages/new', 'Packages'],
     ['/admin/packages/package-id', 'Packages'],
@@ -225,7 +236,6 @@ describe('Vowed application routes', () => {
 
   it.each<[string, string, string, PortalRole]>([
     ['/admin/storage', 'Admin portal', 'Storage monitoring', 'ADMIN'],
-    ['/admin/storage/b2', 'Admin portal', 'Storage monitoring', 'ADMIN'],
     ['/couple/package', 'Couple portal', 'Package', 'COUPLE'],
     ['/couple/uploads', 'Couple portal', 'Guest uploads', 'COUPLE'],
   ])(
@@ -268,7 +278,7 @@ describe('Vowed application routes', () => {
     ['/admin/customers', 'COUPLE'],
     ['/admin/customers/fixture-id', 'COUPLE'],
     ['/admin/packages', 'COUPLE'],
-    ['/admin/storage/b2', 'COUPLE'],
+    ['/admin/events/event-id', 'COUPLE'],
     ['/couple/wishes', 'ADMIN'],
     ['/couple/package', 'ADMIN'],
   ])('denies cross-role access to %s', async (url, role) => {

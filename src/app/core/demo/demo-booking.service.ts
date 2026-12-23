@@ -15,21 +15,18 @@ import {
 } from '../../features/bookings/booking.service';
 import { CustomerService } from '../../features/customers/customer.service';
 import { PackageService } from '../../features/packages/package.service';
+import { DemoEventService } from './demo-event.service';
 
 /** The public members of BookingService, so the demo stand-in must keep the same contract. */
 type BookingApi = { [K in keyof BookingService]: BookingService[K] };
-
-type DemoEvent = CustomerEvent & { customerId: string; reference: string };
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** In-memory bookings for the client demo. Changes last until the page is reloaded. */
 @Injectable()
 export class DemoBookingService implements BookingApi {
   private readonly customers = inject(CustomerService);
   private readonly packages = inject(PackageService);
+  private readonly events = inject(DemoEventService);
   private requests: BookingRequest[] = [];
-  private events: DemoEvent[] = [];
   private readonly samples = this.addSamples();
 
   async listRequests(
@@ -101,40 +98,23 @@ export class DemoBookingService implements BookingApi {
     _packageId: string,
     payment: Payment,
   ): Promise<BookingResult<string>> {
-    if (this.events.some((event) => event.reference === payment.reference)) {
+    if (this.events.hasPayment(payment.reference)) {
       return failure('payment-recorded');
     }
     if (request.status !== 'approved') {
       return failure('not-approved');
     }
-    const booked = this.changeOpen(request.id, { status: 'booked' });
+    const eventId = crypto.randomUUID();
+    const booked = this.changeOpen(request.id, { status: 'booked', eventId });
     if (!booked.ok) {
       return booked;
     }
-    const contents = request.agreedPackage!.contents;
-    const id = crypto.randomUUID();
-    const retentionEnd = Date.parse(request.eventDate) + contents.retentionDays * DAY_MS;
-    this.events = [
-      {
-        id,
-        customerId: request.customerId,
-        reference: payment.reference,
-        eventName: request.eventName,
-        eventDate: request.eventDate,
-        packageName: contents.name,
-        status: 'draft',
-        retentionEndsOn: new Date(retentionEnd).toISOString().slice(0, 10),
-        paidSen: payment.amountSen,
-        isSimulated: false,
-        replacesEventId: payment.replacedEventId,
-      },
-      ...this.events,
-    ];
-    return { ok: true, value: id };
+    this.events.addBooked(eventId, request, payment);
+    return { ok: true, value: eventId };
   }
 
   async listCustomerEvents(customerId: string): Promise<BookingResult<CustomerEvent[]>> {
-    return { ok: true, value: this.events.filter((event) => event.customerId === customerId) };
+    return { ok: true, value: this.events.ofCustomer(customerId) };
   }
 
   /** SAMPLE bookings of the sample customers. */
@@ -174,6 +154,7 @@ export class DemoBookingService implements BookingApi {
         customerIsActive: customer.value.isActive,
         status: 'approved',
         createdAt: new Date().toISOString(),
+        eventId: null,
         agreedPackage,
         closingReason: null,
         hasPaymentToReview: false,

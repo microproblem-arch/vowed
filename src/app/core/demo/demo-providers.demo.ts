@@ -2,6 +2,7 @@ import type { Provider } from '@angular/core';
 import { BookingService } from '../../features/bookings/booking.service';
 import { CoupleAlbumService } from '../../features/couple/couple-album.service';
 import { CustomerService } from '../../features/customers/customer.service';
+import { EventService } from '../../features/events/event.service';
 import { GUEST_API } from '../../features/guest/guest-api';
 import { SampleGuestApi } from '../../features/guest/sample-guest-api.service';
 import { PackageService } from '../../features/packages/package.service';
@@ -12,6 +13,7 @@ import { DemoAuthService } from './demo-auth.service';
 import { DemoBookingService } from './demo-booking.service';
 import { DemoCoupleAlbumService } from './demo-couple-album.service';
 import { DemoCustomerService } from './demo-customer.service';
+import { DemoEventService } from './demo-event.service';
 import { DemoPackageService } from './demo-package.service';
 import { DemoOwnBookingService } from './demo-own-booking.service';
 
@@ -22,6 +24,8 @@ export const DEMO_PROVIDERS: Provider[] = [
   { provide: DEMO_ACCESS, useExisting: DemoAuthService },
   { provide: CustomerService, useClass: DemoCustomerService },
   { provide: PackageService, useClass: DemoPackageService },
+  DemoEventService,
+  { provide: EventService, useExisting: DemoEventService },
   { provide: BookingService, useClass: DemoBookingService },
   { provide: OwnBookingService, useClass: DemoOwnBookingService },
   { provide: CoupleAlbumService, useClass: DemoCoupleAlbumService },

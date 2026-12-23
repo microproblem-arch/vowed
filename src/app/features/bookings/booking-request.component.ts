@@ -112,6 +112,11 @@ const REASON_MAX_LENGTH = 300;
             >
           </div>
         </div>
+        @if (request.eventId) {
+          <a [routerLink]="['/admin/events', request.eventId]" class="vw-btn vw-btn--line start">
+            Open event
+          </a>
+        }
         @if (request.closingReason) {
           <p><b>Reason:</b> {{ request.closingReason }}</p>
         }
@@ -243,9 +248,7 @@ const REASON_MAX_LENGTH = 300;
               Kept as it was when this package was chosen. Later package changes do not affect it.
             </span>
           } @else {
-            <p class="muted">
-              The customer did not choose a package. Choose one before approving.
-            </p>
+            <p class="muted">The customer did not choose a package. Choose one before approving.</p>
           }
         </section>
       </div>

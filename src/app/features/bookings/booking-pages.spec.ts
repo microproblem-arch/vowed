@@ -37,6 +37,7 @@ const request: BookingRequest = {
   expectedAttendance: 300,
   status: 'approved',
   createdAt: '2026-12-22T08:00:00Z',
+  eventId: null,
   agreedPackage: { priceSen: 7900, contents },
   closingReason: null,
   hasPaymentToReview: false,

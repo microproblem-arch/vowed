@@ -35,6 +35,8 @@ export interface BookingRequest extends WeddingDetails {
   customerIsActive: boolean;
   status: RequestStatus;
   createdAt: string;
+  /** The event it became. Null until it is paid. */
+  eventId: string | null;
   /** Null when the couple left the choice to Dua Dara. */
   agreedPackage: AgreedPackage | null;
   /** Why an Admin declined or cancelled it. */
@@ -123,6 +125,7 @@ interface RequestRow {
   expected_attendance: number;
   status: RequestStatus;
   created_at: string;
+  event_id: string | null;
   quoted_price_sen: number | null;
   package_snapshot: PackageRow | null;
   closing_reason: string | null;
@@ -314,6 +317,7 @@ function toRequest(row: RequestRow): BookingRequest {
     expectedAttendance: row.expected_attendance,
     status: row.status,
     createdAt: row.created_at,
+    eventId: row.event_id,
     agreedPackage:
       row.package_snapshot && row.quoted_price_sen !== null
         ? { priceSen: row.quoted_price_sen, contents: toPackage(row.package_snapshot) }

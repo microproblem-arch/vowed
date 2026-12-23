@@ -4,6 +4,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { BookingService } from '../../features/bookings/booking.service';
 import { CustomerService } from '../../features/customers/customer.service';
+import { EventService } from '../../features/events/event.service';
 import { OwnBookingService } from '../../features/payments/own-booking.service';
 import { AuthService } from '../auth/auth.service';
 import { DEMO_ACCESS } from './demo-access';
@@ -99,6 +100,9 @@ describe('client demo build', () => {
     expect((await bookings.confirmPayment(request!, 'classic', payment)).ok).toBe(true);
     const events = await bookings.listCustomerEvents('c1');
     expect(events.ok && events.value[0].eventName).toBe(request!.eventName);
+    // The same event opens on the Admin event page.
+    const booked = await TestBed.inject(EventService).getEvent(events.ok ? events.value[0].id : '');
+    expect(booked.ok && booked.value.customerName).toBe('Sofea Aziz');
     const again = await bookings.closeRequest(request!.id, 'cancel', 'Too late');
     expect(again).toEqual({ ok: false, error: 'not-open' });
   });
