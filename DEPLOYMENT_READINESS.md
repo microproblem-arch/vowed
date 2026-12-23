@@ -1,6 +1,6 @@
 # Vowed staging deployment
 
-**20 December 2026. Status: the database, functions and website are on `vowed-staging`,** at https://vowed-staging.pages.dev. The domain `vowed.duadara.com` still shows the demo.
+**23 December 2026. Status: the database, functions and website are on `vowed-staging`,** at https://vowed-staging.pages.dev. The domain `vowed.duadara.com` still shows the demo.
 
 ## What is live today
 
@@ -32,6 +32,44 @@ Use a second Pages project for staging. It keeps the demo untouched, and staging
 The app needs **no environment variables** in Cloudflare. The staging URL and publishable key are in [`environment.staging.ts`](src/environments/environment.staging.ts). Set only the build variable `NODE_VERSION` to `26`, the version used to develop and test. Never add a Supabase secret key to Cloudflare.
 
 In the new project, turn off preview deployments for other branches. A Pages project serves Angular routes after a refresh without extra settings.
+
+## Booking to wedding release (23 December 2026)
+
+Commit `55c933b`: Admin packages, bookings, simulated payments, Admin events and the Couple portal.
+
+| Part       | Released                                                                                 |
+| ---------- | ---------------------------------------------------------------------------------------- |
+| Migrations | `20261222135128`, `20261222150000` and `20261222170000`. No existing record was changed  |
+| Functions  | `payment` (new), `create-customer` and `resend-invitation`. `guest-media` did not change |
+| Test bank  | Switched on for the `vowed-staging` project URL only                                     |
+| Website    | https://vowed-staging.pages.dev, built from the same commit                              |
+
+| Check on staging                                                                                                                                         | Result                                  |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Package, booking, approval, simulated payment, one event, setup, theme limit, publishing, guest and wish, in a database transaction that was rolled back | Passed                                  |
+| The test bank refuses any other project URL, and a simulated payment adds no revenue                                                                     | Passed                                  |
+| All four functions refuse signed-out or invalid calls                                                                                                    | Passed                                  |
+| Public pages, refused login, protected pages and an unknown invitation in headless Edge. Requests went only to the website and `vowed-staging`           | Passed                                  |
+| Pages after signing in, and a photo upload                                                                                                               | Not run. No test password was available |
+
+**Before testing:** staging has no packages. An Admin creates one first.
+
+### Manual test
+
+Use an iPhone with Safari and an Android phone with Chrome for the guest steps.
+
+- [ ] Admin: log in, open **Packages**, and create an active package with all features except video and download.
+- [ ] Couple: log in, and see that there are no events. Send a booking.
+- [ ] Admin: approve the booking.
+- [ ] Couple: pay with the test bank, then **Set up your event**.
+- [ ] Couple: save the event details, choose a theme, write a welcome message and publish.
+- [ ] Phone: scan the QR code, join with a name, and send a wish.
+- [ ] Phone: take one photo and choose one from the gallery. Both upload.
+- [ ] Couple: see the photos in **Guest album** and the wish in **Guest wishes**.
+- [ ] Couple: change the welcome message. The same link shows the new text.
+- [ ] Couple: switch photos off in **Guest sharing**. The phone no longer offers them after a refresh.
+- [ ] Phone: open the link inside WhatsApp.
+- [ ] Admin: cancel the event. The link shows that it is not available.
 
 ## Customer accounts release (20 December 2026)
 
@@ -155,7 +193,8 @@ It must return two rows. A missing row means that the email is wrong or the user
 
 ## Known limits on staging
 
-- There are no screens to book or publish an event, so real guest links must be created through the API or SQL.
-- Most Admin and Couple pages show sample data, labelled as such. Customers, account activation, guest pages and the Guest album are real.
+- The Admin dashboard and Storage monitoring show sample data, labelled as such.
+- Payments are simulated. Do not record real payments there while the test bank is on.
+- Videos and album downloads are not built, although a package can list them.
 - There is no password recovery. An Admin can resend an invitation.
 - Expired photos are hidden but not deleted.

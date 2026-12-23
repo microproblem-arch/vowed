@@ -13,7 +13,7 @@ Status labels used below:
 
 ## Current state
 
-Snapshot from 22 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
+Snapshot from 23 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
 
 **Branch:** `staging`. It includes the customer account changes from `vowed-customer-management`, which are deployed to staging but not merged into `dev`.
 
@@ -30,45 +30,49 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Customer accounts:** Admins can see the invitation status, resend invitations, and deactivate, reactivate or delete customers. The rules are in the [customer section](supabase/README.md#invitation-status). This awaits review.
 
-**Admin packages:** the package pages create, view, edit, activate and deactivate real packages. Tested manually and **approved**. Not deployed. It needed no migration.
+**Admin packages:** the package pages create, view, edit, activate and deactivate real packages. Tested manually and **approved**. On staging. It needed no migration.
 
-**Admin bookings:** Admins record, approve, correct, decline and cancel bookings, and confirm payments. The rules are in the [bookings section](supabase/README.md#bookings-and-events). Committed, awaits review and is not deployed.
+**Admin bookings:** Admins record, approve, correct, decline and cancel bookings, and confirm payments. The rules are in the [bookings section](supabase/README.md#bookings-and-events). On staging, awaits review.
 
-**Simulated FPX payments:** customers can pay an approved booking with a test bank, for development and staging. The rules and the switch are in the [online payments section](supabase/README.md#online-payments). Committed, awaits review and is not deployed.
+**Simulated FPX payments:** customers can pay an approved booking with a test bank, for development and staging. The rules and the switch are in the [online payments section](supabase/README.md#online-payments). On staging, awaits review.
 
-**Customer bookings:** customers send a booking for approval at `/couple/bookings/new`, and can withdraw an unpaid one. The [bookings section](supabase/README.md#bookings-and-events) has the rules. Committed, awaits review and is not deployed.
+**Customer bookings:** customers send a booking for approval at `/couple/bookings/new`, and can withdraw an unpaid one. The [bookings section](supabase/README.md#bookings-and-events) has the rules. On staging, awaits review.
 
-**Admin events:** a list of paid events, and one page per event with its customer, purchases, storage and history. Admins correct details, move the date, extend, upgrade and cancel there. The rules are in the [bookings and events section](supabase/README.md#bookings-and-events). Committed, awaits review and is not deployed.
+**Admin events:** a list of paid events, and one page per event with its customer, purchases, storage and history. Admins correct details, move the date, extend, upgrade and cancel there. The rules are in the [bookings and events section](supabase/README.md#bookings-and-events). On staging, awaits review.
 
-**Couple portal:** customers see their real events, complete the details, choose a theme from their package, preview, publish, share the link or QR code, and switch photos and wishes on or off. It needed no migration. The rules are in the [couple section](supabase/README.md#couples-set-up-and-publish-an-event). Awaits review.
+**Couple portal:** customers see their real events, complete the details, choose a theme from their package, preview, publish, share the link or QR code, and switch photos and wishes on or off. It needed no migration. The rules are in the [couple section](supabase/README.md#couples-set-up-and-publish-an-event). On staging, awaits review.
 
-**Database:** the first ten migrations are applied locally and on the hosted project `vowed-staging`. `20261222135128_booking_requests.sql`, `20261222150000_online_payments.sql` and `20261222170000_admin_event_management.sql` are applied **locally only**. The local database has three sample packages and one inactive test package. The test bank is switched on there.
+**Database:** all thirteen migrations are applied locally and on the hosted project `vowed-staging`. Staging has no packages yet. The local database has three sample packages and one inactive test package. The test bank is switched on in both.
 
 **Last test results**, on the local Supabase stack:
 
-| Check                                                                                        | Result                    |
-| -------------------------------------------------------------------------------------------- | ------------------------- |
-| Customers, events, guests, media and profiles integration suites, with the customer changes  | 68 of 68 passed           |
-| Packages integration suite, 22 December                                                      | 9 of 9 passed             |
-| Booking requests integration suite, 22 December                                              | 13 of 13 passed           |
-| Simulated payments integration suite, 22 December                                            | 17 of 17 passed           |
-| Customers integration suite, 22 December                                                     | 20 of 20 passed           |
-| Events integration suite, 22 December                                                        | 19 of 19 passed           |
-| Event management integration suite, 22 December                                              | 7 of 7 passed             |
-| All Angular tests, 22 December                                                               | 366 of 366 passed         |
-| Admin bookings in headless Edge on local Supabase, 22 December                               | Passed                    |
-| Customer sends, withdraws and pays a booking in headless Edge on local Supabase, 22 December | Passed                    |
-| Approval and simulated payments in headless Edge on local Supabase, 22 December              | Passed                    |
-| Admin event management in headless Edge on local Supabase, 22 December                       | Passed                    |
-| Customer management in headless Edge                                                         | 8 of 8 passed             |
-| Guest pages and couple albums in headless Edge, with a simulated camera                      | 16 of 16 scenarios passed |
-| All twelve migrations replayed on an empty database, 22 December                             | Only line endings differ  |
-| Browser check of sign-in, customer creation and activation, before the packages migration    | 11 of 11 passed           |
+| Check                                                                                        | Result                        |
+| -------------------------------------------------------------------------------------------- | ----------------------------- |
+| Customers, events, guests, media and profiles integration suites, with the customer changes  | 68 of 68 passed               |
+| Packages integration suite, 22 December                                                      | 9 of 9 passed                 |
+| Booking requests integration suite, 22 December                                              | 13 of 13 passed               |
+| Simulated payments integration suite, 22 December                                            | 17 of 17 passed               |
+| Customers integration suite, 22 December                                                     | 20 of 20 passed               |
+| Events integration suite, 22 December                                                        | 19 of 19 passed               |
+| Event management integration suite, 22 December                                              | 7 of 7 passed                 |
+| All Angular tests, 22 December                                                               | 366 of 366 passed             |
+| Admin bookings in headless Edge on local Supabase, 22 December                               | Passed                        |
+| Customer sends, withdraws and pays a booking in headless Edge on local Supabase, 22 December | Passed                        |
+| Approval and simulated payments in headless Edge on local Supabase, 22 December              | Passed                        |
+| Admin event management in headless Edge on local Supabase, 22 December                       | Passed                        |
+| Couple portal, routes, demo and guest Angular tests, 23 December                             | 196 of 196 passed             |
+| Events integration suite, 23 December                                                        | 20 of 20 passed               |
+| Whole journey from booking to guest album in headless Edge on local Supabase, 23 December    | Passed                        |
+| Guest pages and couple albums in headless Edge, 23 December                                  | 17 passed, 1 optional skipped |
+| Customer management in headless Edge                                                         | 8 of 8 passed                 |
+| Guest pages and couple albums in headless Edge, with a simulated camera                      | 16 of 16 scenarios passed     |
+| All twelve migrations replayed on an empty database, 22 December                             | Only line endings differ      |
+| Browser check of sign-in, customer creation and activation, before the packages migration    | 11 of 11 passed               |
 
 **Next steps**
 
 1. Follow the [approved development sequence](#development-roadmap).
-2. Finish the staging deployment: test accounts, Auth settings and website. See [DEPLOYMENT_READINESS.md](DEPLOYMENT_READINESS.md).
+2. Do the [manual staging test](DEPLOYMENT_READINESS.md#manual-test) on real phones, and check the open Auth settings in the same file.
 3. Review the photo module, then test it on real phones with the list below.
 4. Build deleting media, retention and cleanup. The order and drafts are in the [migration sequence](supabase/DATABASE_DESIGN.md#migration-sequence). Ask before running `db reset`, because it erases local data.
 5. Build [downloads](supabase/DATABASE_DESIGN.md#downloads) and videos as separate tasks.
@@ -88,8 +92,6 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 - **Unsent photos are lost when the page is closed or reloaded.** The browser asks for confirmation first, although iPhones may not show it. Photos that were sent are safe.
 - **The decorative frame of a photo style is not saved,** only its colours. Decide whether guests expect the frame in the photo.
 - **The Admin dashboard and storage pages still show sample data.** Every other page uses real records.
-- **Before applying the booking migration to staging, check for duplicate open requests.** It fails if one customer has two `submitted` rows in `trn_booking_request` with the same event name and date.
-- **Release the three new migrations, the app and the functions together.** `payment` is a new function, and `create-customer` and `resend-invitation` now share its sign-in check.
 - **Release `mst_profile` as one change.** The migration, the Angular app and the `create-customer` function must go out together, or sign-in fails.
 - **Deploy the `guest-media` function with the media migration and the app.** Guest pages need all three.
 - **Customer and media tests need the function server running.** Run `npx supabase functions serve` and wait until a `POST` to `create-customer` returns `401`. Starting it restarts the local gateway, which can fail tests that are already running.
