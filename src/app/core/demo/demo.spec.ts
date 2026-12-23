@@ -3,6 +3,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { BookingService } from '../../features/bookings/booking.service';
+import { CoupleEventService } from '../../features/couple/couple-event.service';
 import { CustomerService } from '../../features/customers/customer.service';
 import { EventService } from '../../features/events/event.service';
 import { OwnBookingService } from '../../features/payments/own-booking.service';
@@ -105,6 +106,14 @@ describe('client demo build', () => {
     expect(booked.ok && booked.value.customerName).toBe('Sofea Aziz');
     const again = await bookings.closeRequest(request!.id, 'cancel', 'Too late');
     expect(again).toEqual({ ok: false, error: 'not-open' });
+  });
+
+  it('sets up and publishes the sample draft of the Couple demo', async () => {
+    const events = TestBed.inject(CoupleEventService);
+    await events.save('sample-draft', { theme: 'ivory' });
+    expect(await events.publish('sample-draft')).toEqual({ ok: true, value: 'sofea-irfan' });
+    const listed = await events.listEvents();
+    expect(listed.ok && listed.value[1]).toMatchObject({ stage: 'published', theme: 'ivory' });
   });
 
   it('groups the sample photos by guest for the Couple demo', async () => {

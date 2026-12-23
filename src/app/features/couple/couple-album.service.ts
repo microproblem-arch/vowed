@@ -5,11 +5,6 @@ const ALBUM_PAGE_SIZE = 24;
 const PHOTO_PAGE_SIZE = 30;
 const LINK_SECONDS = 60 * 60;
 
-export interface AlbumEvent {
-  readonly id: string;
-  readonly name: string;
-}
-
 /** One guest's shared media. Guests may share a name, so the ID identifies the album. */
 export interface GuestAlbum {
   readonly guestId: string;
@@ -53,21 +48,6 @@ interface AlbumRow {
 @Injectable({ providedIn: 'root' })
 export class CoupleAlbumService {
   private readonly client = inject(SUPABASE_CLIENT);
-
-  /** Published events, the latest wedding first. Only they can have guests. */
-  async listEvents(): Promise<readonly AlbumEvent[] | null> {
-    const { data, error } = await this.client
-      .from('mst_event')
-      .select('id, event_name, bride_name, groom_name')
-      .not('published_at', 'is', null)
-      .order('event_date', { ascending: false });
-    return error
-      ? null
-      : data.map((row) => ({
-          id: row.id,
-          name: `${row.event_name} · ${row.bride_name} & ${row.groom_name}`,
-        }));
-  }
 
   async listAlbums(eventId: string, offset: number): Promise<GuestAlbumPage | null> {
     const { data, error } = await this.client.rpc('list_guest_albums', {

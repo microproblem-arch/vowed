@@ -12,7 +12,9 @@ import { GUEST_PAGE_STYLES } from './guest-page.styles';
   template: `
     @if (session.event(); as event) {
       <div class="vw-pane card center" [attr.data-wedding-theme]="event.theme">
-        <img class="arch" src="/images/vowed/venue.webp" [alt]="text().invitation.venueImage" />
+        @if (event.decoration === 'arch') {
+          <img class="arch" src="/images/vowed/venue.webp" [alt]="text().invitation.venueImage" />
+        }
         <div class="vw-eyebrow">{{ event.heading || text().invitation.eyebrow }}</div>
         <h1 class="names">
           {{ event.bride }} <span class="amp">&amp;</span><br />{{ event.groom }}

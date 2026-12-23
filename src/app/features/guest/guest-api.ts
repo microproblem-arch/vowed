@@ -20,6 +20,8 @@ export interface GuestEvent extends Pick<
 > {
   /** The couple's own heading. Empty when they kept the standard one. */
   readonly heading: string;
+  /** plain: without the photo arch. */
+  readonly decoration: 'arch' | 'plain';
   /** True once guests can no longer join, add photos or send wishes. */
   readonly sharingEnded: boolean;
   readonly acceptsWishes: boolean;

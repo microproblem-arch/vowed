@@ -56,6 +56,7 @@ interface InvitationRow {
   heading: string | null;
   welcome_message: string;
   theme: WeddingTheme;
+  decoration: 'arch' | 'plain';
   language: EventLanguage;
   contributions_end_on: string;
   accepts_wishes: boolean;
@@ -216,6 +217,7 @@ function toGuestEvent(slug: string, row: InvitationRow): GuestEvent {
     welcomeMessage: row.welcome_message,
     language: row.language,
     theme: row.theme,
+    decoration: row.decoration,
     sharingEnded: row.contributions_end_on < todayInMalaysia(),
     acceptsWishes: row.accepts_wishes,
     acceptsCamera: row.accepts_camera,

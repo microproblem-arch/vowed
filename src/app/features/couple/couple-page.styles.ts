@@ -57,6 +57,60 @@ export const COUPLE_PAGE_STYLES = `
     gap: 14px;
   }
 
+  .box {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 20px 22px;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .pair {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  }
+
+  fieldset {
+    border: 0;
+    margin: 0;
+    min-inline-size: 0;
+    padding: 0;
+  }
+
+  .problem {
+    color: var(--v-danger);
+    font-size: 13px;
+  }
+
+  .facts {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+  }
+
+  .facts div {
+    display: flex;
+    font-size: 14px;
+    gap: 12px;
+    justify-content: space-between;
+  }
+
+  .facts dt {
+    color: var(--v-text-muted);
+  }
+
+  .facts dd {
+    font-weight: 600;
+    margin: 0;
+    text-align: end;
+  }
+
   .muted {
     color: var(--v-text-muted);
   }

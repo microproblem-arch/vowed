@@ -477,7 +477,9 @@ test('guest pages in a browser', async (t) => {
       return tab;
     }
     const [tab, outsider] = await Promise.all([signIn(couple), signIn(otherCouple)]);
-    await tab.goTo(`/couple/album?event=${first.id}`);
+    // The couple has several events. This is what choosing one on My events stores.
+    await tab.run(`sessionStorage.setItem('vowed.couple-event', '${first.id}')`);
+    await tab.goTo('/couple/album');
     await tab.shows('1 guest has shared');
     await tab.shows('3 photos');
     if (screenshots) {

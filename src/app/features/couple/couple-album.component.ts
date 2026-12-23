@@ -1,34 +1,31 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { CoupleAlbumService, type AlbumEvent, type GuestAlbum } from './couple-album.service';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { CoupleAlbumService, type GuestAlbum } from './couple-album.service';
+import { CoupleEventStateComponent } from './couple-event-state.component';
+import { CoupleEventStore } from './couple-event.store';
 import { COUPLE_PAGE_STYLES } from './couple-page.styles';
 
 /** One card per guest who shared something. The backend counts and groups; photos load per album. */
 @Component({
   selector: 'app-couple-album',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [CoupleEventStateComponent, RouterLink],
   template: `
     <div class="head">
       <div>
-        <div class="vw-eyebrow">Photos from your guests</div>
+        <div class="vw-eyebrow">Selected event</div>
         <h1>Guest album</h1>
       </div>
-      @if (events().length > 1) {
-        <label class="vw-field">
-          Event
-          <select class="vw-input" (change)="chooseEvent($event)">
-            @for (event of events(); track event.id) {
-              <option [value]="event.id" [selected]="event.id === eventId()">
-                {{ event.name }}
-              </option>
-            }
-          </select>
-        </label>
-      } @else if (events()[0]; as event) {
-        <span class="vw-hint">{{ event.name }}</span>
-      }
     </div>
+    <app-couple-event-state />
 
     @if (albums().length) {
       <p class="vw-hint count">
@@ -51,27 +48,29 @@ import { COUPLE_PAGE_STYLES } from './couple-page.styles';
       </ul>
     }
 
-    @switch (state()) {
-      @case ('loading') {
-        <p class="vw-hint" role="status">Loading guest albums…</p>
-      }
-      @case ('failed') {
-        <div class="vw-pane note" role="alert">
-          We couldn’t load the albums. Check your connection and try again.
-          <button type="button" class="vw-btn vw-btn--line" (click)="retry()">Try again</button>
-        </div>
-      }
-      @default {
-        @if (!events().length) {
-          <p class="vw-pane note">
-            Guest albums appear here after your invitation is published and guests share photos.
-          </p>
-        } @else if (!albums().length) {
-          <p class="vw-pane note">No photos yet. An album appears for each guest who shares one.</p>
-        } @else if (albums().length < total()) {
-          <button type="button" class="vw-btn vw-btn--line more" (click)="loadMore()">
-            Show more guests
-          </button>
+    @if (eventId()) {
+      @switch (state()) {
+        @case ('loading') {
+          <p class="vw-hint" role="status">Loading guest albums…</p>
+        }
+        @case ('failed') {
+          <div class="vw-pane note" role="alert">
+            We couldn’t load the albums. Check your connection and try again.
+            <button type="button" class="vw-btn vw-btn--line" (click)="loadMore()">
+              Try again
+            </button>
+          </div>
+        }
+        @default {
+          @if (!albums().length) {
+            <p class="vw-pane note">
+              No photos yet. After you publish, an album appears for each guest who shares one.
+            </p>
+          } @else if (albums().length < total()) {
+            <button type="button" class="vw-btn vw-btn--line more" (click)="loadMore()">
+              Show more guests
+            </button>
+          }
         }
       }
     }
@@ -129,39 +128,38 @@ import { COUPLE_PAGE_STYLES } from './couple-page.styles';
 })
 export class CoupleAlbumComponent {
   private readonly service = inject(CoupleAlbumService);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
+  private readonly store = inject(CoupleEventStore);
 
-  protected readonly events = signal<readonly AlbumEvent[]>([]);
-  protected readonly eventId = signal('');
+  /** Null once the album period has ended. */
+  protected readonly eventId = computed(() => {
+    const event = this.store.selected();
+    return event && event.stage !== 'ended' ? event.id : null;
+  });
   protected readonly albums = signal<readonly GuestAlbum[]>([]);
   protected readonly total = signal(0);
   protected readonly state = signal<'loading' | 'ready' | 'failed'>('loading');
 
   constructor() {
-    void this.loadEvents();
-  }
-
-  protected retry(): void {
-    void (this.events().length ? this.loadMore() : this.loadEvents());
-  }
-
-  protected chooseEvent(change: Event): void {
-    const event = (change.target as HTMLSelectElement).value;
-    this.eventId.set(event);
-    this.albums.set([]);
-    this.total.set(0);
-    // Keeps the choice after a refresh, and when coming back from an album.
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { event } });
-    void this.loadMore();
+    effect(() => {
+      if (this.eventId()) {
+        untracked(() => {
+          this.albums.set([]);
+          this.total.set(0);
+          void this.loadMore();
+        });
+      }
+    });
   }
 
   protected async loadMore(): Promise<void> {
     const eventId = this.eventId();
+    if (!eventId) {
+      return;
+    }
     this.state.set('loading');
     const page = await this.service.listAlbums(eventId, this.albums().length);
     if (eventId !== this.eventId()) {
-      return; // Another event was chosen meanwhile.
+      return; // Another event was loaded meanwhile.
     }
     if (!page) {
       this.state.set('failed');
@@ -183,23 +181,5 @@ export class CoupleAlbumComponent {
       return photos;
     }
     return `${photos} · ${videoCount === 1 ? '1 video' : `${videoCount} videos`}`;
-  }
-
-  private async loadEvents(): Promise<void> {
-    this.state.set('loading');
-    const events = await this.service.listEvents();
-    if (!events) {
-      this.state.set('failed');
-      return;
-    }
-    this.events.set(events);
-    const linked = this.route.snapshot.queryParamMap.get('event');
-    const selected = events.find((event) => event.id === linked) ?? events[0];
-    if (!selected) {
-      this.state.set('ready');
-      return;
-    }
-    this.eventId.set(selected.id);
-    await this.loadMore();
   }
 }

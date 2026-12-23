@@ -260,6 +260,31 @@ test('local bookings, events and upgrades', async (t) => {
     assert.equal(published.length, 1);
   });
 
+  await t.test(
+    'a couple edits a published invitation on the same link until cancellation',
+    async () => {
+      const { id, slug } = await bookAndPublish(couple);
+      const save = (customer, changes) =>
+        customer.client.from('mst_event').update(changes).eq('id', id).select('slug').maybeSingle();
+      const invitation = async () =>
+        (await anonymous.rpc('get_invitation', { event_slug: slug })).data;
+
+      const edit = await save(couple, { welcome_message: 'Jumpa di sana', decoration: 'plain' });
+      assert.deepEqual(edit, { ...edit, error: null, data: { slug } });
+      const [seen] = await invitation();
+      assert.equal(seen.welcome_message, 'Jumpa di sana');
+      assert.equal(seen.decoration, 'plain');
+
+      // A row that the policy hides is skipped, so nothing comes back.
+      assert.equal((await save(otherCouple, { welcome_message: 'Not mine' })).data, null);
+      const cancel = { target_event_id: id, change_reason: 'Test' };
+      assert.equal((await admin.client.rpc('cancel_event', cancel)).error, null);
+      const late = await save(couple, { welcome_message: 'Too late' });
+      assert.deepEqual([late.data, late.error], [null, null]);
+      assert.equal(await invitation(), null);
+    },
+  );
+
   await t.test('a paid upgrade of a published event only adds entitlements', async () => {
     const eventId = await book(couple);
     await couple.client.from('mst_event').update(INVITATION).eq('id', eventId);

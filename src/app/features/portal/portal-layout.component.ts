@@ -12,12 +12,12 @@ import {
 } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { portalAccessDestination } from '../../core/auth/portal-access.guard';
-import { coupleNames, eventDate } from '../../core/models/wedding-event.model';
 import { IconComponent } from '../../shared/ui/icon.component';
-import { SampleBadgeComponent } from '../../shared/ui/sample-badge.component';
 import { StatusChipComponent } from '../../shared/ui/status-chip.component';
 import { filter } from 'rxjs';
-import { SELECTED_EVENT } from '../couple/couple-sample';
+import { CoupleEventStore } from '../couple/couple-event.store';
+import { eventTitle } from '../couple/event-setup';
+import { EVENT_STAGE } from '../events/event-feedback';
 
 @Component({
   imports: [
@@ -26,9 +26,10 @@ import { SELECTED_EVENT } from '../couple/couple-sample';
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
-    SampleBadgeComponent,
     StatusChipComponent,
   ],
+  // Created only when a Couple page asks for it.
+  providers: [CoupleEventStore],
   templateUrl: './portal-layout.component.html',
   styleUrl: './portal-layout.component.scss',
 })
@@ -47,12 +48,13 @@ export class PortalLayoutComponent {
     ) ?? [];
   /** Admin pages, or the Couple's account pages. */
   protected readonly mainPages = this.pages.filter((page) => navGroup(page) !== 'event');
-  /** Couple pages about the selected event, listed under the event card. */
+  /** Couple pages about the selected event, listed when there is one. */
   protected readonly eventPages = this.pages.filter((page) => navGroup(page) === 'event');
-  // SAMPLE: the Couple portal shows a sample event until it reads the customer's events.
-  protected readonly event = SELECTED_EVENT.event;
-  protected readonly eventNames = coupleNames(this.event);
-  protected readonly eventDate = eventDate(this.event);
+  protected readonly selectedEvent = this.isCouplePortal
+    ? inject(CoupleEventStore).selected
+    : signal(null);
+  protected readonly eventTitle = eventTitle;
+  protected readonly stages = EVENT_STAGE;
   protected readonly accountName = computed(() => {
     const state = this.auth.state();
     return state.status === 'authorized' ? state.profile.fullName : '';

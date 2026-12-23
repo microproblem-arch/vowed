@@ -212,27 +212,11 @@ export const coupleRoutes: Routes = [
       },
       { path: 'package/request', redirectTo: 'bookings/new' },
       {
-        path: 'uploads',
-        title: 'Guest uploads',
-        data: { icon: 'upload', navGroup: 'event' },
-        loadComponent: () =>
-          import('../couple/couple-uploads.component').then((m) => m.CoupleUploadsComponent),
-      },
-      {
-        path: 'downloads',
-        title: 'Downloads',
-        data: { icon: 'downloads', navGroup: 'event' },
-        loadComponent: () =>
-          import('../couple/couple-downloads.component').then((m) => m.CoupleDownloadsComponent),
-      },
-      {
-        path: 'settings',
-        title: 'Event settings',
+        path: 'sharing',
+        title: 'Guest sharing',
         data: { icon: 'settings', navGroup: 'event' },
         loadComponent: () =>
-          import('../couple/couple-event-settings.component').then(
-            (m) => m.CoupleEventSettingsComponent,
-          ),
+          import('../couple/couple-sharing.component').then((m) => m.CoupleSharingComponent),
       },
     ],
   },

@@ -12,9 +12,7 @@ import { COUPLE_PAGE_STYLES } from './couple-page.styles';
   template: `
     <div class="head">
       <div>
-        <a class="vw-hint" routerLink="/couple/album" [queryParams]="{ event: eventId }">
-          ← All guest albums
-        </a>
+        <a class="vw-hint" routerLink="/couple/album">← All guest albums</a>
         <h1>{{ guestName() || 'Guest album' }}</h1>
       </div>
     </div>
@@ -106,7 +104,7 @@ export class CoupleGuestAlbumComponent {
   private readonly service = inject(CoupleAlbumService);
   private readonly parameters = inject(ActivatedRoute).snapshot.paramMap;
   private readonly guestId = this.parameters.get('guestId') ?? '';
-  protected readonly eventId = this.parameters.get('eventId') ?? '';
+  private readonly eventId = this.parameters.get('eventId') ?? '';
 
   protected readonly guestName = signal('');
   protected readonly photos = signal<readonly AlbumPhoto[]>([]);

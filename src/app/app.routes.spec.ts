@@ -8,6 +8,7 @@ import { AuthService, type ReadyAuthState } from './core/auth/auth.service';
 import type { PortalRole } from './core/auth/portal-role';
 import { BookingService } from './features/bookings/booking.service';
 import { CoupleAlbumService } from './features/couple/couple-album.service';
+import { CoupleEventService } from './features/couple/couple-event.service';
 import { CustomerService } from './features/customers/customer.service';
 import { EventService } from './features/events/event.service';
 import { GUEST_API, GuestProblem } from './features/guest/guest-api';
@@ -42,10 +43,13 @@ describe('Vowed application routes', () => {
         {
           provide: CoupleAlbumService,
           useValue: {
-            listEvents: async () => [],
             getGuestName: async () => 'Aina',
             listPhotos: async () => ({ photos: [], hasMore: false }),
           },
+        },
+        {
+          provide: CoupleEventService,
+          useValue: { listEvents: async () => ({ ok: true, value: [] }) },
         },
         {
           provide: CustomerService,
@@ -118,12 +122,6 @@ describe('Vowed application routes', () => {
 
   it.each<[string, string, string, string, PortalRole]>([
     ['/admin', '/admin/dashboard', 'Admin portal', 'Dashboard', 'ADMIN'],
-    ['/couple/events', '/couple/events', 'Couple portal', 'My events', 'COUPLE'],
-    ['/couple/event', '/couple/event', 'Couple portal', 'Event details', 'COUPLE'],
-    ['/couple/bookings', '/couple/bookings', 'Couple portal', 'Bookings and payment', 'COUPLE'],
-    ['/couple/wishes', '/couple/wishes', 'Couple portal', 'Guest wishes', 'COUPLE'],
-    ['/couple/downloads', '/couple/downloads', 'Couple portal', 'Downloads', 'COUPLE'],
-    ['/couple/settings', '/couple/settings', 'Couple portal', 'Event settings', 'COUPLE'],
   ])(
     'opens %s with the correct portal navigation',
     async (url, resolvedUrl, portal, title, role) => {
@@ -143,11 +141,10 @@ describe('Vowed application routes', () => {
   );
 
   it.each<[string, string, string]>([
-    ['/couple/invitation', 'Invitation', 'Invitation editor'],
+    ['/couple/events', 'My events', 'My events'],
+    ['/couple/bookings', 'Bookings and payment', 'Bookings and payment'],
     ['/couple/bookings/new', 'Bookings and payment', 'Tell us about your event'],
     ['/couple/account', 'Account settings', 'Account settings'],
-    ['/couple/album', 'Guest album', 'Guest album'],
-    ['/couple/album/event-id/guest-id', 'Guest album', 'Aina'],
   ])('opens %s under the Couple item "%s"', async (url, navItem, heading) => {
     authState.set({
       status: 'authorized',
@@ -164,25 +161,51 @@ describe('Vowed application routes', () => {
         ?.querySelector('nav[aria-label="Couple portal"] [aria-current="page"]')
         ?.textContent?.trim(),
     ).toBe(navItem);
+    expect(view?.querySelector('app-sample-badge')).toBeNull();
   });
 
-  it('opens the Couple dashboard, labelled as sample data, for a Couple account', async () => {
+  it.each([
+    ['/couple/event', 'Event details'],
+    ['/couple/invitation', 'Invitation'],
+    ['/couple/album', 'Guest album'],
+    ['/couple/album/event-id/guest-id', 'Aina'],
+    ['/couple/wishes', 'Guest wishes'],
+    ['/couple/package', 'Your package'],
+    ['/couple/sharing', 'Guest sharing'],
+  ])('opens %s without sample data for a customer without events', async (url, heading) => {
+    authState.set({ status: 'authorized', profile: { fullName: 'Couple', role: 'COUPLE' } });
+    const harness = await RouterTestingHarness.create(url);
+    await harness.fixture.whenStable();
+    const view = harness.routeNativeElement;
+
+    expect(TestBed.inject(Router).url).toBe(url);
+    expect(view?.querySelector('h1')?.textContent).toBe(heading);
+    expect(view?.querySelector('app-sample-badge')).toBeNull();
+    // Pages about an event are listed only when there is one.
+    expect(view?.querySelector('nav a[href="/couple/event"]')).toBeNull();
+  });
+
+  it('opens the Couple dashboard for a customer without events', async () => {
     authState.set({
       status: 'authorized',
       profile: { fullName: 'Couple Fixture', role: 'COUPLE' },
     });
     const harness = await RouterTestingHarness.create('/couple');
+    await harness.fixture.whenStable();
     const view = harness.routeNativeElement;
 
     expect(TestBed.inject(Router).url).toBe('/couple/dashboard');
-    expect(view?.querySelector('h1')?.textContent).toContain('walimatulurus');
+    expect(view?.querySelector('main')?.textContent).toContain('You have no events yet.');
+    expect(view?.querySelector('main a[href="/couple/bookings/new"]')).toBeTruthy();
     expect(
       view
         ?.querySelector('nav[aria-label="Couple portal"] [aria-current="page"]')
         ?.textContent?.trim(),
     ).toBe('Dashboard');
-    expect(view?.querySelector('app-sample-badge')).toBeTruthy();
-    expect(view?.querySelector('.vw-eyebrow')?.textContent).toBe('Assalamualaikum, Couple Fixture');
+    expect(view?.querySelector('app-sample-badge')).toBeNull();
+    expect(view?.querySelector('main .vw-eyebrow')?.textContent).toBe(
+      'Assalamualaikum, Couple Fixture',
+    );
   });
 
   it('opens the test bank only for a signed-in Couple account', async () => {
@@ -236,8 +259,6 @@ describe('Vowed application routes', () => {
 
   it.each<[string, string, string, PortalRole]>([
     ['/admin/storage', 'Admin portal', 'Storage monitoring', 'ADMIN'],
-    ['/couple/package', 'Couple portal', 'Package', 'COUPLE'],
-    ['/couple/uploads', 'Couple portal', 'Guest uploads', 'COUPLE'],
   ])(
     'opens %s, labelled as sample data, under the %s item "%s"',
     async (url, portal, navItem, role) => {
@@ -255,17 +276,6 @@ describe('Vowed application routes', () => {
     },
   );
 
-  it.each(['/couple/package', '/couple/uploads'])(
-    'never shows storage figures to a Couple on %s',
-    async (url) => {
-      authState.set({
-        status: 'authorized',
-        profile: { fullName: 'Couple Fixture', role: 'COUPLE' },
-      });
-      const harness = await RouterTestingHarness.create(url);
-      expect(harness.routeNativeElement?.textContent).not.toMatch(/\bGB\b/);
-    },
-  );
   it.each(['/admin/customers', '/admin/customers/fixture-id', '/admin/packages', '/couple/wishes'])(
     'sends an anonymous visitor from %s to login',
     async (url) => {

@@ -78,6 +78,7 @@ describe('SupabaseGuestApi', () => {
         venueAddress: '',
         city: '',
         heading: '',
+        decoration: 'arch',
         welcomeMessage: 'Jemput datang',
         language: 'ms',
         theme: 'ivory',

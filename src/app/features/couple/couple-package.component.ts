@@ -1,143 +1,89 @@
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { SAMPLE_BOOKINGS } from '../../core/data/sample-bookings';
-import { isLocked } from '../../core/models/booking.model';
+import { WEDDING_THEME_NAMES } from '../../core/models/wedding-event.model';
 import { IconComponent } from '../../shared/ui/icon.component';
-import { LockBannerComponent } from '../../shared/ui/lock-banner.component';
-import { SampleBadgeComponent } from '../../shared/ui/sample-badge.component';
-import { StatusChipComponent } from '../../shared/ui/status-chip.component';
+import { PRESETS } from '../guest/camera/camera-presets';
+import { FEATURE_LABELS } from '../packages/package-feedback';
+import type { CoupleEvent } from './couple-event.service';
+import { CoupleEventStateComponent } from './couple-event-state.component';
+import { CoupleEventStore } from './couple-event.store';
 import { COUPLE_PAGE_STYLES } from './couple-page.styles';
 
-/**
- * The selected event's package. Couples see guests, photos and months, never storage, and there
- * is deliberately no upgrade, top-up or "more storage" action.
- */
+/** What the selected event includes. Couples never see storage figures. */
 @Component({
   selector: 'app-couple-package',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    IconComponent,
-    LockBannerComponent,
-    RouterLink,
-    SampleBadgeComponent,
-    StatusChipComponent,
-  ],
+  imports: [CoupleEventStateComponent, DatePipe, IconComponent, RouterLink],
   template: `
     <div class="head">
       <div>
-        <div class="vw-eyebrow">Selected event · package</div>
+        <div class="vw-eyebrow">Selected event</div>
         <h1>Your package</h1>
       </div>
-      <div class="chips">
-        <app-status-chip kind="live" />
-        @if (locked()) {
-          <app-status-chip kind="locked" />
-        }
-      </div>
     </div>
-    <div class="cols">
-      <div class="wide">
-        <section class="vw-pane hero">
-          <div class="row">
-            <div>
-              <div class="vw-eyebrow">[Event] · {{ current().eventName }}</div>
-              <div class="package-name vw-serif">{{ current().packageName }}</div>
-            </div>
-            <app-sample-badge label="Sample package" />
-          </div>
-          <div class="tiles">
-            <div class="vw-tile">
-              <div class="vw-hint">Guests who can join</div>
-              <div class="value vw-serif">Up to {{ current().guestCapacity }}</div>
-              <div class="vw-hint">your estimate: {{ current().expectedAttendance }}</div>
-            </div>
-            <div class="vw-tile">
-              <div class="vw-hint">Photos per guest</div>
-              <div class="value vw-serif">{{ current().photosPerGuest }}</div>
-              <div class="vw-hint">shown as “photos left”</div>
-            </div>
-            <div class="vw-tile">
-              <div class="vw-hint">Album kept</div>
-              <div class="value vw-serif">{{ current().retentionMonths }} months</div>
-              <div class="vw-hint">until [date]</div>
-            </div>
-          </div>
-          @if (locked()) {
-            <app-lock-banner title="Your package is locked for this event">
-              It was fixed when you published on {{ current().publishedAt }}, so your guests get
-              exactly what you booked. Packages can’t be upgraded or changed while the event is
-              running.
-            </app-lock-banner>
-          }
-        </section>
-        <section class="vw-pane included">
-          <h2>Included with this event</h2>
+    <app-couple-event-state />
+
+    @if (store.selected(); as event) {
+      <div class="cols">
+        <section class="vw-pane box wide">
+          <div class="vw-serif package-name">{{ event.packageName }}</div>
           <ul>
-            @for (feature of included; track feature) {
-              <li><app-icon name="check" [size]="18" [stroke]="2.4" />{{ feature }}</li>
+            @for (feature of event.features; track feature) {
+              <li>
+                <app-icon name="check" [size]="18" [stroke]="2.4" />{{ featureLabels[feature] }}
+              </li>
             }
           </ul>
+          @if (hasComingLater(event)) {
+            <p class="vw-hint">
+              Videos and album downloads are still being built and cannot be used yet.
+            </p>
+          }
+          <dl class="facts">
+            <div>
+              <dt>Invitation themes</dt>
+              <dd>{{ themesOf(event) }}</dd>
+            </div>
+            <div>
+              <dt>Photo styles for guests</dt>
+              <dd>{{ stylesOf(event) }}</dd>
+            </div>
+            <div>
+              <dt>Guests can share until</dt>
+              <dd>{{ event.uploadsEndOn | date: 'd MMMM y' }}</dd>
+            </div>
+            <div>
+              <dt>Album kept until</dt>
+              <dd>{{ event.retentionEndsOn | date: 'd MMMM y' }}</dd>
+            </div>
+          </dl>
         </section>
-      </div>
-      <div class="narrow">
-        <section class="vw-pane bookings">
-          <h2>Your bookings</h2>
-          <p class="muted small">Send a booking, follow its approval and pay for it.</p>
+        <div class="narrow">
+          <p class="vw-pane note">
+            To upgrade the package of this event, contact Dua Dara. Each event has its own booking,
+            package and album.
+          </p>
           <a routerLink="/couple/bookings" class="vw-btn vw-btn--line">See your bookings</a>
-          <a routerLink="/couple/bookings/new" class="vw-btn vw-btn--line">
-            <app-icon name="plus" [size]="18" />New booking
-          </a>
-        </section>
-        <div class="vw-pane note">
-          Each event is booked on its own, with its own package and album.
         </div>
       </div>
-    </div>
+    }
   `,
   styles: [
     COUPLE_PAGE_STYLES,
     `
-      .chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
-
-      .hero {
-        display: flex;
-        flex-direction: column;
-        gap: 18px;
-        padding: 26px;
-      }
-
       .package-name {
         font-size: 48px;
         font-weight: 500;
         line-height: 1.05;
       }
 
-      .tiles {
-        display: grid;
-        gap: 10px;
-        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      }
-
-      .value {
-        font-size: 28px;
-        font-weight: 600;
-        line-height: 1.15;
-      }
-
-      .included {
-        padding: 22px 24px;
-      }
-
       ul {
         column-gap: 20px;
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
         list-style: none;
-        margin: 8px 0 0;
+        margin: 0;
         padding: 0;
       }
 
@@ -153,33 +99,27 @@ import { COUPLE_PAGE_STYLES } from './couple-page.styles';
         color: var(--v-primary);
       }
 
-      .bookings {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        padding: 20px;
-      }
-
-      .bookings p {
+      p {
         margin: 0;
-      }
-
-      .small {
-        font-size: 13px;
       }
     `,
   ],
 })
 export class CouplePackageComponent {
-  // SAMPLE
-  protected readonly current = signal(SAMPLE_BOOKINGS[1]);
-  protected readonly locked = computed(() => isLocked(this.current()));
-  protected readonly included = [
-    'Digital invitation & QR code',
-    'Guest camera with 8 photo styles',
-    'Glasshouse, Rose and Ivory themes',
-    'Guest wishes',
-    'Private guest album',
-    'Album download',
-  ];
+  protected readonly store = inject(CoupleEventStore);
+  protected readonly featureLabels = FEATURE_LABELS;
+
+  protected hasComingLater({ features }: CoupleEvent): boolean {
+    return features.includes('video') || features.includes('download');
+  }
+
+  protected themesOf({ themes }: CoupleEvent): string {
+    return themes.map((theme) => WEDDING_THEME_NAMES[theme]).join(', ');
+  }
+
+  protected stylesOf({ photoFilters }: CoupleEvent): string {
+    return PRESETS.filter(({ key }) => photoFilters.includes(key))
+      .map(({ name }) => name)
+      .join(', ');
+  }
 }

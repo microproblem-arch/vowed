@@ -1,9 +1,9 @@
 /**
- * SAMPLE DATA ONLY, for the demo, and for the booking screens until they are connected.
+ * SAMPLE DATA ONLY, for the packages of the demo.
  * Prices and limits are placeholders, not business decisions. Screens that read this file show a
  * "Sample" badge.
  */
-import { EventBooking, GuestUploadSummary, ServicePackage } from '../models/booking.model';
+import { ServicePackage } from '../models/booking.model';
 
 export const SAMPLE_PACKAGES: readonly ServicePackage[] = [
   {
@@ -63,59 +63,3 @@ export const SAMPLE_PACKAGES: readonly ServicePackage[] = [
     status: 'hidden',
   },
 ];
-
-export const SAMPLE_BOOKINGS: readonly EventBooking[] = [
-  {
-    id: 'b1',
-    customerId: 'c1',
-    eventName: 'Nikah',
-    eventDate: '[Date]',
-    packageId: 'intimate',
-    packageName: 'Intimate',
-    status: 'completed',
-    expectedAttendance: 120,
-    guestCapacity: 150,
-    photosPerGuest: 15,
-    retentionMonths: 3,
-    internalStorageGb: 4,
-    usedStorageGb: 2.1,
-  },
-  {
-    id: 'b2',
-    customerId: 'c1',
-    eventName: 'Sanding',
-    eventDate: '[Date]',
-    packageId: 'classic',
-    packageName: 'Classic',
-    status: 'published',
-    expectedAttendance: 480,
-    guestCapacity: 500,
-    photosPerGuest: 20,
-    retentionMonths: 6,
-    internalStorageGb: 15,
-    usedStorageGb: 9.4,
-    publishedAt: '[date]',
-  },
-  {
-    id: 'b3',
-    customerId: 'c1',
-    eventName: 'Tandang',
-    eventDate: '[Date]',
-    packageId: 'grand',
-    packageName: 'Grand',
-    status: 'draft',
-    expectedAttendance: 900,
-    guestCapacity: 1000,
-    photosPerGuest: 30,
-    retentionMonths: 12,
-    internalStorageGb: 45,
-    usedStorageGb: 0,
-  },
-];
-
-export const SAMPLE_UPLOADS: GuestUploadSummary = {
-  photosShared: 3420,
-  guestsJoined: 236,
-  contributingGuests: 188,
-  wishes: 86,
-};

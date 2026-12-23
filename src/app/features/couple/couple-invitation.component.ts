@@ -1,70 +1,171 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { EventLanguage, WeddingTheme, eventDate } from '../../core/models/wedding-event.model';
-import { SampleBadgeComponent } from '../../shared/ui/sample-badge.component';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { todayInMalaysia } from '../../core/business-date';
+import {
+  WEDDING_THEME_NAMES,
+  eventDate,
+  type EventLanguage,
+} from '../../core/models/wedding-event.model';
 import { formatEventDate } from '../guest/guest-text';
+import {
+  COUPLE_EVENT_ERROR_MESSAGES,
+  CoupleEventService,
+  type CoupleEvent,
+  type CoupleEventError,
+  type EventSetup,
+} from './couple-event.service';
+import { CoupleEventStateComponent } from './couple-event-state.component';
+import { CoupleEventStore } from './couple-event.store';
 import { COUPLE_PAGE_STYLES } from './couple-page.styles';
-import { SELECTED_EVENT } from './couple-sample';
+import { detailSteps, isEditable, sameValues } from './event-setup';
+import { QrCodeComponent } from './qr-code.component';
 
-type Decoration = 'arch' | 'plain';
-type CopyState = 'idle' | 'copied' | 'failed';
+type Design = Pick<EventSetup, 'heading' | 'welcomeMessage' | 'theme' | 'decoration' | 'language'>;
 
-const THEMES: { value: WeddingTheme; name: string }[] = [
-  { value: 'glasshouse', name: 'Glasshouse' },
-  { value: 'rose', name: 'Rose' },
-  { value: 'ivory', name: 'Ivory' },
-];
-
-const CALL_TO_ACTION: Record<EventLanguage, string> = {
-  ms: 'Buka jemputan',
-  en: 'Open invitation',
+const NO_DESIGN: Design = {
+  heading: '',
+  welcomeMessage: '',
+  theme: null,
+  decoration: 'arch',
+  language: 'ms',
 };
 
-/**
- * Invitation editor with a live mobile preview. Edits stay in this page until saving exists,
- * so Save and Publish are disabled.
- */
+const CALL_TO_ACTION: Record<EventLanguage, string> = {
+  ms: 'Sertai & kongsi kenangan',
+  en: 'Join & share memories',
+};
+
+/** The invitation's wording and look, with a live preview, publishing and sharing. */
 @Component({
   selector: 'app-couple-invitation',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SampleBadgeComponent],
+  imports: [CoupleEventStateComponent, FormsModule, QrCodeComponent, RouterLink],
   templateUrl: './couple-invitation.component.html',
   styleUrl: './couple-invitation.component.scss',
   styles: [COUPLE_PAGE_STYLES],
 })
 export class CoupleInvitationComponent {
+  private readonly service = inject(CoupleEventService);
   private readonly origin = inject(DOCUMENT).location.origin;
+  protected readonly store = inject(CoupleEventStore);
 
-  protected readonly event = SELECTED_EVENT.event;
-  protected readonly date = eventDate(this.event);
-  protected readonly themes = THEMES;
-  protected readonly inviteLink = `${this.origin}/e/${this.event.slug}`;
+  // Compared by value, so reloading the same event keeps what the couple is typing.
+  private readonly stored = computed(() => toDesign(this.store.selected()), { equal: sameValues });
+  protected readonly draft = linkedSignal<Design>(() => this.stored());
+  protected readonly dirty = computed(() => !sameValues(this.draft(), this.stored()));
+  protected readonly busy = signal(false);
+  protected readonly saved = signal(false);
+  protected readonly confirming = signal(false);
+  protected readonly missingWelcome = signal(false);
+  protected readonly error = signal<CoupleEventError | null>(null);
+  protected readonly copyState = signal<'idle' | 'copied' | 'failed'>('idle');
+  protected readonly canShare = typeof navigator.share === 'function';
 
-  protected readonly theme = signal<WeddingTheme>(this.event.theme);
-  protected readonly bride = signal(this.event.bride);
-  protected readonly groom = signal(this.event.groom);
-  protected readonly heading = signal('Walimatulurus');
-  protected readonly welcome = signal(this.event.welcomeMessage);
-  protected readonly decoration = signal<Decoration>('arch');
-  protected readonly language = signal<EventLanguage>(this.event.language);
-  protected readonly copyState = signal<CopyState>('idle');
+  protected readonly messages = COUPLE_EVENT_ERROR_MESSAGES;
+  protected readonly themeNames = WEDDING_THEME_NAMES;
+  protected readonly callToAction = CALL_TO_ACTION;
+  protected readonly editable = isEditable;
 
-  protected readonly themeName = computed(
-    () => THEMES.find((theme) => theme.value === this.theme())?.name ?? '',
-  );
-  protected readonly callToAction = computed(() => CALL_TO_ACTION[this.language()]);
-  protected readonly previewDate = computed(() => formatEventDate(this.date, this.language()));
+  /** Only a published event that is still running has a link that works. */
+  protected readonly link = computed(() => {
+    const event = this.store.selected();
+    return event?.stage === 'published' ? `${this.origin}/e/${event.slug}` : null;
+  });
+  protected readonly previewDate = computed(() => {
+    const event = this.store.selected();
+    return event
+      ? formatEventDate(eventDate({ date: event.eventDate }), this.draft().language)
+      : '';
+  });
+  /** What is still missing before publishing, counting unsaved changes on this page. */
+  protected readonly missingSteps = computed(() => {
+    const event = this.store.selected();
+    if (!event) {
+      return [];
+    }
+    const { theme, welcomeMessage } = this.draft();
+    return detailSteps({ ...event, theme, welcomeMessage: welcomeMessage.trim() }).filter(
+      (step) => !step.done,
+    );
+  });
+  protected readonly tooLate = computed(() => {
+    const event = this.store.selected();
+    return !!event && event.uploadsEndOn < todayInMalaysia();
+  });
 
-  protected read(event: Event): string {
-    return (event.target as HTMLInputElement | HTMLTextAreaElement).value;
+  protected change(changes: Partial<Design>): void {
+    this.draft.update((draft) => ({ ...draft, ...changes }));
   }
 
-  protected async copyLink(): Promise<void> {
+  /** Returns whether everything on the page is stored. */
+  protected async save(event: CoupleEvent): Promise<boolean> {
+    this.error.set(null);
+    this.missingWelcome.set(!!event.slug && !this.draft().welcomeMessage.trim());
+    if (this.busy() || this.missingWelcome()) {
+      return false;
+    }
+    if (!this.dirty()) {
+      return true;
+    }
+    this.busy.set(true);
+    const result = await this.service.save(event.id, this.draft());
+    this.busy.set(false);
+    if (!result.ok) {
+      this.error.set(result.error);
+      return false;
+    }
+    this.store.replace(result.value);
+    this.draft.set(this.stored());
+    this.saved.set(true);
+    return true;
+  }
+
+  protected async publish(event: CoupleEvent): Promise<void> {
+    if (!(await this.save(event))) {
+      return;
+    }
+    this.busy.set(true);
+    const result = await this.service.publish(event.id);
+    if (result.ok) {
+      this.confirming.set(false);
+      await this.store.load();
+    } else {
+      this.error.set(result.error);
+    }
+    this.busy.set(false);
+  }
+
+  protected async copyLink(link: string): Promise<void> {
     try {
-      await navigator.clipboard.writeText(this.inviteLink);
+      await navigator.clipboard.writeText(link);
       this.copyState.set('copied');
     } catch {
       this.copyState.set('failed');
     }
   }
+
+  protected async shareLink(link: string): Promise<void> {
+    try {
+      await navigator.share({ url: link });
+    } catch {
+      // The couple closed the share sheet. The link can still be copied.
+    }
+  }
+}
+
+function toDesign(event: CoupleEvent | null): Design {
+  if (!event) {
+    return NO_DESIGN;
+  }
+  const { heading, welcomeMessage, theme, decoration, language } = event;
+  return { heading, welcomeMessage, theme, decoration, language };
 }

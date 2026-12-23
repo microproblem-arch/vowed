@@ -32,6 +32,7 @@ export class SampleGuestApi implements GuestApi {
       value: {
         ...event,
         heading: '',
+        decoration: 'arch',
         sharingEnded: event.uploadsClosed,
         acceptsWishes: !event.uploadsClosed,
         acceptsCamera: !event.uploadsClosed,

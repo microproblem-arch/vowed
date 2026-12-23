@@ -3,6 +3,8 @@
 
 .portal {
   display: grid;
+  // The page takes the free height, so a short one does not stretch the header.
+  grid-template-rows: auto 1fr;
   min-block-size: 100dvh;
 }
 
@@ -124,7 +126,7 @@
 .selected-event-names {
   font-size: 20px;
   font-weight: 600;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .selected-event-date {
@@ -265,6 +267,7 @@
 @media (min-width: 48rem) {
   .portal {
     grid-template-columns: 264px minmax(0, 1fr);
+    grid-template-rows: none;
   }
 
   .portal-sidebar {

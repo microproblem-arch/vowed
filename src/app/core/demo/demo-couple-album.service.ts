@@ -1,11 +1,10 @@
 import { Injectable } from '@angular/core';
 import type {
-  AlbumEvent,
   AlbumPhotoPage,
   CoupleAlbumService,
   GuestAlbumPage,
 } from '../../features/couple/couple-album.service';
-import { SAMPLE_GUEST_PHOTOS } from '../../features/couple/couple-sample';
+import { SAMPLE_GUEST_PHOTOS } from './demo-couple-sample';
 
 /** The public members of CoupleAlbumService, so the demo stand-in must keep the same contract. */
 type CoupleAlbumApi = { [K in keyof CoupleAlbumService]: CoupleAlbumService[K] };
@@ -13,10 +12,6 @@ type CoupleAlbumApi = { [K in keyof CoupleAlbumService]: CoupleAlbumService[K] }
 /** SAMPLE guest albums for the client demo. Sample guests have unique names, used here as IDs. */
 @Injectable()
 export class DemoCoupleAlbumService implements CoupleAlbumApi {
-  async listEvents(): Promise<readonly AlbumEvent[]> {
-    return [{ id: 'sample', name: 'Sample event' }];
-  }
-
   async listAlbums(): Promise<GuestAlbumPage> {
     const names = [...new Set(SAMPLE_GUEST_PHOTOS.map((photo) => photo.guestName))].sort();
     const albums = names.map((guestName) => {

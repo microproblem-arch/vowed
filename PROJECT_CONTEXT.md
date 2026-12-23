@@ -40,6 +40,8 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Admin events:** a list of paid events, and one page per event with its customer, purchases, storage and history. Admins correct details, move the date, extend, upgrade and cancel there. The rules are in the [bookings and events section](supabase/README.md#bookings-and-events). Committed, awaits review and is not deployed.
 
+**Couple portal:** customers see their real events, complete the details, choose a theme from their package, preview, publish, share the link or QR code, and switch photos and wishes on or off. It needed no migration. The rules are in the [couple section](supabase/README.md#couples-set-up-and-publish-an-event). Awaits review.
+
 **Database:** the first ten migrations are applied locally and on the hosted project `vowed-staging`. `20261222135128_booking_requests.sql`, `20261222150000_online_payments.sql` and `20261222170000_admin_event_management.sql` are applied **locally only**. The local database has three sample packages and one inactive test package. The test bank is switched on there.
 
 **Last test results**, on the local Supabase stack:
@@ -85,7 +87,7 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 - **Expired media is hidden but not deleted yet.** Files of abandoned or rejected uploads also stay in Storage. The cleanup job must be live before the first paid event's retention ends.
 - **Unsent photos are lost when the page is closed or reloaded.** The browser asks for confirmation first, although iPhones may not show it. Photos that were sent are safe.
 - **The decorative frame of a photo style is not saved,** only its colours. Decide whether guests expect the frame in the photo.
-- **The Admin dashboard and storage pages, and most Couple pages, still show sample data,** including photos per guest, guest capacity and retention in months. The Admin customer, package, booking and event pages use real records, and so do the Couple pages for bookings and payment. The guest pages and the Guest album page use real events.
+- **The Admin dashboard and storage pages still show sample data.** Every other page uses real records.
 - **Before applying the booking migration to staging, check for duplicate open requests.** It fails if one customer has two `submitted` rows in `trn_booking_request` with the same event name and date.
 - **Release the three new migrations, the app and the functions together.** `payment` is a new function, and `create-customer` and `resend-invitation` now share its sign-in check.
 - **Release `mst_profile` as one change.** The migration, the Angular app and the `create-customer` function must go out together, or sign-in fails.
@@ -95,8 +97,6 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 - **Package promotions, badges and display order have no screen.** They can only be set in the database. The package pages keep them unchanged.
 - **Two Admins editing the same package overwrite each other.** The last save wins, and the history keeps both versions.
-
-**Database only, no screens:** editing invitation details, and publishing.
 
 **Not yet built:** password recovery, videos, downloads, deleting media and the cleanup job.
 
@@ -154,15 +154,15 @@ These form the current MVP planning baseline. Commercial constraints such as lim
 | FR-01 | Public website, product introduction, demo and enquiries                                       | Partly implemented: homepage and guest demo; WhatsApp enquiry awaits the business number                                                           |
 | FR-02 | Admin and Couple authentication and authorisation                                              | Implemented: sign-in, logout, role-based access, invitation activation (VOW-10). Recovery not yet built                                            |
 | FR-03 | Customer account creation and management                                                       | Implemented: backend (VOW-8), Admin interface (VOW-9), invitation status, resending, deactivation and deletion                                     |
-| FR-04 | Event creation, configuration and lifecycle management                                         | Partly built: Admins book events and confirm payments. Admins manage paid events. Publishing has no screen                                         |
-| FR-05 | Approved themes, typography and event-level language                                           | MVP baseline                                                                                                                                       |
+| FR-04 | Event creation, configuration and lifecycle management                                         | Implemented: booking, payment, Admin management, and setup and publishing by the couple                                                            |
+| FR-05 | Approved themes, typography and event-level language                                           | Partly built: couples choose a theme from their package, wording, decoration and language. No typography choice                                    |
 | FR-06 | Event storage allocation and monitoring                                                        | Partly built: allocation, and the limit on photo uploads. An Admin sees and raises the allocation on the event page. No usage report or monitoring |
-| FR-07 | Event invitation links and QR codes                                                            | Partly built: the link created at publishing opens the real invitation. No QR codes, and no screen to publish an event                             |
+| FR-07 | Event invitation links and QR codes                                                            | Implemented: the link, copying and sharing it, and a QR code to print when the package has one                                                     |
 | FR-08 | Event-scoped guest identity and access                                                         | Implemented: joining by name and restoring the guest in the same browser                                                                           |
 | FR-09 | Browser camera, gallery selection and photo filters                                            | Implemented. Not yet tested on real phones                                                                                                         |
 | FR-10 | Photo and short video uploads, and guest personal album                                        | Partly built: photos and the personal album. No videos                                                                                             |
-| FR-11 | Written guest wishes                                                                           | Partly built: guests send real wishes. The couple can read them through the API, but has no screen yet                                             |
-| FR-12 | Couple access to wedding photographs, videos and wishes                                        | Partly built: photo albums by guest. No videos, and no wishes screen                                                                               |
+| FR-11 | Written guest wishes                                                                           | Implemented: guests send wishes, and the couple reads them                                                                                         |
+| FR-12 | Couple access to wedding photographs, videos and wishes                                        | Partly built: photo albums by guest, and wishes. No videos                                                                                         |
 | FR-13 | Wedding media downloads                                                                        | MVP baseline                                                                                                                                       |
 | FR-14 | Persistent backend storage replacing prototype data                                            | Partly built: guest names, wishes and photos                                                                                                       |
 | FR-15 | Enforcement of ownership, event status, package features, storage, upload period and retention | Partly built: everything except deleting media after retention, for photos                                                                         |
@@ -307,7 +307,7 @@ Do not build these without explicit scope approval:
 1. Admin package management. Done.
 2. Admin booking management, with approval and simulated FPX payments. Built, awaiting review.
 3. Admin event management: one event page, and wedding detail corrections without cancelling. Built, awaiting review.
-4. Couple event setup and invitation publishing.
+4. Couple event setup and invitation publishing. Built, awaiting review.
 5. Storage monitoring.
 6. Simple Admin dashboard.
 7. Password recovery.

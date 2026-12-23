@@ -1,14 +1,26 @@
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.box {
+.fields {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 20px 22px;
+
+  [role='group'] > h2 {
+    margin-block-end: 10px;
+  }
+}
+
+p {
+  margin: 0;
+}
+
+.missing {
+  font-size: 14px;
+  line-height: 1.7;
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+.chips + p {
+  margin-block-start: 8px;
 }
 
 .share {
@@ -24,7 +36,7 @@
 .theme-picks {
   display: grid;
   gap: 10px;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
 }
 
 .theme-pick {
@@ -52,26 +64,6 @@
   block-size: 56px;
   border-radius: var(--v-radius-sm);
   inline-size: 100%;
-}
-
-.pair {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-}
-
-.options {
-  display: grid;
-  gap: 20px;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-
-  h2 {
-    margin-block-end: 10px;
-  }
-
-  p {
-    margin: 8px 0 0;
-  }
 }
 
 .chips {
@@ -160,4 +152,10 @@
 .center {
   margin: 0;
   text-align: center;
+}
+
+.center a,
+.missing a {
+  color: var(--v-primary);
+  font-weight: 600;
 }

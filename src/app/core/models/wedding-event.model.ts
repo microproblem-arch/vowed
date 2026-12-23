@@ -1,6 +1,12 @@
 /** Invitation colour themes. They colour a couple's invitation only, not the Vowed brand. */
 export type WeddingTheme = 'glasshouse' | 'rose' | 'ivory';
 
+export const WEDDING_THEME_NAMES: Record<WeddingTheme, string> = {
+  glasshouse: 'Glasshouse',
+  rose: 'Rose',
+  ivory: 'Ivory',
+};
+
 /** The language a couple chooses for their event. Guests can still switch for themselves. */
 export type EventLanguage = 'ms' | 'en';
 

@@ -31,7 +31,7 @@ import { EventFormComponent, type EventChange } from './event-form.component';
         [problems]="shownProblems()"
         [withDate]="false"
       />
-      <span class="vw-hint">Guests see the event name and venue on the invitation.</span>
+      <span class="vw-hint">Guests see the venue on the invitation.</span>
     </app-event-form>
   `,
 })

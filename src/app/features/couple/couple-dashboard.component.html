@@ -1,145 +1,121 @@
-<section class="vw-pane hero" aria-labelledby="dashboard-title">
-  <div class="hero-photo">
-    <img [src]="latestPhotos[1].src" [alt]="latestPhotos[1].alt" />
-  </div>
-  <div class="hero-copy">
-    <div class="vw-eyebrow">Assalamualaikum, {{ accountName() }}</div>
-    <h1 id="dashboard-title" class="vw-serif">
-      @if (daysLeft > 0) {
-        {{ daysLeft }} {{ daysLeft === 1 ? 'day' : 'days' }} until
-        <em>your walimatulurus</em>
-      } @else if (daysLeft === 0) {
-        Today is <em>your walimatulurus</em>
-      } @else {
-        Thank you for <em>celebrating with Vowed</em>
-      }
-    </h1>
-    <p>
-      {{ weddingDate | date: 'EEEE, d MMMM y' }} · {{ event.venueName }}. Your invitation is live.
-      Share it so guests can start sending memories.
-    </p>
-  </div>
-  <a class="vw-btn vw-btn--primary vw-btn--lg" routerLink="../invitation">Share link &amp; QR</a>
-</section>
-
-<div class="stats">
-  <app-stat-card
-    label="Guest photos"
-    [value]="stats.photos"
-    [sub]="'from ' + stats.contributingGuests + ' guests'"
-  />
-  <app-stat-card
-    label="Days until wedding"
-    [value]="daysLeft > 0 ? daysLeft : 0"
-    [sub]="(weddingDate | date: 'EEEE, d MMM y') ?? ''"
-  />
-  <app-stat-card label="Guest wishes" [value]="stats.wishes" sub="newest 2 hours ago" />
-  <app-stat-card
-    label="Guests joined"
-    [value]="stats.guestsJoined"
-    [sub]="'of up to ' + booking.guestCapacity + ' · ' + booking.packageName + ' package'"
-  >
-    <app-meter
-      [value]="percent(stats.guestsJoined, booking.guestCapacity)"
-      tone="neutral"
-      ariaLabel="Guests joined"
-    />
-  </app-stat-card>
-</div>
-
-<div class="cols">
-  <section class="vw-pane box wide" aria-labelledby="setup-title">
-    <div class="row">
-      <h2 id="setup-title" class="vw-serif">Event setup</h2>
-      <span class="vw-hint">{{ setupDone }} of {{ setup.length }} done</span>
-    </div>
-    <app-meter
-      [value]="percent(setupDone, setup.length)"
-      tone="neutral"
-      ariaLabel="Event setup progress"
-    />
-    <ul class="checklist">
-      @for (step of setup; track step.label) {
-        <li [class.done]="step.done">
-          <span class="tick" aria-hidden="true"></span>
-          <span class="step-label">
-            {{ step.label }}
-            <span class="vw-visually-hidden">{{ step.done ? '(done)' : '(to do)' }}</span>
-          </span>
-          @if (step.done) {
-            <span class="vw-hint">{{ step.detail }}</span>
-          } @else {
-            <a routerLink="../invitation">{{ step.detail }}</a>
-          }
-        </li>
-      }
-    </ul>
-  </section>
-
-  <section class="vw-pane box narrow" aria-labelledby="milestones-title">
-    <h2 id="milestones-title" class="vw-serif">Milestones</h2>
-    <ol class="milestones">
-      @for (milestone of milestones; track milestone.title) {
-        <li [class.done]="milestone.done">
-          <span class="dot" aria-hidden="true"></span>
-          <div>
-            <b>{{ milestone.title }}</b>
-            <div class="vw-hint">
-              @if (milestone.title === 'Wedding day') {
-                {{ weddingDate | date: 'EEEE, d MMM y' }}
-                @if (daysLeft > 0) {
-                  · in {{ daysLeft }} days
-                }
-              } @else {
-                {{ milestone.detail }}
-              }
-            </div>
-          </div>
-        </li>
-      }
-    </ol>
-  </section>
-</div>
-
-<section class="vw-pane box" aria-labelledby="latest-title">
-  <div class="row">
-    <h2 id="latest-title" class="vw-serif">Latest from your guests</h2>
-    <app-sample-badge label="Sample data" />
-  </div>
-  <div class="photo-strip">
-    @for (photo of latestPhotos; track $index) {
-      <img [src]="photo.src" [alt]="photo.alt" loading="lazy" />
-    }
-  </div>
-</section>
-
-<section class="vw-pane box" aria-labelledby="activity-title">
-  <div class="row">
-    <h2 id="activity-title" class="vw-serif">Recent activity</h2>
-    <a routerLink="../album">Open guest album</a>
-  </div>
-  <ul class="activity">
-    @for (item of activity; track $index) {
-      <li>
-        @if (item.photos.length) {
-          <span class="thumbs" aria-hidden="true">
-            @for (photo of item.photos; track $index) {
-              <img [src]="photo" alt="" />
-            }
-          </span>
+<div class="vw-eyebrow">Assalamualaikum, {{ accountName() }}</div>
+@if (store.selected(); as event) {
+  <section class="vw-pane hero" aria-labelledby="dashboard-title">
+    <div class="hero-photo"><img src="/images/vowed/venue.webp" alt="" /></div>
+    <div class="hero-copy">
+      <h1 id="dashboard-title" class="vw-serif">
+        @if (event.stage === 'cancelled' || event.stage === 'ended') {
+          {{ title(event) }}
+        } @else if (daysLeft() > 0) {
+          {{ daysLeft() }} {{ daysLeft() === 1 ? 'day' : 'days' }} until
+          <em>{{ event.eventName }}</em>
+        } @else if (daysLeft() === 0) {
+          Today is <em>{{ event.eventName }}</em>
         } @else {
-          <span class="wish-mark" aria-hidden="true">“</span>
+          Thank you for <em>celebrating with Vowed</em>
         }
-        <span class="activity-text">
-          @if (item.kind === 'photos') {
-            <b>{{ item.guestName }}</b> shared {{ item.detail }} photos
-          } @else {
-            <b>{{ item.guestName }}</b> wrote a wish:
-            <span class="vw-serif">“{{ item.detail }}”</span>
-          }
-        </span>
-        <span class="vw-hint">{{ item.time }}</span>
-      </li>
+      </h1>
+      <p>
+        {{ title(event) }} · {{ event.eventDate | date: 'EEEE, d MMMM y' }}
+        @if (event.venueName) {
+          · {{ event.venueName }}
+        }
+      </p>
+    </div>
+    @if (event.stage === 'published') {
+      <a class="vw-btn vw-btn--primary vw-btn--lg" routerLink="../invitation">Share invitation</a>
+    } @else if (event.stage === 'draft') {
+      <a class="vw-btn vw-btn--primary vw-btn--lg" [routerLink]="'../' + nextPage()">
+        Continue setup
+      </a>
     }
-  </ul>
-</section>
+  </section>
+} @else {
+  <h1>Welcome to Vowed</h1>
+}
+<app-couple-event-state />
+
+@for (booking of toPay.value(); track booking.id) {
+  <section class="vw-pane pay" aria-label="Payment">
+    <span>
+      <b>{{ booking.eventName }}</b> is approved. Pay for it to create your event.
+    </span>
+    <a class="vw-btn vw-btn--primary" routerLink="../bookings">Go to payment</a>
+  </section>
+}
+
+@if (store.selected(); as event) {
+  @if (event.stage === 'published') {
+    @if (activity.value(); as counts) {
+      <div class="stats">
+        <app-stat-card label="Guests joined" [value]="counts.guests" />
+        @if (acceptsPhotos(event)) {
+          <app-stat-card label="Guest photos" [value]="counts.photos" />
+        }
+        @if (event.features.includes('wishes')) {
+          <app-stat-card label="Guest wishes" [value]="counts.wishes" />
+        }
+      </div>
+    } @else if (!activity.isLoading()) {
+      <p class="vw-hint">The guest numbers could not be loaded. Reload the page to try again.</p>
+    }
+  }
+
+  <div class="cols">
+    @if (event.stage === 'draft') {
+      <section class="vw-pane box wide" aria-labelledby="setup-title">
+        <div class="row">
+          <h2 id="setup-title" class="vw-serif">Event setup</h2>
+          <span class="vw-hint">{{ stepsDone() }} of {{ steps().length }} done</span>
+        </div>
+        <app-meter
+          [value]="(stepsDone() / steps().length) * 100"
+          tone="neutral"
+          ariaLabel="Event setup progress"
+        />
+        <ul class="checklist">
+          @for (step of steps(); track step.label) {
+            <li [class.done]="step.done">
+              <span class="tick" aria-hidden="true"></span>
+              <span class="step-label">
+                {{ step.label }}
+                <span class="vw-visually-hidden">{{ step.done ? '(done)' : '(to do)' }}</span>
+              </span>
+              @if (!step.done) {
+                <a [routerLink]="'../' + step.page">Open</a>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    } @else if (event.stage === 'published') {
+      <section class="vw-pane box wide" aria-labelledby="guests-title">
+        <h2 id="guests-title" class="vw-serif">From your guests</h2>
+        <div class="actions">
+          <a class="vw-btn vw-btn--line" routerLink="../album">Guest album</a>
+          <a class="vw-btn vw-btn--line" routerLink="../wishes">Guest wishes</a>
+          <a class="vw-btn vw-btn--line" routerLink="../sharing">Turn sharing on or off</a>
+        </div>
+      </section>
+    }
+
+    <section class="vw-pane box narrow" aria-labelledby="dates-title">
+      <h2 id="dates-title" class="vw-serif">Important dates</h2>
+      <dl class="facts">
+        <div>
+          <dt>Wedding day</dt>
+          <dd>{{ event.eventDate | date: 'd MMM y' }}</dd>
+        </div>
+        <div>
+          <dt>Guests can share until</dt>
+          <dd>{{ event.uploadsEndOn | date: 'd MMM y' }}</dd>
+        </div>
+        <div>
+          <dt>Album kept until</dt>
+          <dd>{{ event.retentionEndsOn | date: 'd MMM y' }}</dd>
+        </div>
+      </dl>
+      <a routerLink="../package">{{ event.packageName }} package</a>
+    </section>
+  </div>
+}

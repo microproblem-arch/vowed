@@ -1,175 +1,255 @@
 <div class="head">
   <div>
-    <div class="vw-eyebrow">Invitation</div>
-    <h1>Invitation editor</h1>
-  </div>
-  <div class="actions">
-    <button class="vw-btn vw-btn--line" type="button" disabled>Save</button>
-    <button class="vw-btn vw-btn--primary" type="button" disabled>Publish invitation</button>
+    <div class="vw-eyebrow">Selected event</div>
+    <h1>Invitation</h1>
   </div>
 </div>
-<p class="vw-hint">Saving and publishing are not connected yet. Changes stay on this page.</p>
+<app-couple-event-state />
 
-<div class="cols">
-  <div class="wide">
-    <section class="vw-pane box" aria-labelledby="share-title">
-      <h2 id="share-title">Share your invitation</h2>
-      <div class="share">
-        <input
-          class="vw-input"
-          readonly
-          [value]="inviteLink"
-          aria-label="Invitation link"
-          (focus)="$any($event.target).select()"
-        />
-        <button class="vw-btn vw-btn--primary" type="button" (click)="copyLink()">Copy link</button>
-      </div>
-      <p class="vw-hint" role="status">
-        @switch (copyState()) {
-          @case ('copied') {
-            Link copied. Paste it into WhatsApp or print it as a QR code for each table.
+@if (store.selected(); as event) {
+  @if (error(); as kind) {
+    <p class="vw-pane note problem" role="alert">{{ messages[kind] }}</p>
+  }
+  <div class="cols">
+    <div class="wide">
+      @if (link(); as url) {
+        <section class="vw-pane box" aria-labelledby="share-title">
+          <h2 id="share-title">Your invitation is published</h2>
+          <div class="share">
+            <input
+              class="vw-input"
+              readonly
+              [value]="url"
+              aria-label="Invitation link"
+              (focus)="$any($event.target).select()"
+            />
+            <button class="vw-btn vw-btn--primary" type="button" (click)="copyLink(url)">
+              Copy link
+            </button>
+            @if (canShare) {
+              <button class="vw-btn vw-btn--line" type="button" (click)="shareLink(url)">
+                Share
+              </button>
+            }
+            <a class="vw-btn vw-btn--line" [routerLink]="['/e', event.slug]" target="_blank">
+              Open invitation
+            </a>
+          </div>
+          <p class="vw-hint" role="status">
+            @switch (copyState()) {
+              @case ('copied') {
+                Link copied. Paste it into WhatsApp or any message.
+              }
+              @case ('failed') {
+                Copying is blocked in this browser. Select the link and copy it yourself.
+              }
+              @default {
+                Guests need no app or account. The link stays the same when you change the details.
+              }
+            }
+          </p>
+          @if (event.features.includes('qr')) {
+            <app-qr-code [link]="url" [fileName]="'vowed-' + event.slug" />
           }
-          @case ('failed') {
-            Copying is blocked in this browser. Select the link and copy it yourself.
+        </section>
+      } @else if (event.stage === 'draft') {
+        <section class="vw-pane box" aria-labelledby="publish-title">
+          <h2 id="publish-title">Publish</h2>
+          @if (tooLate()) {
+            <p>{{ messages['too-late'] }}</p>
+          } @else if (missingSteps().length) {
+            <p class="vw-hint">Before you can publish:</p>
+            <ul class="missing">
+              @for (step of missingSteps(); track step.label) {
+                <li>
+                  {{ step.label }}
+                  @if (step.page === 'event') {
+                    · <a routerLink="../event">Event details</a>
+                  }
+                </li>
+              }
+            </ul>
+          } @else if (confirming()) {
+            <p>
+              Publish now? Anyone with the link can then open the invitation and join. You can still
+              change the details, but you cannot unpublish it.
+            </p>
+            <div class="actions">
+              <button
+                class="vw-btn vw-btn--primary"
+                type="button"
+                [disabled]="busy()"
+                (click)="publish(event)"
+              >
+                {{ busy() ? 'Publishing…' : 'Yes, publish' }}
+              </button>
+              <button
+                class="vw-btn vw-btn--line"
+                type="button"
+                [disabled]="busy()"
+                (click)="confirming.set(false)"
+              >
+                Not yet
+              </button>
+            </div>
+          } @else {
+            <p class="vw-hint">Everything is ready. Check the preview, then publish.</p>
+            <div class="actions">
+              <button
+                class="vw-btn vw-btn--primary"
+                type="button"
+                [disabled]="busy()"
+                (click)="confirming.set(true)"
+              >
+                Publish invitation
+              </button>
+            </div>
           }
-          @default {
-            Guests open this link or scan its QR code. No app or sign-up needed.
+        </section>
+      }
+
+      <form
+        class="vw-pane box"
+        novalidate
+        aria-label="Invitation design"
+        (submit)="$event.preventDefault(); save(event)"
+      >
+        <fieldset class="fields" [disabled]="!editable(event) || busy()">
+          <h2 id="theme-title">Theme</h2>
+          <div class="theme-picks" role="group" aria-labelledby="theme-title">
+            @for (theme of event.themes; track theme) {
+              <button
+                class="theme-pick"
+                type="button"
+                [attr.data-wedding-theme]="theme"
+                [attr.aria-pressed]="draft().theme === theme"
+                (click)="change({ theme })"
+              >
+                <span class="swatch" aria-hidden="true"></span>
+                {{ themeNames[theme] }}
+              </button>
+            }
+          </div>
+
+          <h2>Wording</h2>
+          <label class="vw-field">
+            Event title (optional)
+            <input
+              class="vw-input"
+              name="heading"
+              maxlength="40"
+              placeholder="Walimatulurus"
+              [ngModel]="draft().heading"
+              (ngModelChange)="change({ heading: $event })"
+            />
+          </label>
+          <label class="vw-field">
+            Welcome message
+            <textarea
+              class="vw-input"
+              name="welcomeMessage"
+              rows="3"
+              maxlength="300"
+              [ngModel]="draft().welcomeMessage"
+              (ngModelChange)="change({ welcomeMessage: $event })"
+            ></textarea>
+          </label>
+          @if (missingWelcome()) {
+            <p class="problem" role="alert">A published invitation needs a welcome message.</p>
           }
+
+          <div class="pair">
+            <div role="group" aria-labelledby="decoration-title">
+              <h2 id="decoration-title">Decoration</h2>
+              <div class="chips">
+                <button
+                  class="vw-tab"
+                  type="button"
+                  [attr.aria-pressed]="draft().decoration === 'arch'"
+                  (click)="change({ decoration: 'arch' })"
+                >
+                  Photo arch
+                </button>
+                <button
+                  class="vw-tab"
+                  type="button"
+                  [attr.aria-pressed]="draft().decoration === 'plain'"
+                  (click)="change({ decoration: 'plain' })"
+                >
+                  Plain
+                </button>
+              </div>
+            </div>
+            <div role="group" aria-labelledby="language-title">
+              <h2 id="language-title">Language</h2>
+              <div class="chips">
+                <button
+                  class="vw-tab"
+                  type="button"
+                  [attr.aria-pressed]="draft().language === 'ms'"
+                  (click)="change({ language: 'ms' })"
+                >
+                  Bahasa Melayu
+                </button>
+                <button
+                  class="vw-tab"
+                  type="button"
+                  [attr.aria-pressed]="draft().language === 'en'"
+                  (click)="change({ language: 'en' })"
+                >
+                  English
+                </button>
+              </div>
+              <p class="vw-hint">Guests can still switch language on their own phone.</p>
+            </div>
+          </div>
+        </fieldset>
+        @if (editable(event)) {
+          <div class="actions">
+            <button type="submit" class="vw-btn vw-btn--primary" [disabled]="busy() || !dirty()">
+              {{ busy() ? 'Saving…' : 'Save invitation' }}
+            </button>
+          </div>
+          <p class="vw-hint" role="status">
+            @if (dirty()) {
+              You have unsaved changes.
+            } @else if (saved()) {
+              Saved.
+            }
+          </p>
         }
+      </form>
+    </div>
+
+    <section class="vw-pane narrow preview-pane" aria-label="Live preview">
+      <span class="vw-hint">Preview on a phone</span>
+      <div
+        class="phone"
+        [attr.data-wedding-theme]="draft().theme ?? event.themes[0]"
+        [attr.lang]="draft().language"
+      >
+        @if (draft().decoration === 'arch') {
+          <div class="arch"><img src="/images/vowed/venue.webp" alt="" /></div>
+        }
+        <div class="preview-heading">{{ draft().heading || 'Walimatulurus' }}</div>
+        <div class="vw-serif preview-names">
+          {{ event.brideName || 'Bride' }}<br /><span>&amp;</span> {{ event.groomName || 'Groom' }}
+        </div>
+        @if (draft().welcomeMessage) {
+          <div class="vw-serif preview-welcome">“{{ draft().welcomeMessage }}”</div>
+        }
+        <div class="preview-when">
+          {{ previewDate() }}
+          @if (event.startTime) {
+            · {{ event.startTime }}
+          }
+          <br />{{ event.venueName }} <br />{{ event.venueAddress }}
+        </div>
+        <div class="preview-cta">{{ callToAction[draft().language] }}</div>
+      </div>
+      <p class="vw-hint center">
+        Names, time and venue come from <a routerLink="../event">Event details</a>.
       </p>
     </section>
-
-    <section class="vw-pane box" aria-labelledby="theme-title">
-      <div class="row">
-        <h2 id="theme-title">Theme</h2>
-        <app-sample-badge label="Sample themes" />
-      </div>
-      <div class="theme-picks" role="group" aria-labelledby="theme-title">
-        @for (option of themes; track option.value) {
-          <button
-            class="theme-pick"
-            type="button"
-            [attr.data-wedding-theme]="option.value"
-            [attr.aria-pressed]="theme() === option.value"
-            (click)="theme.set(option.value)"
-          >
-            <span class="swatch" aria-hidden="true"></span>
-            {{ option.name }}
-          </button>
-        }
-      </div>
-    </section>
-
-    <section class="vw-pane box" aria-labelledby="wording-title">
-      <h2 id="wording-title">Wording</h2>
-      <div class="pair">
-        <label class="vw-field">
-          Bride's name
-          <input
-            class="vw-input"
-            maxlength="40"
-            [value]="bride()"
-            (input)="bride.set(read($event))"
-          />
-        </label>
-        <label class="vw-field">
-          Groom's name
-          <input
-            class="vw-input"
-            maxlength="40"
-            [value]="groom()"
-            (input)="groom.set(read($event))"
-          />
-        </label>
-      </div>
-      <label class="vw-field">
-        Wedding heading
-        <input
-          class="vw-input"
-          maxlength="40"
-          [value]="heading()"
-          (input)="heading.set(read($event))"
-        />
-      </label>
-      <label class="vw-field">
-        Welcome message
-        <textarea
-          class="vw-input"
-          rows="3"
-          maxlength="300"
-          [value]="welcome()"
-          (input)="welcome.set(read($event))"
-        ></textarea>
-      </label>
-    </section>
-
-    <section class="vw-pane box options">
-      <div role="group" aria-labelledby="decoration-title">
-        <h2 id="decoration-title">Decoration</h2>
-        <div class="chips">
-          <button
-            class="vw-tab"
-            type="button"
-            [attr.aria-pressed]="decoration() === 'arch'"
-            (click)="decoration.set('arch')"
-          >
-            Photo arch
-          </button>
-          <button
-            class="vw-tab"
-            type="button"
-            [attr.aria-pressed]="decoration() === 'plain'"
-            (click)="decoration.set('plain')"
-          >
-            Plain
-          </button>
-        </div>
-      </div>
-      <div role="group" aria-labelledby="language-title">
-        <h2 id="language-title">Language</h2>
-        <div class="chips">
-          <button
-            class="vw-tab"
-            type="button"
-            [attr.aria-pressed]="language() === 'ms'"
-            (click)="language.set('ms')"
-          >
-            Bahasa Melayu
-          </button>
-          <button
-            class="vw-tab"
-            type="button"
-            [attr.aria-pressed]="language() === 'en'"
-            (click)="language.set('en')"
-          >
-            English
-          </button>
-        </div>
-        <p class="vw-hint">Guests can still switch language on their own phone.</p>
-      </div>
-    </section>
   </div>
-
-  <section class="vw-pane narrow preview-pane" aria-label="Live preview">
-    <div class="row vw-hint">
-      <span>Live preview · mobile</span>
-      <span>Theme: {{ themeName() }}</span>
-    </div>
-    <div class="phone" [attr.data-wedding-theme]="theme()" [attr.lang]="language()">
-      @if (decoration() === 'arch') {
-        <div class="arch">
-          <img src="/images/vowed/venue.webp" alt="Sample couple cover photo" />
-        </div>
-      }
-      <div class="preview-heading">{{ heading() }}</div>
-      <div class="vw-serif preview-names">{{ bride() }}<br /><span>&amp;</span> {{ groom() }}</div>
-      <div class="vw-serif preview-welcome">{{ welcome() }}</div>
-      <div class="preview-when">
-        {{ previewDate() }} ·
-        {{ event.venueName }}
-      </div>
-      <div class="preview-cta">{{ callToAction() }}</div>
-    </div>
-    <p class="vw-hint center">Changes here are not saved yet.</p>
-  </section>
-</div>
+}

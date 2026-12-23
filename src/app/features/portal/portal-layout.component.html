@@ -37,7 +37,7 @@
         }
       </ul>
 
-      @if (eventPages.length) {
+      @if (selectedEvent(); as event) {
         <span class="nav-group-label" id="event-pages-label">Event pages</span>
         <ul aria-labelledby="event-pages-label">
           @for (page of eventPages; track page.path) {
@@ -55,8 +55,8 @@
         </ul>
         <a class="selected-event" routerLink="events">
           <span class="selected-event-label">Selected event</span>
-          <span class="vw-serif selected-event-names">{{ eventNames }}</span>
-          <span class="selected-event-date">{{ eventDate | date: 'd MMMM y' }}</span>
+          <span class="vw-serif selected-event-names">{{ eventTitle(event) }}</span>
+          <span class="selected-event-date">{{ event.eventDate | date: 'd MMMM y' }}</span>
         </a>
       }
     </nav>
@@ -86,10 +86,9 @@
   <div class="portal-body">
     <header class="portal-topbar vw-chrome">
       <div class="portal-topbar-title">
-        @if (isCouplePortal) {
-          <strong>{{ eventNames }} · {{ eventDate | date: 'd MMM y' }}</strong>
-          <app-status-chip kind="live" label="Published" />
-          <app-sample-badge label="Sample data" />
+        @if (selectedEvent(); as event) {
+          <strong>{{ eventTitle(event) }} · {{ event.eventDate | date: 'd MMM y' }}</strong>
+          <app-status-chip [kind]="stages[event.stage].kind" [label]="stages[event.stage].label" />
         } @else {
           <strong>{{ title }}</strong>
           <span>Vowed by Dua Dara</span>
@@ -97,14 +96,16 @@
       </div>
       <div class="portal-topbar-actions">
         @if (isCouplePortal) {
-          <a class="vw-btn vw-btn--line" [routerLink]="['/e', event.slug]">
-            <app-icon name="external" />
-            View invitation
-          </a>
-          <a class="vw-btn vw-btn--primary" routerLink="invitation">
-            <app-icon name="share" />
-            Share invitation
-          </a>
+          @if (selectedEvent()?.stage === 'published') {
+            <a class="vw-btn vw-btn--line" [routerLink]="['/e', selectedEvent()?.slug]">
+              <app-icon name="external" />
+              View invitation
+            </a>
+            <a class="vw-btn vw-btn--primary" routerLink="invitation">
+              <app-icon name="share" />
+              Share invitation
+            </a>
+          }
         } @else {
           <a class="vw-btn vw-btn--line" routerLink="/">
             View website

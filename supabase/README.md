@@ -278,6 +278,17 @@ Calling an Admin function without the Admin role returns `42501`. Other errors h
 - **Dates** follow Malaysian time. Uploads and retention count from the event date.
 - `aud_activity_log` records requests that an Admin creates, corrects, declines or cancels, and bookings, corrections, upgrades, extensions, date changes, publishing and cancellations. The table stays closed to the API. Admins read one event's entries with `list_event_history`, which returns the name of the person, the reason, and `changes` for a fixed list of fields.
 
+### Couples set up and publish an event
+
+The Couple pages use [`couple-event.service.ts`](../src/app/features/couple/couple-event.service.ts). There is no function for editing: couples update their own row in `mst_event`.
+
+- **They may change** `start_time`, `venue_name`, `venue_address`, `city`, `bride_name`, `groom_name`, `heading`, `welcome_message`, `theme`, `decoration`, `language`, `uploads_enabled` and `wishes_enabled`. Every other column returns `42501`, so the date, deadlines and package stay with the Admin.
+- **`heading` is the event title** on the invitation. `event_name` is the name on the booking, which only an Admin corrects.
+- **A theme outside the package,** or removing a detail that publishing needs, returns `23514`.
+- **An update of a cancelled, completed or foreign event changes no row** and returns no error. Select the row in the same call to notice it.
+- **Publishing cannot be undone.** Later edits keep the same link. No separate purchase check is needed, because `book_event` creates an event and its purchase together, and nobody can delete them.
+- **The QR code** holds only the invitation link and is made in the browser, so no other service sees the link. The app shows it when the package has `qr`. This is a display rule, because anyone can make a QR code of a link they have.
+
 ### Online payments
 
 The customer pays an approved booking through the `payment` function. The only provider is `mock_fpx`, a **simulated bank** that contacts nobody, moves no money and asks for no bank details. Its page is `/test-bank/:paymentId`.

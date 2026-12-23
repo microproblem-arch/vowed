@@ -69,6 +69,11 @@ const TEXT: Record<PaymentStatus, { title: string; body: string }> = {
         }
         <p>{{ text[payment.status].body }}</p>
         <p class="muted">{{ payment.eventName }} · {{ formatRm(payment.amountSen) }}</p>
+        @if (payment.status === 'succeeded') {
+          <div class="actions">
+            <a routerLink="/couple/events" class="vw-btn vw-btn--primary">Set up your event</a>
+          </div>
+        }
         @if (payment.status === 'started' || payment.status === 'pending') {
           <div class="actions">
             <button type="button" class="vw-btn vw-btn--primary" (click)="load()">

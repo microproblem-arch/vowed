@@ -14,6 +14,7 @@ const EVENT: GuestEvent = {
   venueAddress: 'Address',
   city: 'City',
   heading: '',
+  decoration: 'arch',
   welcomeMessage: 'Welcome',
   language: 'ms',
   theme: 'ivory',
