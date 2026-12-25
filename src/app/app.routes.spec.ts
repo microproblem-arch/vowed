@@ -19,11 +19,13 @@ import { SettingsService } from './features/settings/settings.service';
 
 describe('Vowed application routes', () => {
   let authState: WritableSignal<ReadyAuthState>;
+  let whatsappNumber: string | null;
   const signOut = vi.fn<() => Promise<boolean>>();
   let guestProblem: GuestProblem;
 
   beforeEach(() => {
     authState = signal<ReadyAuthState>({ status: 'signed-out' });
+    whatsappNumber = null;
     signOut.mockReset();
     guestProblem = 'event-unavailable';
     localStorage.clear();
@@ -96,7 +98,7 @@ describe('Vowed application routes', () => {
         },
         {
           provide: SettingsService,
-          useValue: { getWhatsappNumber: async () => ({ ok: true, value: null }) },
+          useValue: { getWhatsappNumber: async () => ({ ok: true, value: whatsappNumber }) },
         },
         {
           provide: PackageService,
@@ -115,6 +117,35 @@ describe('Vowed application routes', () => {
 
     expect(view?.querySelector('h1')?.textContent).toContain('in one album.');
     expect(view?.querySelector('a[href="/e/najwa-farhan"]')).toBeTruthy();
+  });
+
+  it('offers no enquiry link until an Admin has entered the WhatsApp number', async () => {
+    const harness = await RouterTestingHarness.create('/');
+    await harness.fixture.whenStable();
+    const view = harness.routeNativeElement;
+
+    expect(view?.querySelector('a[href^="https://wa.me/"]')).toBeNull();
+    expect(view?.querySelector('#packages button')?.hasAttribute('disabled')).toBe(true);
+    expect(view?.querySelector('#packages')?.textContent).toContain('not available at the moment');
+  });
+
+  it('links enquiries to the WhatsApp number, with a message in the chosen language', async () => {
+    whatsappNumber = '60100000000';
+    const harness = await RouterTestingHarness.create('/');
+    await harness.fixture.whenStable();
+    const view = harness.routeNativeElement;
+    const enquiry = () =>
+      new URL(view!.querySelector<HTMLAnchorElement>('#packages a[href^="https://wa.me/"]')!.href);
+
+    expect(enquiry().pathname).toBe('/60100000000');
+    expect(enquiry().searchParams.get('text')).toContain('I would like to ask about Vowed');
+    expect(view?.querySelector('footer a[href^="https://wa.me/"]')?.textContent).toContain(
+      '+60100000000',
+    );
+
+    view?.querySelector<HTMLButtonElement>('app-language-switch button[lang="ms"]')?.click();
+    await harness.fixture.whenStable();
+    expect(enquiry().searchParams.get('text')).toContain('saya ingin bertanya');
   });
 
   it('opens the public site in English and switches it to Bahasa Melayu', async () => {

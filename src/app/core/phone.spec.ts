@@ -1,4 +1,4 @@
-import { toPhoneDigits } from './phone';
+import { toPhoneDigits, whatsappUrl } from './phone';
 
 describe('toPhoneDigits', () => {
   it.each([
@@ -23,5 +23,14 @@ describe('toPhoneDigits', () => {
     '1'.repeat(16),
   ])('refuses "%s"', (text) => {
     expect(toPhoneDigits(text)).toBeNull();
+  });
+});
+
+describe('whatsappUrl', () => {
+  it('keeps every character of the message', () => {
+    const message = 'Aisyah & Danial #1?\nTotal: RM 100 + RM 20, 100%';
+    const url = new URL(whatsappUrl('60123456789', message));
+    expect(url.origin + url.pathname).toBe('https://wa.me/60123456789');
+    expect([...url.searchParams]).toEqual([['text', message]]);
   });
 });

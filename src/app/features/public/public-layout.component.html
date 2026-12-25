@@ -64,7 +64,11 @@
       </nav>
       <div class="footer-column">
         <b>{{ text().footer.contact }}</b>
-        <span>{{ text().footer.contactPending }}</span>
+        @if (contact(); as whatsapp) {
+          <a target="_blank" rel="noopener" [href]="whatsapp.url">{{ whatsapp.label }}</a>
+        } @else if (whatsappNumber() === null) {
+          <span>{{ text().footer.contactUnavailable }}</span>
+        }
         <a routerLink="/login">{{ text().nav.logIn }}</a>
       </div>
     </div>

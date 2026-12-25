@@ -106,15 +106,15 @@ export class OwnBookingService {
       : { ok: true, value: (data as AddonOptionRow[]).map(toAddonOption) };
   }
 
-  /** Sends a booking for an Admin to approve. */
-  async send(booking: NewBooking): Promise<OwnBookingResult<void>> {
-    const { error, status } = await this.client.rpc(
+  /** Sends a booking for an Admin to approve. Returns the ID of the saved booking. */
+  async send(booking: NewBooking): Promise<OwnBookingResult<string>> {
+    const { data, error, status } = await this.client.rpc(
       'submit_booking_request',
       bookingParameters(booking),
     );
     return error
       ? { ok: false, error: sendErrorKind(error, status) }
-      : { ok: true, value: undefined };
+      : { ok: true, value: data as string };
   }
 
   /** Stops an unpaid booking for good. */

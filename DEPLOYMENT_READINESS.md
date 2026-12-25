@@ -33,7 +33,7 @@ The app needs **no environment variables** in Cloudflare. The staging URL and pu
 
 In the new project, turn off preview deployments for other branches. A Pages project serves Angular routes after a refresh without extra settings.
 
-## Next release: manual payment and add-ons (not deployed)
+## Next release: manual payment, add-ons and WhatsApp (not deployed)
 
 Built and tested locally on the branch `vowed-manual-booking`. **Staging still has the simulated FPX bank.** Deploy only after approval, all parts from the same commit, because the old website cannot work with the new database:
 
@@ -41,6 +41,7 @@ Built and tested locally on the branch `vowed-manual-booking`. **Staging still h
 2. Deploy the website.
 3. Delete the old function: `npx supabase functions delete payment`.
 4. As an Admin, enter the WhatsApp number at **Settings**, and create the add-ons. The seed file never runs on staging.
+5. On a phone and a computer, open the WhatsApp links on the homepage and on a booking. Check that they reach the business account with the message filled in.
 
 An unpaid booking from before this release has no phone number. An Admin adds one with **Correct details**.
 

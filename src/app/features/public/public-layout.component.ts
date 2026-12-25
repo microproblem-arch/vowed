@@ -1,9 +1,11 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { LanguageService } from '../../core/i18n/language.service';
 import { coupleNames } from '../../core/models/wedding-event.model';
+import { formatPhone, whatsappUrl } from '../../core/phone';
 import { EventCatalogService } from '../../core/services/event-catalog.service';
 import { LanguageSwitchComponent } from '../../shared/ui/language-switch.component';
+import { injectWhatsappNumber } from '../settings/whatsapp-number';
 import { injectPublicText } from './public-text';
 
 @Component({
@@ -15,6 +17,16 @@ import { injectPublicText } from './public-text';
 export class PublicLayoutComponent {
   protected readonly language = inject(LanguageService);
   protected readonly text = injectPublicText();
+  protected readonly whatsappNumber = injectWhatsappNumber();
+  protected readonly contact = computed(() => {
+    const number = this.whatsappNumber();
+    return number
+      ? {
+          label: `WhatsApp ${formatPhone(number)}`,
+          url: whatsappUrl(number, this.text().packages.whatsappMessage),
+        }
+      : null;
+  });
   protected readonly menuOpen = signal(false);
   protected readonly demoEvent = inject(EventCatalogService).events[0];
   protected readonly demoNames = coupleNames(this.demoEvent);

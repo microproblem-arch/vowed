@@ -15,7 +15,7 @@ Status labels used below:
 
 Snapshot from 25 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
 
-**Branch:** `vowed-manual-booking`, created from `staging`. It holds items 1 and 2 of [Stage 1](#development-roadmap): manual payment, booking totals and phone, add-ons, and the WhatsApp setting. Local only: not pushed, merged or deployed. `staging` includes the customer account changes from `vowed-customer-management`, which are deployed to staging but not merged into `dev`.
+**Branch:** `vowed-manual-booking`, created from `staging`. It holds items 1 to 3 of [Stage 1](#development-roadmap). Items 1 and 2, manual payment and add-ons, are approved and committed. Item 3, the WhatsApp links, awaits review. Local only: not pushed, merged or deployed. `staging` includes the customer account changes from `vowed-customer-management`, which are deployed to staging but not merged into `dev`.
 
 | Commit    | Contents                                                        |
 | --------- | --------------------------------------------------------------- |
@@ -32,13 +32,15 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Admin packages:** the package pages create, view, edit, activate and deactivate real packages. Tested manually and **approved**. On staging. It needed no migration.
 
-**Admin bookings:** Admins record, approve, correct, decline and cancel bookings, and confirm the full payment, which creates the event. The rules are in the [bookings section](supabase/README.md#bookings-and-events). The current version is local only, awaits review.
+**Admin bookings:** Admins record, approve, correct, decline and cancel bookings, and confirm the full payment, which creates the event. The rules are in the [bookings section](supabase/README.md#bookings-and-events). The current version is local only.
 
-**Add-ons and settings:** Admins manage add-ons at `/admin/addons` and the business WhatsApp number at `/admin/settings`. No page shows the number to customers yet. Local only, awaits review.
+**Add-ons and settings:** Admins manage add-ons at `/admin/addons` and the business WhatsApp number at `/admin/settings`. Local only.
+
+**WhatsApp:** the homepage, its footer and the customer's bookings open a chat with the business number, and the Admin booking page opens a chat with the customer. The rules are in the [settings section](supabase/README.md#business-settings). It needed no migration. Local only, awaits review.
 
 **Payments:** customers pay Dua Dara directly, and an Admin confirms it. The [payments section](supabase/README.md#payments) has the workflow. The simulated FPX bank is removed on this branch, and is still on staging.
 
-**Customer bookings:** customers send a booking for approval at `/couple/bookings/new`, with a package, add-ons, phone number and total, and can withdraw an unpaid one. The [bookings section](supabase/README.md#bookings-and-events) has the rules. The version with add-ons is local only, awaits review.
+**Customer bookings:** customers send a booking for approval at `/couple/bookings/new`, with a package, add-ons, phone number and total, and can withdraw an unpaid one. The [bookings section](supabase/README.md#bookings-and-events) has the rules. The version with add-ons is local only.
 
 **Admin events:** a list of paid events, and one page per event with its customer, purchases, storage and history. Admins correct details, move the date, extend, upgrade and cancel there. The rules are in the [bookings and events section](supabase/README.md#bookings-and-events). On staging, awaits review.
 
@@ -59,15 +61,16 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 | Customers integration suite                                                         | 20 of 20 passed   |
 | Media integration suite                                                             | 12 of 12 passed   |
 | Profiles integration suite                                                          | 5 of 5 passed     |
-| All Angular tests                                                                   | 416 of 416 passed |
+| All Angular tests                                                                   | 427 of 427 passed |
 | Production, staging and demo builds                                                 | Passed            |
 | Booking to event, with add-ons, a price change and a wrong amount, in headless Edge | Passed            |
 | Guest pages and couple albums in headless Edge                                      | Passed            |
+| WhatsApp links on the homepage and bookings, with a failed save, in headless Edge   | Passed            |
 | All migrations on an empty database                                                 | Passed            |
 
 **Next steps**
 
-1. Review this branch, then continue with item 3 of [Stage 1](#development-roadmap).
+1. Review the WhatsApp links, then continue with item 4 of [Stage 1](#development-roadmap).
 2. Do the [manual staging test](DEPLOYMENT_READINESS.md#manual-test) on real phones, and check the open Auth settings in the same file.
 3. Review the photo module, then test it on real phones with the list below.
 4. Build deleting media, retention and cleanup. The order and drafts are in the [migration sequence](supabase/DATABASE_DESIGN.md#migration-sequence). Ask before running `db reset`, because it erases local data.
@@ -86,7 +89,7 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 - [ ] **Payment reuse for cancelled events.** Review it with the client, above all when the new booking has a different total. Today the event records the new total, and any difference must be settled outside Vowed first, so recorded revenue can differ from the money received.
 - [ ] **Temporary publishing restriction.** Couples must not be able to publish in production until Stage 2 is done. Decided, not built: item 6 of [Stage 1](#development-roadmap).
-- [ ] **WhatsApp integration** with the number from **Settings**: item 3.
+- [ ] **WhatsApp integration** with the number from **Settings**: item 3 is built, awaiting review. Before launch, enter the client's number and test the links on real phones.
 - [ ] **No sale of unavailable features.** Customers must not be able to buy a package that advertises something that does not work yet. Item 4 covers videos. Album downloads are in every package but are only built in Stage 2, so decide how to describe them until then.
 - [ ] **Manual acceptance testing** of the complete workflow, on real phones too, before any deployment.
 
@@ -161,7 +164,7 @@ These form the current MVP planning baseline. Commercial constraints such as lim
 
 | ID    | Requirement                                                                                    | Status                                                                                                                                             |
 | ----- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR-01 | Public website, product introduction, demo and enquiries                                       | Partly implemented: homepage and guest demo; WhatsApp enquiry awaits the business number                                                           |
+| FR-01 | Public website, product introduction, demo and enquiries                                       | Partly implemented: homepage, guest demo and WhatsApp enquiry; the client's number is open                                                         |
 | FR-02 | Admin and Couple authentication and authorisation                                              | Implemented: sign-in, logout, role-based access, invitation activation (VOW-10). Recovery not yet built                                            |
 | FR-03 | Customer account creation and management                                                       | Implemented: backend (VOW-8), Admin interface (VOW-9), invitation status, resending, deactivation and deletion                                     |
 | FR-04 | Event creation, configuration and lifecycle management                                         | Implemented: booking, payment, Admin management, and setup and publishing by the couple                                                            |
@@ -317,9 +320,9 @@ Do not build these without explicit scope approval:
 
 **Stage 1: accept real bookings**
 
-1. Remove the FPX flow. Add booking totals, contact phone and manual payment confirmation. Built, awaiting review.
-2. Add-ons: Admin pages, choosing them in a booking, and agreed prices. Built, awaiting review.
-3. WhatsApp links on the homepage and on bookings.
+1. Remove the FPX flow. Add booking totals, contact phone and manual payment confirmation. Built.
+2. Add-ons: Admin pages, choosing them in a booking, and agreed prices. Built.
+3. WhatsApp links on the homepage and on bookings. Built, awaiting review.
 4. Real packages and add-ons on the homepage. Remove claims about videos and downloads, and stop offering videos in packages.
 5. Hide the sample dashboard and storage pages. Admins land on Bookings.
 6. Production: its own Supabase project and website, domain, account emails, stronger password rules, and publishing switched off.

@@ -55,16 +55,17 @@ export class DemoOwnBookingService implements OwnBookingApi {
   }
 
   /** Nobody approves it in the demo, because the Admin demo has its own bookings. */
-  async send(booking: NewBooking): Promise<OwnBookingResult<void>> {
+  async send(booking: NewBooking): Promise<OwnBookingResult<string>> {
     const packages = await this.listPackages();
     const chosen = packages.ok && packages.value.find((item) => item.id === booking.packageId);
     if (!chosen) {
       return failure('offer-changed');
     }
     const { eventName, eventDate, venueName, addons, totalSen } = booking;
+    const id = crypto.randomUUID();
     this.bookings = [
       {
-        id: crypto.randomUUID(),
+        id,
         eventName,
         eventDate,
         venueName,
@@ -76,7 +77,7 @@ export class DemoOwnBookingService implements OwnBookingApi {
       },
       ...this.bookings,
     ];
-    return { ok: true, value: undefined };
+    return { ok: true, value: id };
   }
 
   async withdraw(bookingId: string): Promise<OwnBookingResult<void>> {

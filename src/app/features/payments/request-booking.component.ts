@@ -154,7 +154,8 @@ export class RequestBookingComponent {
     this.sending.set(true);
     const result = await this.bookings.send(booking);
     if (result.ok) {
-      await this.router.navigateByUrl('/couple/bookings');
+      // That page reads the saved booking back before it offers WhatsApp.
+      await this.router.navigateByUrl('/couple/bookings', { info: result.value });
     } else {
       this.error.set(result.error);
       if (result.error === 'offer-changed') {

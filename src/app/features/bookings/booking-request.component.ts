@@ -15,6 +15,7 @@ import { BookingErrorComponent } from './booking-error.component';
 import { REQUEST_STATUS, loadError } from './booking-feedback';
 import { BookingPaymentComponent } from './booking-payment.component';
 import { BookingTotalComponent } from './booking-total.component';
+import { bookingWhatsappUrl } from './booking-whatsapp';
 import {
   type DetailsDraft,
   EMPTY_DETAILS,
@@ -55,6 +56,7 @@ const CLOSING: Record<ClosingTask, { title: string; button: string; notice: stri
 };
 
 const REASON_MAX_LENGTH = 300;
+const WHATSAPP_GREETING = 'Hello, this is Dua Dara about your Vowed booking.';
 
 /** One booking: approve it, correct it, decline or cancel it, or confirm its payment. */
 @Component({
@@ -177,7 +179,13 @@ const REASON_MAX_LENGTH = 300;
               <div>
                 <dt>WhatsApp number</dt>
                 <dd>
-                  {{ request.contactPhone ? formatPhone(request.contactPhone) : 'Not given' }}
+                  @if (request.contactPhone; as phone) {
+                    <a target="_blank" rel="noopener" [href]="whatsappUrl(phone, request)">{{
+                      formatPhone(phone)
+                    }}</a>
+                  } @else {
+                    Not given
+                  }
                 </dd>
               </div>
               <div>
@@ -315,7 +323,8 @@ const REASON_MAX_LENGTH = 300;
             <h2>Approve this booking</h2>
             <span class="muted small">
               Check that the date and add-ons are available, and that the details and total are
-              right. After approval, send the customer the payment instructions on WhatsApp.
+              right. After approval, select the customer’s WhatsApp number above to send the payment
+              instructions.
             </span>
             @if (error(); as failure) {
               <app-booking-error title="Not approved" [error]="failure" (reload)="load()" />
@@ -503,6 +512,10 @@ export class BookingRequestComponent {
   protected async reloadWith(notice: string): Promise<void> {
     await this.load();
     this.notice.set(notice);
+  }
+
+  protected whatsappUrl(phone: string, request: BookingRequest): string {
+    return bookingWhatsappUrl(phone, WHATSAPP_GREETING, request);
   }
 
   protected start(task: Task): void {

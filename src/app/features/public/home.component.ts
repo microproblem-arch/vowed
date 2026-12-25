@@ -1,9 +1,11 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { WeddingTheme, coupleNames } from '../../core/models/wedding-event.model';
+import { whatsappUrl } from '../../core/phone';
 import { EventCatalogService } from '../../core/services/event-catalog.service';
 import { IconComponent, IconName } from '../../shared/ui/icon.component';
 import { SampleBadgeComponent } from '../../shared/ui/sample-badge.component';
+import { injectWhatsappNumber } from '../settings/whatsapp-number';
 import { injectPublicText } from './public-text';
 
 const SAMPLE_PHOTOS = [
@@ -33,6 +35,11 @@ const FEATURE_ICONS: readonly IconName[] = [
 })
 export class HomeComponent {
   protected readonly text = injectPublicText();
+  protected readonly whatsappNumber = injectWhatsappNumber();
+  protected readonly enquiryUrl = computed(() => {
+    const number = this.whatsappNumber();
+    return number ? whatsappUrl(number, this.text().packages.whatsappMessage) : null;
+  });
   private readonly events = inject(EventCatalogService).events;
   protected readonly sampleEvent = this.events[0];
   protected readonly sampleCoupleNames = coupleNames(this.sampleEvent);

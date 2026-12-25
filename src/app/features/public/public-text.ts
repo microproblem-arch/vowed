@@ -4,7 +4,7 @@ import { Language, LanguageService } from '../../core/i18n/language.service';
 /**
  * Public website text in English and Bahasa Melayu. `PublicText` is derived from the English
  * dictionary, so the compiler rejects a Malay dictionary with a missing or extra entry.
- * Prices, capacities and contact details are open business decisions and stay as placeholders.
+ * Prices and capacities are open business decisions and stay as placeholders.
  */
 const EN = {
   nav: {
@@ -93,7 +93,9 @@ const EN = {
     title: 'Tailored to your wedding',
     body: 'Tell us your date and how many guests you expect. We’ll recommend a package for each event, whether a nikah, sanding or tandang, each with its own guest capacity.',
     whatsapp: 'Enquire on WhatsApp',
-    whatsappPending: 'Our WhatsApp number will be published here soon.',
+    whatsappMessage: 'Hello Dua Dara, I would like to ask about Vowed for our wedding.',
+    whatsappUnavailable:
+      'Our WhatsApp contact is not available at the moment. Please check back soon.',
     capacity: 'Guest capacity',
     photos: 'Photos per guest',
     toBeConfirmed: 'To be confirmed',
@@ -142,7 +144,7 @@ const EN = {
       },
       {
         question: 'How do we get support?',
-        answer: 'Contact Dua Dara. Our contact details will be published here soon.',
+        answer: 'Contact Dua Dara. Our contact details are at the bottom of this page.',
       },
     ],
   },
@@ -157,7 +159,7 @@ const EN = {
     tagline: 'Wedding guest photography and digital memories, by Dua Dara.',
     explore: 'Explore',
     contact: 'Contact',
-    contactPending: 'Contact details coming soon',
+    contactUnavailable: 'Not available at the moment',
     demo: 'Wedding demo',
     navLabel: 'Footer navigation',
   },
@@ -260,7 +262,10 @@ const MS: PublicText = {
     title: 'Disesuaikan untuk majlis anda',
     body: 'Beritahu kami tarikh dan anggaran bilangan tetamu. Kami akan mencadangkan pakej untuk setiap majlis, sama ada nikah, sanding atau tandang, masing-masing dengan had tetamu tersendiri.',
     whatsapp: 'Tanya melalui WhatsApp',
-    whatsappPending: 'Nombor WhatsApp kami akan dipaparkan di sini tidak lama lagi.',
+    whatsappMessage:
+      'Hai Dua Dara, saya ingin bertanya tentang Vowed untuk majlis perkahwinan kami.',
+    whatsappUnavailable:
+      'WhatsApp kami tidak tersedia buat masa ini. Sila semak semula tidak lama lagi.',
     capacity: 'Had tetamu',
     photos: 'Gambar setiap tetamu',
     toBeConfirmed: 'Akan disahkan',
@@ -309,7 +314,7 @@ const MS: PublicText = {
       },
       {
         question: 'Bagaimana untuk mendapatkan bantuan?',
-        answer: 'Hubungi Dua Dara. Butiran hubungan kami akan dipaparkan di sini tidak lama lagi.',
+        answer: 'Hubungi Dua Dara. Butiran hubungan kami ada di bahagian bawah halaman ini.',
       },
     ],
   },
@@ -324,7 +329,7 @@ const MS: PublicText = {
     tagline: 'Fotografi tetamu dan kenangan digital perkahwinan, oleh Dua Dara.',
     explore: 'Teroka',
     contact: 'Hubungi',
-    contactPending: 'Butiran hubungan akan datang',
+    contactUnavailable: 'Tidak tersedia buat masa ini',
     demo: 'Demo majlis',
     navLabel: 'Navigasi kaki halaman',
   },

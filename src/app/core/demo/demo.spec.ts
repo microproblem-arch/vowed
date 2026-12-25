@@ -88,9 +88,12 @@ describe('client demo build', () => {
       addons: lines,
       totalSen: chosen!.priceSen + 45000,
     });
-    expect(sent.ok).toBe(true);
     const listed = await bookings.listBookings();
-    expect(listed.ok && listed.value[0]).toMatchObject({ status: 'submitted', addons: lines });
+    expect(listed.ok && listed.value[0]).toMatchObject({
+      id: sent.ok && sent.value,
+      status: 'submitted',
+      addons: lines,
+    });
   });
 
   it('takes a sample booking from request to paid event', async () => {

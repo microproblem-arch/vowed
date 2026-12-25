@@ -1,8 +1,5 @@
 import { Routes } from '@angular/router';
 import { PORTAL_PATH_BY_ROLE } from './core/auth/portal-role';
-import { HomeComponent } from './features/public/home.component';
-import { NotFoundComponent } from './features/public/not-found.component';
-import { PublicLayoutComponent } from './features/public/public-layout.component';
 
 export const routes: Routes = [
   {
@@ -35,10 +32,22 @@ export const routes: Routes = [
   },
   {
     path: '',
-    component: PublicLayoutComponent,
+    loadComponent: () =>
+      import('./features/public/public-layout.component').then((m) => m.PublicLayoutComponent),
     children: [
-      { path: '', pathMatch: 'full', component: HomeComponent, title: 'Vowed | Wedding memories' },
-      { path: '**', component: NotFoundComponent, title: 'Vowed | Page not found' },
+      {
+        path: '',
+        pathMatch: 'full',
+        title: 'Vowed | Wedding memories',
+        loadComponent: () =>
+          import('./features/public/home.component').then((m) => m.HomeComponent),
+      },
+      {
+        path: '**',
+        title: 'Vowed | Page not found',
+        loadComponent: () =>
+          import('./features/public/not-found.component').then((m) => m.NotFoundComponent),
+      },
     ],
   },
 ];

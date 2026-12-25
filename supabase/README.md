@@ -242,6 +242,8 @@ A booking keeps its own copy of the name and price in `trn_booking_addon`, so ch
 
 `cfg_business_setting` has one row. `whatsapp_number` is the number that customers contact, as digits with the country code, such as `60123456789`. Admins change it at `/admin/settings`, and every change is recorded. Everyone can read it with `rpc('get_whatsapp_number')`, which returns `null` until it is set. Never put the number in code or in a migration.
 
+The homepage, its footer and the customer's bookings link to a WhatsApp chat with this number, with a message filled in. Without a number, or when it cannot be read, they show no link and everything else keeps working. Vowed never sends a message itself: the person presses send in WhatsApp.
+
 ```bash
 node --test supabase/tests/settings.integration.test.mjs
 ```
@@ -322,10 +324,12 @@ The Couple pages use [`couple-event.service.ts`](../src/app/features/couple/coup
 
 Customers pay Dua Dara directly, outside Vowed. The approved workflow:
 
-1. The customer sends a booking, or an Admin records one. Admins see it at once, whether or not the customer also writes on WhatsApp.
+1. The customer sends a booking, or an Admin records one. Admins see it at once, whether or not the customer also writes on WhatsApp. The app offers WhatsApp only for a booking that it has read back from the database.
 2. An Admin checks that the date and add-ons are available, corrects the booking if needed, and approves it.
-3. The Admin sends the payment instructions on WhatsApp.
+3. The Admin sends the payment instructions on WhatsApp. The customer's number on the booking opens the chat, in whichever WhatsApp account that device uses, so use a device with the business account.
 4. When the full amount has arrived, the Admin enters the amount, reference and date. `confirm_booking_payment` records the payment with the Admin's identity, and creates the draft event.
+
+**A WhatsApp message proves nothing.** The sender can change its text. Check details and totals on the booking, and money in the bank account.
 
 Nobody else can confirm a payment, and no event exists without one. Two Admins who confirm at the same moment create one event.
 

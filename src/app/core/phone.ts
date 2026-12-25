@@ -24,3 +24,7 @@ export function toPhoneDigits(text: string): string | null {
 }
 
 export const formatPhone = (digits: string): string => `+${digits}`;
+
+/** Opens a WhatsApp chat with the number, with a message that the sender can still change. */
+export const whatsappUrl = (digits: string, message: string): string =>
+  `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;

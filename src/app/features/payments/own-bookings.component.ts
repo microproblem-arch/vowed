@@ -1,10 +1,12 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { StatusChipComponent } from '../../shared/ui/status-chip.component';
 import { REQUEST_STATUS } from '../bookings/booking-feedback';
 import { BookingTotalComponent } from '../bookings/booking-total.component';
+import { bookingWhatsappUrl } from '../bookings/booking-whatsapp';
 import { COUPLE_PAGE_STYLES } from '../couple/couple-page.styles';
+import { injectWhatsappNumber } from '../settings/whatsapp-number';
 import {
   OWN_BOOKING_ERROR_MESSAGES,
   OwnBookingService,
@@ -16,6 +18,8 @@ type PageState =
   | { status: 'loading' }
   | { status: 'error'; error: OwnBookingErrorKind }
   | { status: 'ready'; bookings: OwnBooking[] };
+
+const WHATSAPP_GREETING = 'Hello Dua Dara, this is about my Vowed booking.';
 
 /** The customer's bookings, with what each costs. Unpaid ones can be withdrawn. */
 @Component({
@@ -30,6 +34,19 @@ type PageState =
       </div>
       <a routerLink="/couple/bookings/new" class="vw-btn vw-btn--primary">New booking</a>
     </div>
+    @if (sentId()) {
+      <div class="vw-pane note sent" role="status">
+        <p>
+          <b>Your booking is saved.</b> Dua Dara can see it and will check it. You do not need to do
+          anything else now.
+        </p>
+        @if (sentBookingUrl(); as url) {
+          <a class="vw-btn vw-btn--primary start" target="_blank" rel="noopener" [href]="url">
+            Continue on WhatsApp
+          </a>
+        }
+      </div>
+    }
     @if (actionError(); as error) {
       <p class="vw-pane note" role="alert">{{ messages[error] }}</p>
     }
@@ -71,6 +88,11 @@ type PageState =
                 <b>Approved.</b> Dua Dara sends you the payment instructions on WhatsApp. Your event
                 is created when they confirm your full payment.
               </p>
+            }
+            @if (whatsappUrl(item); as url) {
+              <a class="vw-btn vw-btn--line start" target="_blank" rel="noopener" [href]="url">
+                Ask about this booking on WhatsApp
+              </a>
             }
             @if (withdrawingId() === item.id) {
               <div class="row withdraw" role="group" aria-label="Withdraw this booking">
@@ -129,6 +151,12 @@ type PageState =
         padding: 20px;
       }
 
+      .sent {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
       .withdraw {
         flex-wrap: wrap;
       }
@@ -155,8 +183,20 @@ type PageState =
 })
 export class OwnBookingsComponent {
   private readonly bookings = inject(OwnBookingService);
+  private readonly whatsappNumber = injectWhatsappNumber();
 
   protected readonly state = signal<PageState>({ status: 'loading' });
+  /** The booking that was just sent. The booking form passes its ID with the navigation. */
+  protected readonly sentId = signal(
+    inject(Router).currentNavigation()?.extras.info as string | undefined,
+  );
+  /** Only for a booking that was read back, so nobody is sent to WhatsApp with an unsaved one. */
+  protected readonly sentBookingUrl = computed(() => {
+    const current = this.state();
+    const sent =
+      current.status === 'ready' && current.bookings.find((item) => item.id === this.sentId());
+    return sent ? this.whatsappUrl(sent) : null;
+  });
   /** A withdrawal is being sent. */
   protected readonly busy = signal(false);
   /** The booking whose withdrawal waits for a second click. */
@@ -183,6 +223,12 @@ export class OwnBookingsComponent {
     );
   }
 
+  /** Null when there is no number, so the page still works without WhatsApp. */
+  protected whatsappUrl(item: OwnBooking): string | null {
+    const number = this.whatsappNumber();
+    return number ? bookingWhatsappUrl(number, WHATSAPP_GREETING, item) : null;
+  }
+
   protected canWithdraw({ status }: OwnBooking): boolean {
     return status === 'submitted' || status === 'approved';
   }
@@ -192,6 +238,7 @@ export class OwnBookingsComponent {
       return;
     }
     this.actionError.set(null);
+    this.sentId.set(undefined);
     this.busy.set(true);
     const result = await this.bookings.withdraw(item.id);
     if (!result.ok) {

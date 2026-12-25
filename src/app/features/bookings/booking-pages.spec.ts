@@ -262,6 +262,22 @@ describe('Admin booking pages', () => {
     ]);
   });
 
+  it('links the customer’s number to WhatsApp, when there is one', async () => {
+    const link = (page: { view: () => HTMLElement }) =>
+      page.view().querySelector<HTMLAnchorElement>('a[href^="https://wa.me/"]');
+    const url = new URL(link(await open('/admin/bookings/r1'))!.href);
+    expect(url.pathname).toBe('/60123456789');
+    expect(url.searchParams.get('text')).toContain('Event: Sanding');
+    expect(url.searchParams.get('text')).toContain('Total: RM 119');
+  });
+
+  it('shows no WhatsApp link for an older booking without a number', async () => {
+    bookings.getRequest.mockResolvedValue(ok({ ...request, contactPhone: null }));
+    const page = await open('/admin/bookings/r1');
+    expect(page.view().querySelector('a[href^="https://wa.me/"]')).toBeNull();
+    expect(page.text()).toContain('Not given');
+  });
+
   it('approves a booking before its payment can be confirmed', async () => {
     bookings.getRequest.mockResolvedValue(ok({ ...request, status: 'submitted' }));
     bookings.approveRequest.mockResolvedValue(ok(undefined));

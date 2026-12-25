@@ -143,10 +143,18 @@
       <div class="vw-eyebrow">{{ text().packages.eyebrow }}</div>
       <h2 id="packages-title" class="vw-serif">{{ text().packages.title }}</h2>
       <p>{{ text().packages.body }}</p>
-      <button type="button" class="vw-btn vw-btn--primary vw-btn--lg" disabled>
-        {{ text().packages.whatsapp }}
-      </button>
-      <span class="vw-hint">{{ text().packages.whatsappPending }}</span>
+      @if (enquiryUrl(); as url) {
+        <a class="vw-btn vw-btn--primary vw-btn--lg" target="_blank" rel="noopener" [href]="url">
+          {{ text().packages.whatsapp }}
+        </a>
+      } @else {
+        <button type="button" class="vw-btn vw-btn--primary vw-btn--lg" disabled>
+          {{ text().packages.whatsapp }}
+        </button>
+        @if (whatsappNumber() === null) {
+          <span class="vw-hint">{{ text().packages.whatsappUnavailable }}</span>
+        }
+      }
     </div>
     <div class="packages-facts">
       <div class="vw-card fact">

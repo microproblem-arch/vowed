@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
+import { SettingsService } from '../settings/settings.service';
 import { OwnBookingsComponent } from './own-bookings.component';
 import { OwnBookingService, type OwnBooking } from './own-booking.service';
 import { RequestBookingComponent } from './request-booking.component';
@@ -30,8 +31,11 @@ describe('Customer booking pages', () => {
     withdraw: vi.fn<OwnBookingService['withdraw']>(),
   };
 
+  const getWhatsappNumber = vi.fn<SettingsService['getWhatsappNumber']>();
+
   beforeEach(() => {
     Object.values(payments).forEach((method) => method.mockReset());
+    getWhatsappNumber.mockReset().mockResolvedValue(ok('60100000000'));
     payments.listBookings.mockResolvedValue(ok([booking]));
     payments.listAddons.mockResolvedValue(
       ok([
@@ -58,6 +62,7 @@ describe('Customer booking pages', () => {
           { path: 'couple/bookings/new', component: RequestBookingComponent },
         ]),
         { provide: OwnBookingService, useValue: payments },
+        { provide: SettingsService, useValue: { getWhatsappNumber } },
       ],
     });
   });
@@ -72,6 +77,9 @@ describe('Customer booking pages', () => {
       view,
       button,
       text: () => view().textContent ?? '',
+      whatsappLinks: () => [
+        ...view().querySelectorAll<HTMLAnchorElement>('a[href^="https://wa.me/"]'),
+      ],
       async fill(name: string, value: string) {
         const field = view().querySelector<HTMLInputElement>(`[name="${name}"]`)!;
         field.value = value;
@@ -126,7 +134,7 @@ describe('Customer booking pages', () => {
   };
 
   it('sends a booking with its package, add-ons and total', async () => {
-    payments.send.mockResolvedValue(ok(undefined));
+    payments.send.mockResolvedValue(ok('r1'));
     const page = await fillBooking();
     expect(page.view().querySelector('app-booking-total .total')?.textContent).toContain('RM 119');
     await page.click('Send booking');
@@ -134,11 +142,62 @@ describe('Customer booking pages', () => {
     expect(TestBed.inject(Router).url).toBe('/couple/bookings');
   });
 
+  it('offers WhatsApp with the booking details once the booking is saved', async () => {
+    payments.send.mockResolvedValue(ok('r1'));
+    const page = await fillBooking();
+    expect(page.whatsappLinks()).toEqual([]);
+    await page.click('Send booking');
+    expect(page.text()).toContain('Your booking is saved.');
+    const [link] = page.whatsappLinks();
+    expect(link.textContent?.trim()).toBe('Continue on WhatsApp');
+    expect(new URL(link.href).pathname).toBe('/60100000000');
+    expect(new URL(link.href).searchParams.get('text')).toBe(
+      'Hello Dua Dara, this is about my Vowed booking.\nEvent: Sanding\nDate: 12 September 2090\n' +
+        'Venue: Dewan Seri\nTotal: RM 119',
+    );
+  });
+
+  it('says that the booking is saved, without WhatsApp, when it cannot be read back', async () => {
+    payments.send.mockResolvedValue(ok('r1'));
+    payments.listBookings.mockResolvedValue({ ok: false, error: 'unavailable' });
+    const page = await fillBooking();
+    await page.click('Send booking');
+    expect(page.text()).toContain('Your booking is saved.');
+    expect(page.whatsappLinks()).toEqual([]);
+    payments.listBookings.mockResolvedValue(ok([booking]));
+    await page.click('Try again');
+    expect(page.whatsappLinks()[0].textContent?.trim()).toBe('Continue on WhatsApp');
+  });
+
+  it.each([
+    ['no number is set', ok(null)],
+    ['the number cannot be read', { ok: false as const, error: 'unavailable' as const }],
+  ])('shows bookings without WhatsApp links when %s', async (_, number) => {
+    getWhatsappNumber.mockResolvedValue(number);
+    const page = await open('/couple/bookings');
+    expect(page.text()).toContain('Sanding');
+    expect(page.whatsappLinks()).toEqual([]);
+  });
+
+  it('links each booking to WhatsApp, and claims nothing was just saved', async () => {
+    payments.listBookings.mockResolvedValue(
+      ok([booking, { ...booking, id: 'r2', eventName: 'Nikah' }]),
+    );
+    const page = await open('/couple/bookings');
+    const messages = page
+      .whatsappLinks()
+      .map((link) => new URL(link.href).searchParams.get('text')?.split('\n')[1]);
+    expect(messages).toEqual(['Event: Sanding', 'Event: Nikah']);
+    expect(page.text()).not.toContain('Your booking is saved.');
+  });
+
   it('keeps the form when sending fails', async () => {
     payments.send.mockResolvedValue({ ok: false, error: 'duplicate' });
     const page = await fillBooking();
     await page.click('Send booking');
     expect(page.text()).toContain('You already have an unpaid booking');
+    expect(page.whatsappLinks()).toEqual([]);
+    expect(TestBed.inject(Router).url).toBe('/couple/bookings/new');
     expect(page.view().querySelector<HTMLInputElement>('[name="venueName"]')?.value).toBe(
       'Dewan Seri',
     );

@@ -26,6 +26,22 @@ describe('OwnBookingService', () => {
       }),
     );
 
+  const booking = {
+    eventName: 'Sanding',
+    eventDate: '2090-09-12',
+    venueName: 'Dewan',
+    expectedAttendance: 300,
+    contactPhone: '60123456789',
+    packageId: 'p1',
+    addons: [{ addonId: 'a1', name: 'Printed QR', unitPriceSen: 200, quantity: 5, totalSen: 1000 }],
+    totalSen: 8900,
+  };
+
+  it('returns the ID of the saved booking', async () => {
+    respond(200, 'r1');
+    expect(await service.send(booking)).toEqual({ ok: true, value: 'r1' });
+  });
+
   it.each([
     [409, { code: '23505' }, 'duplicate'],
     [403, { code: '42501' }, 'not-accepted'],
@@ -35,18 +51,6 @@ describe('OwnBookingService', () => {
     [409, { code: 'PT409', details: 'CUSTOMER_DEACTIVATED' }, 'deactivated'],
   ])('maps a refused booking with HTTP %s and %j to %s', async (status, body, error) => {
     respond(status, body);
-    const booking = {
-      eventName: 'Sanding',
-      eventDate: '2090-09-12',
-      venueName: 'Dewan',
-      expectedAttendance: 300,
-      contactPhone: '60123456789',
-      packageId: 'p1',
-      addons: [
-        { addonId: 'a1', name: 'Printed QR', unitPriceSen: 200, quantity: 5, totalSen: 1000 },
-      ],
-      totalSen: 8900,
-    };
     expect(await service.send(booking)).toEqual({ ok: false, error });
     const [url, init] = fetch.mock.calls[0];
     expect(new URL(String(url)).pathname).toBe('/rest/v1/rpc/submit_booking_request');
