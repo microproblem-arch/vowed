@@ -74,7 +74,7 @@ type PageState =
                 <th scope="col">Event</th>
                 <th scope="col">Wedding date</th>
                 <th scope="col">Package</th>
-                <th scope="col">Agreed price</th>
+                <th scope="col">Total</th>
                 <th scope="col">Status</th>
                 <th scope="col"><span class="vw-visually-hidden">Actions</span></th>
               </tr>
@@ -87,7 +87,7 @@ type PageState =
                   </td>
                   <td>{{ item.eventDate | date: 'd MMM y' }}</td>
                   <td>{{ item.agreedPackage?.contents?.name ?? 'Not chosen' }}</td>
-                  <td>{{ item.agreedPackage ? formatRm(item.agreedPackage.priceSen) : '–' }}</td>
+                  <td>{{ item.totalSen === null ? '–' : formatRm(item.totalSen) }}</td>
                   <td class="status-cell">
                     <app-status-chip
                       [kind]="requestChips[item.status].kind"

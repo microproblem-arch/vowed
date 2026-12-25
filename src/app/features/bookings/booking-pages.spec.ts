@@ -3,6 +3,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
 import { todayInMalaysia } from '../../core/business-date';
+import { AddonService, type Addon } from '../addons/addon.service';
 import { CustomerService } from '../customers/customer.service';
 import { PackageService, type Package } from '../packages/package.service';
 import { BookingListComponent } from './booking-list.component';
@@ -40,7 +41,28 @@ const request: BookingRequest = {
   eventId: null,
   agreedPackage: { priceSen: 7900, contents },
   closingReason: null,
-  hasPaymentToReview: false,
+  contactPhone: '60123456789',
+  addons: [
+    { addonId: 'a1', name: 'Printed QR code', unitPriceSen: 200, quantity: 20, totalSen: 4000 },
+  ],
+  totalSen: 11900,
+  version: 'v1',
+};
+const printedQr: Addon = {
+  id: 'a1',
+  name: 'Printed QR code',
+  description: '',
+  unitPriceSen: 200,
+  maxQuantity: 50,
+  status: 'active',
+};
+const booth: Addon = {
+  id: 'a2',
+  name: 'Ice cream booth',
+  description: '',
+  unitPriceSen: 45000,
+  maxQuantity: 1,
+  status: 'active',
 };
 const cancelledEvent: CustomerEvent = {
   id: 'e1',
@@ -64,13 +86,13 @@ describe('Admin booking pages', () => {
     changePackage: vi.fn<BookingService['changePackage']>(),
     closeRequest: vi.fn<BookingService['closeRequest']>(),
     approveRequest: vi.fn<BookingService['approveRequest']>(),
-    resolvePayment: vi.fn<BookingService['resolvePayment']>(),
-    listPayments: vi.fn<BookingService['listPayments']>(),
+    correctAddons: vi.fn<BookingService['correctAddons']>(),
     confirmPayment: vi.fn<BookingService['confirmPayment']>(),
     listCustomerEvents: vi.fn<BookingService['listCustomerEvents']>(),
   };
   let customerIsActive: boolean;
   const listPackages = vi.fn<PackageService['listPackages']>();
+  const listAddons = vi.fn<AddonService['listAddons']>();
 
   beforeEach(() => {
     customerIsActive = true;
@@ -78,7 +100,7 @@ describe('Admin booking pages', () => {
     bookings.listRequests.mockResolvedValue(ok({ requests: [request], hasNextPage: false }));
     bookings.getRequest.mockResolvedValue(ok(request));
     bookings.listCustomerEvents.mockResolvedValue(ok([]));
-    bookings.listPayments.mockResolvedValue(ok([]));
+    listAddons.mockReset().mockResolvedValue(ok([booth, printedQr]));
     const retired = { ...contents, id: 'p2', name: 'Retired', status: 'inactive' as const };
     listPackages.mockReset().mockResolvedValue(ok([contents, retired]));
     TestBed.configureTestingModule({
@@ -94,6 +116,7 @@ describe('Admin booking pages', () => {
           provide: PackageService,
           useValue: { listPackages },
         },
+        { provide: AddonService, useValue: { listAddons } },
         {
           provide: CustomerService,
           useValue: {
@@ -138,12 +161,12 @@ describe('Admin booking pages', () => {
     };
   }
 
-  it('lists unpaid bookings first, with the agreed price', async () => {
+  it('lists unpaid bookings first, with the total', async () => {
     const page = await open('/admin/bookings');
 
     expect(bookings.listRequests).toHaveBeenCalledWith({ status: 'open' }, 0);
     expect(page.view().querySelector('tbody')?.textContent).toContain('Sofea Aziz');
-    expect(page.view().querySelector('tbody')?.textContent).toContain('RM 79');
+    expect(page.view().querySelector('tbody')?.textContent).toContain('RM 119');
     await page.click('All');
     expect(bookings.listRequests).toHaveBeenLastCalledWith({ status: undefined }, 0);
   });
@@ -160,14 +183,35 @@ describe('Admin booking pages', () => {
     await page.fill('eventDate', '2090-09-12');
     await page.fill('venueName', 'Dewan Seri');
     await page.fill('expectedAttendance', '300');
+    await page.fill('contactPhone', '012-345 6789');
     await page.pick('input[type="radio"]');
+    await page.pick('app-addon-choice input[type="checkbox"]');
+    await page.fill('quantity-a1', '51');
+    expect(page.text()).toContain('Enter a whole number from 0 to 50.');
+    await page.submit();
+    expect(bookings.createRequest).not.toHaveBeenCalled();
+    await page.fill('quantity-a1', '20');
+    expect(page.view().querySelector('app-booking-total .total')?.textContent).toContain('RM 589');
     await page.submit();
 
-    expect(bookings.createRequest).toHaveBeenCalledExactlyOnceWith('c1', 'p1', {
+    expect(bookings.createRequest).toHaveBeenCalledExactlyOnceWith('c1', {
       eventName: 'Sanding',
       eventDate: '2090-09-12',
       venueName: 'Dewan Seri',
       expectedAttendance: 300,
+      contactPhone: '60123456789',
+      packageId: 'p1',
+      addons: [
+        {
+          addonId: 'a2',
+          name: 'Ice cream booth',
+          unitPriceSen: 45000,
+          quantity: 1,
+          totalSen: 45000,
+        },
+        ...request.addons,
+      ],
+      totalSen: 58900,
     });
     expect(TestBed.inject(Router).url).toBe('/admin/bookings/r1');
   });
@@ -192,8 +236,30 @@ describe('Admin booking pages', () => {
       eventDate: '2090-09-12',
       venueName: 'Dewan Baru',
       expectedAttendance: 300,
+      contactPhone: '60123456789',
     });
     expect(page.text()).toContain('Wedding details corrected.');
+  });
+
+  it('corrects add-ons at the agreed price, also one that is no longer sold', async () => {
+    const dearer = { ...printedQr, unitPriceSen: 900, status: 'inactive' as const };
+    const retired = { ...booth, id: 'a3', name: 'Retired booth', status: 'inactive' as const };
+    listAddons.mockResolvedValue(ok([booth, dearer, retired]));
+    bookings.correctAddons.mockResolvedValue(ok(undefined));
+    const page = await open('/admin/bookings/r1');
+    await page.click('Correct add-ons');
+    expect(page.view().querySelector('app-booking-payment')).toBeNull();
+    expect(page.text()).not.toContain('Retired booth');
+    await page.fill('quantity-a1', '0');
+    await page.pick('app-addon-choice input[type="checkbox"]');
+    await page.fill('quantity-a1', '30');
+    await page.click('Save add-ons');
+
+    const lines = bookings.correctAddons.mock.calls[0][1];
+    expect(lines.map((line) => [line.addonId, line.unitPriceSen, line.quantity])).toEqual([
+      ['a2', 45000, 1],
+      ['a1', 200, 30],
+    ]);
   });
 
   it('approves a booking before its payment can be confirmed', async () => {
@@ -203,37 +269,42 @@ describe('Admin booking pages', () => {
     expect(page.view().querySelector('app-booking-payment')).toBeNull();
     bookings.getRequest.mockResolvedValue(ok(request));
     await page.click('Approve booking');
-    expect(bookings.approveRequest).toHaveBeenCalledExactlyOnceWith('r1', request.agreedPackage);
+    expect(bookings.approveRequest).toHaveBeenCalledExactlyOnceWith({
+      ...request,
+      status: 'submitted',
+    });
     expect(page.view().querySelector('app-booking-payment')).not.toBeNull();
   });
 
   it('cannot approve a booking without a package', async () => {
-    const undecided = { ...request, status: 'submitted' as const, agreedPackage: null };
+    const undecided = {
+      ...request,
+      status: 'submitted' as const,
+      agreedPackage: null,
+      totalSen: null,
+    };
     bookings.getRequest.mockResolvedValue(ok(undecided));
     const page = await open('/admin/bookings/r1');
     expect(page.button('Approve booking')!.disabled).toBe(true);
   });
 
-  it('marks simulated payments and explains one that needs review', async () => {
-    const payment = {
-      id: 'pay1',
-      amountSen: 7900,
-      status: 'review' as const,
-      isSimulated: true,
-      reviewReason: 'AMOUNT_MISMATCH',
-      updatedAt: '2026-12-22T08:00:00Z',
-    };
-    bookings.listPayments.mockResolvedValue(ok([payment]));
-    const page = await open('/admin/bookings/r1');
-    expect(page.text()).toContain('Simulated');
-    expect(page.text()).toContain('another amount than the agreed price');
-
-    bookings.resolvePayment.mockResolvedValue(ok(undefined));
-    await page.click('Resolve payment');
-    await page.fill('reason', 'Checked with the bank');
-    await page.view().querySelector('textarea')!.form!.requestSubmit();
-    await vi.waitFor(() => expect(page.text()).toContain('Payment resolved.'));
-    expect(bookings.resolvePayment).toHaveBeenCalledWith('pay1', 'Checked with the bank');
+  it('keeps the form and shows the new prices when a price has changed', async () => {
+    bookings.createRequest.mockResolvedValue({ ok: false, error: 'price-changed' });
+    const page = await open('/admin/customers/c1/bookings/new');
+    await page.fill('eventName', 'Sanding');
+    await page.fill('eventDate', '2090-09-12');
+    await page.fill('venueName', 'Dewan Seri');
+    await page.fill('expectedAttendance', '300');
+    await page.fill('contactPhone', '0123456789');
+    await page.pick('input[type="radio"]');
+    await page.submit();
+    expect(page.text()).toContain('A price has changed.');
+    listPackages.mockResolvedValue(ok([{ ...contents, priceSen: 12900 }]));
+    await page.click('Reload');
+    expect(page.view().querySelector('app-booking-total .total')?.textContent).toContain('RM 129');
+    expect(page.view().querySelector<HTMLInputElement>('[name="venueName"]')?.value).toBe(
+      'Dewan Seri',
+    );
   });
 
   it('needs a reason to decline or cancel', async () => {
@@ -249,18 +320,19 @@ describe('Admin booking pages', () => {
     expect(bookings.closeRequest).toHaveBeenCalledWith('r1', 'decline', 'Date not available');
   });
 
-  it('confirms the agreed price once the Admin has verified the payment', async () => {
+  it('confirms the full total once the Admin has verified the payment', async () => {
     bookings.confirmPayment.mockResolvedValue(ok('e2'));
     const page = await open('/admin/bookings/r1');
     await page.fill('reference', ' REF-1 ');
+    await page.fill('amount', '119');
     await page.submit();
     expect(page.text()).toContain('Confirm that you checked the payment.');
     expect(bookings.confirmPayment).not.toHaveBeenCalled();
 
     await page.pick('[name="verified"]');
     await page.submit();
-    expect(bookings.confirmPayment).toHaveBeenCalledExactlyOnceWith(request, 'p1', {
-      amountSen: 7900,
+    expect(bookings.confirmPayment).toHaveBeenCalledExactlyOnceWith(request, {
+      amountSen: 11900,
       reference: 'REF-1',
       paidOn: todayInMalaysia(),
       replacedEventId: null,
@@ -268,13 +340,16 @@ describe('Admin booking pages', () => {
     expect(page.text()).toContain('Payment confirmed.');
   });
 
-  it('warns about a different amount and explains a repeated payment', async () => {
+  it('refuses a different amount and explains a repeated payment', async () => {
     bookings.confirmPayment.mockResolvedValue({ ok: false, error: 'payment-recorded' });
     const page = await open('/admin/bookings/r1');
-    await page.fill('amount', '50');
-    expect(page.text()).toContain('This differs from the agreed RM 79.');
+    await page.fill('amount', '79');
     await page.fill('reference', 'REF-1');
     await page.pick('[name="verified"]');
+    await page.submit();
+    expect(page.text()).toContain('The payment must be exactly RM 119');
+    expect(bookings.confirmPayment).not.toHaveBeenCalled();
+    await page.fill('amount', '119');
     await page.submit();
     expect(page.text()).toContain('already recorded for another booking');
   });
@@ -293,12 +368,14 @@ describe('Admin booking pages', () => {
     let finish!: (result: { ok: true; value: string }) => void;
     bookings.confirmPayment.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     const page = await open('/admin/bookings/r1');
+    await page.fill('amount', '119');
     await page.fill('reference', 'REF-1');
     await page.pick('[name="verified"]');
     await page.submit();
     for (const label of [
       'Correct details',
       'Change package',
+      'Correct add-ons',
       'Decline booking',
       'Cancel booking',
     ]) {

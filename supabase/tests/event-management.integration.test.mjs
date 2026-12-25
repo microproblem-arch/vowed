@@ -157,17 +157,7 @@ test('Admin event management', async (t) => {
   });
 
   await t.test('history says who changed what and why, for the event and its booking', async () => {
-    const { data: request, error } = await admin.client.rpc('create_booking_request', {
-      target_customer_id: couple.id,
-      target_package_id: basic.id,
-      new_event_name: 'Sanding',
-      new_event_date: dateFromToday(50),
-      new_venue_name: INVITATION.venue_name,
-      attendance: 300,
-    });
-    assert.equal(error, null);
     const id = await book(couple, {
-      target_request_id: request,
       new_event_date: dateFromToday(50),
       new_venue_name: INVITATION.venue_name,
     });
@@ -198,7 +188,7 @@ test('Admin event management', async (t) => {
     );
     assert.deepEqual(
       (await historyFor(other)).map((entry) => entry.action),
-      ['event_booked'],
+      ['event_booked', 'request_created'],
     );
   });
 

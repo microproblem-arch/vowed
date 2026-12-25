@@ -55,14 +55,6 @@ async function readTokenHash(mailId) {
   return html.match(/token_hash=([^&"]+)/)[1];
 }
 
-const bookingRequest = (customerId) => ({
-  customer_id: customerId,
-  event_name: 'Nikah',
-  event_date: dateFromToday(60),
-  venue_name: 'Dewan Seri',
-  expected_attendance: 200,
-});
-
 test('local customer management', async (t) => {
   const { publishableKey, secretKey } = await readLocalKeys();
   const trusted = createClient(localUrl, secretKey, clientOptions);
@@ -709,10 +701,17 @@ test('local customer management', async (t) => {
     // The token issued before the deletion is still unexpired.
     assert.deepEqual((await customer.client.from('mst_profile').select('role')).data, []);
     assert.deepEqual((await customer.client.from('mst_event').select('id')).data, []);
-    const request = await customer.client
-      .from('trn_booking_request')
-      .insert(bookingRequest(customer.id));
-    assert.equal(request.error?.code, '42501');
+    const request = await customer.client.rpc('submit_booking_request', {
+      target_package_id: randomUUID(),
+      new_event_name: 'Nikah',
+      new_event_date: dateFromToday(60),
+      new_venue_name: 'Dewan Seri',
+      attendance: 200,
+      new_contact_phone: '60123456789',
+      chosen_addons: [],
+      reviewed_total_sen: 0,
+    });
+    assert.equal(request.error?.details, 'CUSTOMER_NOT_FOUND');
     assert.ok((await customer.client.auth.getUser()).error);
     assert.equal((await resend(couple.id, customer.token)).status, 401);
 
@@ -725,15 +724,12 @@ test('local customer management', async (t) => {
 });
 
 test('customers with business records cannot be deleted', async (t) => {
-  const { admin, couple, otherCouple, book, bookingFor, signInAs, trusted } =
+  const { admin, couple, otherCouple, basic, book, record, bookingFor, signInAs, trusted } =
     await createEventFixtures(t, 'customer-records');
   const remove = (id) => admin.client.rpc('delete_customer', { customer_id: id });
 
   const eventId = await book(couple);
-  const request = await otherCouple.client
-    .from('trn_booking_request')
-    .insert(bookingRequest(otherCouple.id));
-  assert.equal(request.error, null);
+  await record(otherCouple);
 
   for (const { id } of [couple, otherCouple]) {
     const { error, status } = await remove(id);
@@ -753,11 +749,10 @@ test('customers with business records cannot be deleted', async (t) => {
 
   await t.test('a deletion waits for a booking request that is still being saved', async () => {
     const customer = await signInAs('COUPLE', 'racing');
-    const { event_name, event_date, venue_name } = bookingRequest(customer.id);
     const saving = changeLocalDatabase([
       `insert into public.trn_booking_request
-         (customer_id, event_name, event_date, venue_name, expected_attendance)
-       values ('${customer.id}', '${event_name}', '${event_date}', '${venue_name}', 200)`,
+         (customer_id, package_id, event_name, event_date, venue_name, expected_attendance)
+       values ('${customer.id}', '${basic.id}', 'Nikah', '${dateFromToday(60)}', 'Dewan', 200)`,
       'perform pg_sleep(5)',
     ]);
     let isWaiting = false;
@@ -776,11 +771,11 @@ test('customers with business records cannot be deleted', async (t) => {
     assert.equal(error?.details, 'CUSTOMER_HAS_RECORDS');
   });
 
-  await t.test('booking and deleting at the same moment never loses the event', async () => {
+  await t.test('booking and deleting at the same moment never loses the booking', async () => {
     for (let round = 0; round < 5; round++) {
       const customer = await signInAs('COUPLE', `both-${round}`);
       const [booking, deletion] = await Promise.all([
-        admin.client.rpc('create_booking', bookingFor(customer)),
+        admin.client.rpc('create_booking_request', bookingFor(customer)),
         remove(customer.id),
       ]);
       const codes = [booking.error?.details, deletion.error?.details];

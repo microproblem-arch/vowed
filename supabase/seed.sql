@@ -1,5 +1,5 @@
 -- Development data only. Prices, features, periods and storage are placeholders, not commercial offers.
--- Safe to run again: existing packages are left as they are.
+-- Safe to run again: existing packages and add-ons are left as they are.
 
 insert into public.cfg_package (
     id, name, description, recommended_for, price_sen, upload_days, retention_days, features, themes,
@@ -24,6 +24,18 @@ values
     )
 on conflict (name) do nothing;
 
--- Allows the simulated bank on the local stack. This is the address that local functions see. Never run this
--- file on a hosted project.
-update public.cfg_payment_provider set allowed_server_url = 'http://kong:8000' where name = 'mock_fpx';
+insert into public.cfg_addon (id, name, description, unit_price_sen, max_quantity, status)
+values
+    (
+        '00000000-0000-4000-8000-000000000011', 'Printed QR code',
+        'A printed card with your QR code for guest tables', 200, 100, 'active'
+    ),
+    (
+        '00000000-0000-4000-8000-000000000012', 'Welcome board',
+        'A printed board with your QR code for the entrance', 12000, 1, 'active'
+    ),
+    (
+        '00000000-0000-4000-8000-000000000013', 'Ice cream booth', 'An ice cream booth at your venue', 45000, 1,
+        'active'
+    )
+on conflict (name) do nothing;

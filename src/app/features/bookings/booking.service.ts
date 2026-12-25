@@ -1,10 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { SUPABASE_CLIENT } from '../../core/supabase/supabase-client';
+import type { AddonLine } from '../addons/addon-validation';
 import { type Package, type PackageRow, toPackage } from '../packages/package.service';
-import type { PaymentStatus } from '../payments/own-booking.service';
 
 export const BOOKING_PAGE_SIZE = 25;
-const PAYMENT_LIMIT = 20;
 
 /**
  * submitted: waiting for an Admin. approved: waiting for payment. booked: paid, so it is an event.
@@ -19,6 +18,18 @@ export interface WeddingDetails {
   eventDate: string;
   venueName: string;
   expectedAttendance: number;
+}
+
+export interface BookingDetails extends WeddingDetails {
+  /** Digits with the country code, such as 60123456789. */
+  contactPhone: string;
+}
+
+/** A booking to save. The database refuses it when `totalSen` is no longer its price. */
+export interface NewBooking extends BookingDetails {
+  packageId: string;
+  addons: readonly AddonLine[];
+  totalSen: number;
 }
 
 /** The package as it was when it was chosen. Later package changes do not reach it. */
@@ -37,11 +48,18 @@ export interface BookingRequest extends WeddingDetails {
   createdAt: string;
   /** The event it became. Null until it is paid. */
   eventId: string | null;
-  /** Null when the couple left the choice to Dua Dara. */
+  /** Null for an older booking, from before customers entered one. */
+  contactPhone: string | null;
+  /** Null for an older booking whose customer asked for advice. */
   agreedPackage: AgreedPackage | null;
+  /** With the names and prices that were agreed. */
+  addons: AddonLine[];
+  /** The package and all add-ons. Null until a package is chosen. */
+  totalSen: number | null;
+  /** Changes with every correction. Approving and confirming name the version that the Admin read. */
+  version: string;
   /** Why an Admin declined or cancelled it. */
   closingReason: string | null;
-  hasPaymentToReview: boolean;
 }
 
 export interface BookingRequestPage {
@@ -62,18 +80,8 @@ export interface Payment {
   replacedEventId: string | null;
 }
 
-/** open: submitted or approved. payment_review: a payment needs an Admin, whatever the booking's status. */
-export type RequestFilter = RequestStatus | 'open' | 'payment_review';
-
-/** One attempt to pay online. */
-export interface PaymentAttempt {
-  id: string;
-  amountSen: number;
-  status: PaymentStatus;
-  isSimulated: boolean;
-  reviewReason: string | null;
-  updatedAt: string;
-}
+/** open: submitted or approved. */
+export type RequestFilter = RequestStatus | 'open';
 
 export type EventStatus = 'draft' | 'published' | 'completed' | 'cancelled';
 
@@ -86,7 +94,7 @@ export interface CustomerEvent {
   status: EventStatus;
   retentionEndsOn: string;
   paidSen: number;
-  /** Paid with the test bank, so it is not revenue. */
+  /** Paid with the test bank that Vowed had before launch, so it is not revenue. */
   isSimulated: boolean;
   replacesEventId: string | null;
 }
@@ -101,11 +109,13 @@ export type BookingErrorKind =
   | 'request-changed'
   | 'not-approved'
   | 'package-required'
-  | 'payment-pending'
+  | 'price-changed'
+  | 'addon-unavailable'
+  | 'quantity-exceeded'
+  | 'amount-mismatch'
   | 'not-open'
   | 'nothing-to-change'
   | 'duplicate-request'
-  | 'duplicate-booking'
   | 'payment-recorded'
   | 'replacement-required'
   | 'not-replaceable'
@@ -129,7 +139,19 @@ interface RequestRow {
   quoted_price_sen: number | null;
   package_snapshot: PackageRow | null;
   closing_reason: string | null;
-  has_payment_to_review: boolean;
+  contact_phone: string | null;
+  addons: AddonLineRow[];
+  total_sen: number | null;
+  version: string;
+}
+
+/** An add-on of a booking, as every booking API returns it. */
+export interface AddonLineRow {
+  addon_id: string;
+  name: string;
+  unit_price_sen: number;
+  quantity: number;
+  total_sen: number;
 }
 
 interface EventRow {
@@ -183,33 +205,22 @@ export class BookingService {
   }
 
   /** Returns the ID of the new request, which waits for payment. */
-  createRequest(
-    customerId: string,
-    packageId: string,
-    details: WeddingDetails,
-  ): Promise<BookingResult<string>> {
+  createRequest(customerId: string, booking: NewBooking): Promise<BookingResult<string>> {
     return this.call('create_booking_request', {
       target_customer_id: customerId,
-      target_package_id: packageId,
-      ...detailParameters(details),
+      ...bookingParameters(booking),
     });
   }
 
-  /** The customer can pay after this. */
-  approveRequest(id: string, reviewed: AgreedPackage): Promise<BookingResult<void>> {
+  /** The customer can pay after this. Refused when the booking is no longer what the Admin saw. */
+  approveRequest(reviewed: BookingRequest): Promise<BookingResult<void>> {
     return this.call('approve_booking_request', {
-      target_request_id: id,
-      reviewed_package_id: reviewed.contents.id,
-      reviewed_price_sen: reviewed.priceSen,
+      target_request_id: reviewed.id,
+      reviewed_version: reviewed.version,
     });
   }
 
-  /** Ends a payment that needs review, or that the bank never decided. It refunds nothing. */
-  resolvePayment(paymentId: string, reason: string): Promise<BookingResult<void>> {
-    return this.call('resolve_payment', { target_payment_id: paymentId, change_reason: reason });
-  }
-
-  correctDetails(id: string, details: WeddingDetails): Promise<BookingResult<void>> {
+  correctDetails(id: string, details: BookingDetails): Promise<BookingResult<void>> {
     return this.call('correct_booking_request', {
       target_request_id: id,
       ...detailParameters(details),
@@ -224,6 +235,14 @@ export class BookingService {
     });
   }
 
+  /** Replaces all add-ons. Those that were agreed before keep their price. */
+  correctAddons(id: string, addons: readonly AddonLine[]): Promise<BookingResult<void>> {
+    return this.call('correct_booking_addons', {
+      target_request_id: id,
+      chosen_addons: addonParameters(addons),
+    });
+  }
+
   /** decline: Dua Dara cannot take the booking. cancel: the customer no longer wants it. */
   closeRequest(
     id: string,
@@ -233,45 +252,16 @@ export class BookingService {
     return this.call(`${action}_booking_request`, { target_request_id: id, change_reason: reason });
   }
 
-  /** Turns a request into an event. Returns the ID of the event. */
-  confirmPayment(
-    request: BookingRequest,
-    packageId: string,
-    payment: Payment,
-  ): Promise<BookingResult<string>> {
-    return this.call('create_booking', {
-      target_request_id: request.id,
-      target_customer_id: request.customerId,
-      target_package_id: packageId,
-      ...detailParameters(request),
+  /** Records the full payment and creates the event in one step. Returns the ID of the event. */
+  confirmPayment(reviewed: BookingRequest, payment: Payment): Promise<BookingResult<string>> {
+    return this.call('confirm_booking_payment', {
+      target_request_id: reviewed.id,
+      reviewed_version: reviewed.version,
       paid_amount_sen: payment.amountSen,
       paid_reference: payment.reference,
       paid_on: payment.paidOn,
       replaced_event_id: payment.replacedEventId,
     });
-  }
-
-  /** Attempts to pay a booking online, newest first. */
-  async listPayments(requestId: string): Promise<BookingResult<PaymentAttempt[]>> {
-    const { data, error, status } = await this.client
-      .from('trn_payment')
-      .select('id, amount_sen, status, is_simulated, review_reason, updated_at')
-      .eq('booking_request_id', requestId)
-      .order('created_at', { ascending: false })
-      .limit(PAYMENT_LIMIT);
-    return error
-      ? { ok: false, error: errorKind(error, status) }
-      : {
-          ok: true,
-          value: data.map((row) => ({
-            id: row.id,
-            amountSen: row.amount_sen,
-            status: row.status as PaymentStatus,
-            isSimulated: row.is_simulated,
-            reviewReason: row.review_reason,
-            updatedAt: row.updated_at,
-          })),
-        };
   }
 
   async listCustomerEvents(customerId: string): Promise<BookingResult<CustomerEvent[]>> {
@@ -295,12 +285,37 @@ export class BookingService {
   }
 }
 
-function detailParameters(details: WeddingDetails) {
+/** What both a customer and an Admin send to make a booking. */
+export function bookingParameters(booking: NewBooking) {
+  return {
+    target_package_id: booking.packageId,
+    ...detailParameters(booking),
+    chosen_addons: addonParameters(booking.addons),
+    reviewed_total_sen: booking.totalSen,
+  };
+}
+
+function addonParameters(addons: readonly AddonLine[]) {
+  return addons.map(({ addonId, quantity }) => ({ addon_id: addonId, quantity }));
+}
+
+export function toAddonLine(row: AddonLineRow): AddonLine {
+  return {
+    addonId: row.addon_id,
+    name: row.name,
+    unitPriceSen: row.unit_price_sen,
+    quantity: row.quantity,
+    totalSen: row.total_sen,
+  };
+}
+
+function detailParameters(details: BookingDetails) {
   return {
     new_event_name: details.eventName,
     new_event_date: details.eventDate,
     new_venue_name: details.venueName,
     attendance: details.expectedAttendance,
+    new_contact_phone: details.contactPhone,
   };
 }
 
@@ -323,7 +338,10 @@ function toRequest(row: RequestRow): BookingRequest {
         ? { priceSen: row.quoted_price_sen, contents: toPackage(row.package_snapshot) }
         : null,
     closingReason: row.closing_reason,
-    hasPaymentToReview: row.has_payment_to_review,
+    contactPhone: row.contact_phone,
+    addons: row.addons.map(toAddonLine),
+    totalSen: row.total_sen,
+    version: row.version,
   };
 }
 
@@ -346,15 +364,15 @@ const KIND_BY_DETAIL: Record<string, BookingErrorKind> = {
   REQUEST_NOT_FOUND: 'not-found',
   CUSTOMER_DEACTIVATED: 'customer-deactivated',
   PACKAGE_UNAVAILABLE: 'package-unavailable',
-  PACKAGE_NOT_REQUESTED: 'request-changed',
   REQUEST_CHANGED: 'request-changed',
   REQUEST_NOT_APPROVED: 'not-approved',
   PACKAGE_REQUIRED: 'package-required',
-  PAYMENT_PENDING: 'payment-pending',
-  PAYMENT_CLOSED: 'request-changed',
+  PRICE_CHANGED: 'price-changed',
+  ADDON_UNAVAILABLE: 'addon-unavailable',
+  ADDON_QUANTITY_EXCEEDED: 'quantity-exceeded',
+  AMOUNT_MISMATCH: 'amount-mismatch',
   REQUEST_NOT_OPEN: 'not-open',
   NOTHING_TO_CHANGE: 'nothing-to-change',
-  DUPLICATE_BOOKING: 'duplicate-booking',
   PAYMENT_ALREADY_RECORDED: 'payment-recorded',
   REPLACEMENT_REQUIRED: 'replacement-required',
   EVENT_NOT_REPLACEABLE: 'not-replaceable',

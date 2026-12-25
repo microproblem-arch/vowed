@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
+import { toAddonLines } from '../../features/addons/addon-validation';
 import { BookingService } from '../../features/bookings/booking.service';
 import { CoupleEventService } from '../../features/couple/couple-event.service';
 import { CustomerService } from '../../features/customers/customer.service';
@@ -72,19 +73,24 @@ describe('client demo build', () => {
     expect(harness.routeNativeElement?.querySelectorAll('tbody tr').length).toBe(4);
   });
 
-  it('pays a sample booking with the simulated bank after a failed attempt', async () => {
-    const payments = TestBed.inject(OwnBookingService);
-    for (const [outcome, status] of [
-      ['failed', 'approved'],
-      ['succeeded', 'booked'],
-    ] as const) {
-      const start = await payments.start('demo-booking');
-      const id = start.ok ? start.value.split('/').at(-1)! : '';
-      expect(await payments.simulate(id, outcome)).toEqual({ ok: true, value: outcome });
-      const listed = await payments.listBookings();
-      expect(listed.ok && listed.value[0].status).toBe(status);
-    }
-    expect((await payments.start('demo-booking')).ok).toBe(false);
+  it('sends a sample booking with an add-on for review', async () => {
+    const bookings = TestBed.inject(OwnBookingService);
+    const [packages, addons] = await Promise.all([bookings.listPackages(), bookings.listAddons()]);
+    const chosen = packages.ok ? packages.value[0] : undefined;
+    const lines = toAddonLines(addons.ok ? addons.value : [], { 'demo-booth': 1 });
+    const sent = await bookings.send({
+      eventName: 'Nikah',
+      eventDate: '2090-01-01',
+      venueName: 'Dewan',
+      expectedAttendance: 100,
+      contactPhone: '60123456789',
+      packageId: chosen!.id,
+      addons: lines,
+      totalSen: chosen!.priceSen + 45000,
+    });
+    expect(sent.ok).toBe(true);
+    const listed = await bookings.listBookings();
+    expect(listed.ok && listed.value[0]).toMatchObject({ status: 'submitted', addons: lines });
   });
 
   it('takes a sample booking from request to paid event', async () => {
@@ -92,13 +98,18 @@ describe('client demo build', () => {
     const listed = await bookings.listRequests({ customerId: 'c1' }, 0);
     const request = listed.ok ? listed.value.requests[0] : undefined;
     const payment = {
-      amountSen: 129000,
+      amountSen: request!.totalSen!,
       reference: 'DEMO-1',
       paidOn: '2026-12-22',
       replacedEventId: null,
     };
 
-    expect((await bookings.confirmPayment(request!, 'classic', payment)).ok).toBe(true);
+    const partial = { ...payment, amountSen: 1000 };
+    expect(await bookings.confirmPayment(request!, partial)).toEqual({
+      ok: false,
+      error: 'amount-mismatch',
+    });
+    expect((await bookings.confirmPayment(request!, payment)).ok).toBe(true);
     const events = await bookings.listCustomerEvents('c1');
     expect(events.ok && events.value[0].eventName).toBe(request!.eventName);
     // The same event opens on the Admin event page.

@@ -31,6 +31,8 @@ const ACTION_LABELS: Record<string, string> = {
   request_approved: 'Booking approved',
   request_corrected: 'Booking details corrected',
   request_package_corrected: 'Booking package changed',
+  request_addons_corrected: 'Booking add-ons changed',
+  payment_corrected: 'Payment details corrected',
   payment_resolved: 'Online payment resolved',
   event_booked: 'Payment confirmed, event created',
   event_corrected: 'Wedding details corrected',
@@ -52,6 +54,10 @@ const FIELD_LABELS: Record<string, string> = {
   storage_gb: 'Storage (GB)',
   uploads_end_on: 'Uploads end',
   retention_ends_on: 'Album kept until',
+  contact_phone: 'WhatsApp number',
+  addons: 'Add-ons',
+  payment_reference: 'Payment reference',
+  purchased_on: 'Paid on',
 };
 
 export const actionLabel = (action: string): string => ACTION_LABELS[action] ?? action;

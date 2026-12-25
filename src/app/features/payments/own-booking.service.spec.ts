@@ -26,52 +26,40 @@ describe('OwnBookingService', () => {
       }),
     );
 
-  it('sends only the booking when a payment starts', async () => {
-    respond(200, { payment_id: 'pay1', checkout_url: '/test-bank/pay1' });
-    expect(await service.start('r1')).toEqual({ ok: true, value: '/test-bank/pay1' });
-    const [url, init] = fetch.mock.calls[0];
-    expect(String(url)).toBe('http://supabase.test/functions/v1/payment');
-    expect(JSON.parse(String(init?.body))).toEqual({ action: 'start', request_id: 'r1' });
-  });
-
   it.each([
     [409, { code: '23505' }, 'duplicate'],
     [403, { code: '42501' }, 'not-accepted'],
     [400, { code: '23514' }, 'invalid-input'],
+    [409, { code: 'PT409', details: 'PRICE_CHANGED' }, 'offer-changed'],
+    [409, { code: 'PT409', details: 'ADDON_UNAVAILABLE' }, 'offer-changed'],
+    [409, { code: 'PT409', details: 'CUSTOMER_DEACTIVATED' }, 'deactivated'],
   ])('maps a refused booking with HTTP %s and %j to %s', async (status, body, error) => {
-    const { auth } = TestBed.inject(SUPABASE_CLIENT);
-    vi.spyOn(auth, 'getSession').mockResolvedValue({
-      data: { session: { user: { id: 'c1' } } },
-      error: null,
-    } as Awaited<ReturnType<typeof auth.getSession>>);
     respond(status, body);
-    const details = {
+    const booking = {
       eventName: 'Sanding',
       eventDate: '2090-09-12',
       venueName: 'Dewan',
       expectedAttendance: 300,
+      contactPhone: '60123456789',
+      packageId: 'p1',
+      addons: [
+        { addonId: 'a1', name: 'Printed QR', unitPriceSen: 200, quantity: 5, totalSen: 1000 },
+      ],
+      totalSen: 8900,
     };
-    expect(await service.send(details, null)).toEqual({ ok: false, error });
-    // No price or status is sent. The database sets both.
-    expect(JSON.parse(String(fetch.mock.calls.at(-1)![1]?.body))).toEqual({
-      customer_id: 'c1',
-      event_name: 'Sanding',
-      event_date: '2090-09-12',
-      venue_name: 'Dewan',
-      expected_attendance: 300,
-      package_id: null,
+    expect(await service.send(booking)).toEqual({ ok: false, error });
+    const [url, init] = fetch.mock.calls[0];
+    expect(new URL(String(url)).pathname).toBe('/rest/v1/rpc/submit_booking_request');
+    // The total only shows what the customer saw. The database sets the customer, status and prices.
+    expect(JSON.parse(String(init?.body))).toEqual({
+      target_package_id: 'p1',
+      new_event_name: 'Sanding',
+      new_event_date: '2090-09-12',
+      new_venue_name: 'Dewan',
+      attendance: 300,
+      new_contact_phone: '60123456789',
+      chosen_addons: [{ addon_id: 'a1', quantity: 5 }],
+      reviewed_total_sen: 8900,
     });
-  });
-
-  it.each([
-    [401, 'UNAUTHENTICATED', 'signed-out'],
-    [404, 'REQUEST_NOT_FOUND', 'not-found'],
-    [409, 'REQUEST_NOT_APPROVED', 'not-approved'],
-    [409, 'PAYMENT_PENDING', 'pending'],
-    [503, 'ONLINE_PAYMENT_UNAVAILABLE', 'not-offered'],
-    [500, 'SERVER_ERROR', 'unavailable'],
-  ])('maps an HTTP %s with %s to %s', async (status, code, error) => {
-    respond(status, { code, message: '' });
-    expect(await service.simulate('pay1', 'succeeded')).toEqual({ ok: false, error });
   });
 });

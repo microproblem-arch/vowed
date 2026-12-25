@@ -4,21 +4,29 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { todayInMalaysia } from '../../core/business-date';
 import { formatRm } from '../../core/models/booking.model';
+import { formatPhone } from '../../core/phone';
 import { StatusChipComponent } from '../../shared/ui/status-chip.component';
+import { AddonChoiceComponent } from '../addons/addon-choice.component';
+import { AddonService, type Addon, type AddonOption } from '../addons/addon.service';
+import { type AddonQuantities, quantityProblem, toAddonLines } from '../addons/addon-validation';
 import { PackageService, type Package } from '../packages/package.service';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
 import { BookingErrorComponent } from './booking-error.component';
-import { PAYMENT_STATUS, REQUEST_STATUS, loadError, reviewReason } from './booking-feedback';
+import { REQUEST_STATUS, loadError } from './booking-feedback';
 import { BookingPaymentComponent } from './booking-payment.component';
-import { type DetailsDraft, detailsProblems, toDetails } from './booking-validation';
+import { BookingTotalComponent } from './booking-total.component';
+import {
+  type DetailsDraft,
+  EMPTY_DETAILS,
+  bookingDetailsProblems,
+  toBookingDetails,
+} from './booking-validation';
 import {
   BookingService,
-  type AgreedPackage,
   type BookingErrorKind,
   type BookingRequest,
   type BookingResult,
   type Payment,
-  type PaymentAttempt,
 } from './booking.service';
 import { PackageChoiceComponent } from './package-choice.component';
 import { WeddingDetailsFieldsComponent } from './wedding-details-fields.component';
@@ -28,9 +36,9 @@ type PageState =
   | { status: 'ready'; request: BookingRequest }
   | { status: 'error'; error: BookingErrorKind };
 
-type Task = 'details' | 'package' | 'decline' | 'cancel' | 'resolve';
+type ClosingTask = 'decline' | 'cancel';
 
-type ClosingTask = 'decline' | 'cancel' | 'resolve';
+type Task = 'details' | 'package' | 'addons' | ClosingTask;
 
 /** The tasks that need a reason and cannot be undone. */
 const CLOSING: Record<ClosingTask, { title: string; button: string; notice: string }> = {
@@ -44,19 +52,8 @@ const CLOSING: Record<ClosingTask, { title: string; button: string; notice: stri
     button: 'Cancel booking',
     notice: 'Booking cancelled.',
   },
-  resolve: {
-    title: 'Resolve this payment?',
-    button: 'Mark as resolved',
-    notice: 'Payment resolved.',
-  },
 };
 
-const EMPTY_DETAILS: DetailsDraft = {
-  eventName: '',
-  eventDate: '',
-  venueName: '',
-  expectedAttendance: null,
-};
 const REASON_MAX_LENGTH = 300;
 
 /** One booking: approve it, correct it, decline or cancel it, or confirm its payment. */
@@ -64,8 +61,10 @@ const REASON_MAX_LENGTH = 300;
   selector: 'app-booking-request',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AddonChoiceComponent,
     BookingErrorComponent,
     BookingPaymentComponent,
+    BookingTotalComponent,
     DatePipe,
     FormsModule,
     PackageChoiceComponent,
@@ -176,6 +175,12 @@ const REASON_MAX_LENGTH = 300;
                 <dd>{{ request.expectedAttendance.toLocaleString() }} guests</dd>
               </div>
               <div>
+                <dt>WhatsApp number</dt>
+                <dd>
+                  {{ request.contactPhone ? formatPhone(request.contactPhone) : 'Not given' }}
+                </dd>
+              </div>
+              <div>
                 <dt>Received</dt>
                 <dd>{{ request.createdAt | date: 'd MMM y, h:mm a' }}</dd>
               </div>
@@ -228,7 +233,7 @@ const REASON_MAX_LENGTH = 300;
                 <dd>{{ agreed.contents.name }}</dd>
               </div>
               <div>
-                <dt>Agreed price</dt>
+                <dt>Package price</dt>
                 <dd>{{ formatRm(agreed.priceSen) }}</dd>
               </div>
               <div>
@@ -252,13 +257,65 @@ const REASON_MAX_LENGTH = 300;
           }
         </section>
       </div>
+      <section class="vw-card box">
+        <div class="row">
+          <h2>Add-ons and total</h2>
+          @if (isOpen && !task()) {
+            <button
+              type="button"
+              class="vw-btn vw-btn--line"
+              [disabled]="saving()"
+              (click)="chooseAddons(request)"
+            >
+              Correct add-ons
+            </button>
+          }
+        </div>
+        @if (task() === 'addons') {
+          @if (addonOptions(); as options) {
+            <app-addon-choice [addons]="options" [(quantities)]="quantities" />
+          } @else if (!error()) {
+            <p class="muted" role="status">Loading add-ons…</p>
+          }
+          <span class="vw-hint">
+            Add-ons that were already agreed keep their price. New ones get today’s price.
+          </span>
+          <div class="actions">
+            <button
+              type="button"
+              class="vw-btn vw-btn--primary"
+              [disabled]="saving() || !addonOptions() || hasQuantityProblem()"
+              (click)="saveAddons(request)"
+            >
+              {{ saving() ? 'Saving…' : 'Save add-ons' }}
+            </button>
+            <button
+              type="button"
+              class="vw-btn vw-btn--line"
+              [disabled]="saving()"
+              (click)="stop()"
+            >
+              Back
+            </button>
+          </div>
+        } @else if (request.agreedPackage && request.totalSen !== null) {
+          <app-booking-total
+            [packageName]="request.agreedPackage.contents.name + ' package'"
+            [priceSen]="request.agreedPackage.priceSen"
+            [addons]="request.addons"
+            [totalSen]="request.totalSen"
+          />
+        } @else {
+          <p class="muted">The total appears when a package is chosen.</p>
+        }
+      </section>
       @if (isOpen && !task()) {
         @if (request.status === 'submitted') {
           <section class="vw-card box">
             <h2>Approve this booking</h2>
             <span class="muted small">
-              Check the wedding details, package and price first. After approval the customer can
-              pay.
+              Check that the date and add-ons are available, and that the details and total are
+              right. After approval, send the customer the payment instructions on WhatsApp.
             </span>
             @if (error(); as failure) {
               <app-booking-error title="Not approved" [error]="failure" (reload)="load()" />
@@ -267,18 +324,21 @@ const REASON_MAX_LENGTH = 300;
               type="button"
               class="vw-btn vw-btn--primary start"
               [disabled]="saving() || !request.agreedPackage"
-              (click)="approve(request, request.agreedPackage!)"
+              (click)="approve(request)"
             >
               {{ saving() ? 'Approving…' : 'Approve booking' }}
             </button>
           </section>
-        } @else if (request.agreedPackage && request.customerIsActive) {
+        } @else if (
+          request.agreedPackage && request.totalSen !== null && request.customerIsActive
+        ) {
           <app-booking-payment
             [request]="request"
             [agreed]="request.agreedPackage"
+            [totalSen]="request.totalSen"
             [saving]="saving()"
             [error]="error()"
-            (confirmed)="confirmPayment(request, request.agreedPackage, $event)"
+            (confirmed)="confirmPayment(request, $event)"
             (reload)="load()"
           />
         }
@@ -308,57 +368,10 @@ const REASON_MAX_LENGTH = 300;
           </div>
         </section>
       }
-      @let attempts = payments();
-      @if (attempts === null) {
-        <p class="vw-card info">
-          Online payments could not be loaded. Reload the page to see them.
-        </p>
-      } @else if (attempts.length) {
-        <section class="vw-card box">
-          <h2>Online payments</h2>
-          <ul>
-            @for (item of attempts; track item.id) {
-              <li>
-                <div class="row">
-                  <span>
-                    {{ formatRm(item.amountSen) }} · {{ item.updatedAt | date: 'd MMM y, h:mm a' }}
-                    @if (item.isSimulated) {
-                      · <b>Simulated</b>
-                    }
-                  </span>
-                  <app-status-chip
-                    [kind]="paymentChips[item.status].kind"
-                    [label]="paymentChips[item.status].label"
-                  />
-                </div>
-                @if (item.reviewReason) {
-                  <p class="problem">{{ reviewReason(item.reviewReason) }}</p>
-                }
-                @if (!task() && (item.status === 'review' || item.status === 'pending')) {
-                  <button
-                    type="button"
-                    class="vw-btn vw-btn--line"
-                    [disabled]="saving()"
-                    (click)="startResolving(item.id)"
-                  >
-                    Resolve payment
-                  </button>
-                }
-              </li>
-            }
-          </ul>
-        </section>
-      }
       @let action = task();
-      @if (action === 'decline' || action === 'cancel' || action === 'resolve') {
+      @if (action === 'decline' || action === 'cancel') {
         <form class="vw-card box" novalidate (ngSubmit)="close(request, action)">
           <h2>{{ closing[action].title }}</h2>
-          @if (action === 'resolve') {
-            <span class="muted small">
-              Check the bank first. This refunds nothing. If the booking is still unpaid, the
-              customer can pay again afterwards.
-            </span>
-          }
           <label class="vw-field">
             Reason
             <textarea
@@ -410,15 +423,6 @@ const REASON_MAX_LENGTH = 300;
         margin: 0;
       }
 
-      ul {
-        display: grid;
-        font-size: 14px;
-        gap: 12px;
-        list-style: none;
-        margin: 0;
-        padding: 0;
-      }
-
       dl div {
         border-bottom: 1px solid rgb(48 59 45 / 0.08);
         display: flex;
@@ -444,6 +448,7 @@ const REASON_MAX_LENGTH = 300;
 export class BookingRequestComponent {
   private readonly bookings = inject(BookingService);
   private readonly packageService = inject(PackageService);
+  private readonly addonService = inject(AddonService);
   private readonly requestId = inject(ActivatedRoute).snapshot.paramMap.get('requestId') ?? '';
   private readonly submitted = signal(false);
 
@@ -457,23 +462,26 @@ export class BookingRequestComponent {
   protected readonly details = signal<DetailsDraft>(EMPTY_DETAILS);
   private readonly savedDate = signal('');
   protected readonly detailsIssues = computed(() =>
-    this.submitted() ? detailsProblems(this.details(), todayInMalaysia(), this.savedDate()) : {},
+    this.submitted()
+      ? bookingDetailsProblems(this.details(), todayInMalaysia(), this.savedDate())
+      : {},
   );
   /** Null until they are loaded. */
   protected readonly packages = signal<Package[] | null>(null);
   protected readonly packageId = signal<string | null>(null);
+  /** Null until they are loaded. */
+  protected readonly addonOptions = signal<AddonOption[] | null>(null);
+  protected readonly quantities = signal<AddonQuantities>({});
+  protected readonly hasQuantityProblem = computed(() =>
+    this.addonOptions()?.some((item) => quantityProblem(item, this.quantities()[item.id])),
+  );
   protected readonly reason = signal('');
   protected readonly reasonMissing = computed(() => this.submitted() && !this.reason().trim());
 
-  /** Null when loading them failed. */
-  protected readonly payments = signal<PaymentAttempt[] | null>([]);
-
   protected readonly chips = REQUEST_STATUS;
   protected readonly closing = CLOSING;
-  private readonly resolvingId = signal('');
-  protected readonly paymentChips = PAYMENT_STATUS;
-  protected readonly reviewReason = reviewReason;
   protected readonly formatRm = formatRm;
+  protected readonly formatPhone = formatPhone;
   protected readonly reasonMaxLength = REASON_MAX_LENGTH;
 
   constructor() {
@@ -484,11 +492,7 @@ export class BookingRequestComponent {
     this.stop();
     this.notice.set('');
     this.state.set({ status: 'loading' });
-    const [result, payments] = await Promise.all([
-      this.bookings.getRequest(this.requestId),
-      this.bookings.listPayments(this.requestId),
-    ]);
-    this.payments.set(payments.ok ? payments.value : null);
+    const result = await this.bookings.getRequest(this.requestId);
     this.state.set(
       result.ok
         ? { status: 'ready', request: result.value }
@@ -536,41 +540,57 @@ export class BookingRequestComponent {
     }
   }
 
+  protected async chooseAddons(request: BookingRequest): Promise<void> {
+    this.start('addons');
+    this.addonOptions.set(null);
+    this.quantities.set(
+      Object.fromEntries(request.addons.map((line) => [line.addonId, line.quantity])),
+    );
+    const result = await this.addonService.listAddons();
+    // The Admin may have gone back and opened another form meanwhile.
+    if (this.task() !== 'addons') {
+      return;
+    }
+    if (result.ok) {
+      this.addonOptions.set(addonOptionsFor(request, result.value));
+    } else {
+      this.error.set(loadError(result.error));
+    }
+  }
+
   protected async saveDetails(event: Event, request: BookingRequest): Promise<void> {
     event.preventDefault();
     this.submitted.set(true);
     if (Object.keys(this.detailsIssues()).length === 0) {
       await this.save('Wedding details corrected.', () =>
-        this.bookings.correctDetails(request.id, toDetails(this.details())),
+        this.bookings.correctDetails(request.id, toBookingDetails(this.details())),
       );
     }
   }
 
   protected async savePackage(request: BookingRequest): Promise<void> {
-    await this.save('Package changed. The agreed price was updated.', () =>
+    await this.save('Package changed. The total was updated.', () =>
       this.bookings.changePackage(request.id, this.packageId()!),
     );
   }
 
-  protected async approve(request: BookingRequest, reviewed: AgreedPackage): Promise<void> {
-    await this.save('Booking approved. The customer can pay now.', () =>
-      this.bookings.approveRequest(request.id, reviewed),
+  protected async saveAddons(request: BookingRequest): Promise<void> {
+    const lines = toAddonLines(this.addonOptions() ?? [], this.quantities());
+    await this.save('Add-ons corrected. The total was updated.', () =>
+      this.bookings.correctAddons(request.id, lines),
     );
   }
 
-  protected async confirmPayment(
-    request: BookingRequest,
-    agreed: AgreedPackage,
-    payment: Payment,
-  ): Promise<void> {
+  protected async approve(request: BookingRequest): Promise<void> {
+    await this.save('Booking approved. Send the customer the payment instructions.', () =>
+      this.bookings.approveRequest(request),
+    );
+  }
+
+  protected async confirmPayment(request: BookingRequest, payment: Payment): Promise<void> {
     await this.save('Payment confirmed. The event was created.', () =>
-      this.bookings.confirmPayment(request, agreed.contents.id, payment),
+      this.bookings.confirmPayment(request, payment),
     );
-  }
-
-  protected startResolving(paymentId: string): void {
-    this.start('resolve');
-    this.resolvingId.set(paymentId);
   }
 
   protected async close(request: BookingRequest, action: ClosingTask): Promise<void> {
@@ -578,9 +598,7 @@ export class BookingRequestComponent {
     if (!this.reasonMissing()) {
       const reason = this.reason().trim();
       await this.save(CLOSING[action].notice, () =>
-        action === 'resolve'
-          ? this.bookings.resolvePayment(this.resolvingId(), reason)
-          : this.bookings.closeRequest(request.id, action, reason),
+        this.bookings.closeRequest(request.id, action, reason),
       );
     }
   }
@@ -610,5 +628,18 @@ function toDetailsDraft(request: BookingRequest): DetailsDraft {
     eventDate: request.eventDate,
     venueName: request.venueName,
     expectedAttendance: request.expectedAttendance,
+    contactPhone: request.contactPhone ? formatPhone(request.contactPhone) : '',
   };
+}
+
+/** The add-ons on sale, and those already in the booking with what was agreed, also when no longer sold. */
+function addonOptionsFor(request: BookingRequest, addons: Addon[]): AddonOption[] {
+  return addons.flatMap((addon) => {
+    const agreed = request.addons.find((line) => line.addonId === addon.id);
+    if (!agreed) {
+      return addon.status === 'active' ? [addon] : [];
+    }
+    const { name, unitPriceSen, quantity } = agreed;
+    return [{ ...addon, name, unitPriceSen, maxQuantity: Math.max(addon.maxQuantity, quantity) }];
+  });
 }

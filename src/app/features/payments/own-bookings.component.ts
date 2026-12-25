@@ -1,12 +1,11 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { formatRm } from '../../core/models/booking.model';
 import { StatusChipComponent } from '../../shared/ui/status-chip.component';
 import { REQUEST_STATUS } from '../bookings/booking-feedback';
+import { BookingTotalComponent } from '../bookings/booking-total.component';
 import { COUPLE_PAGE_STYLES } from '../couple/couple-page.styles';
 import {
-  CheckoutRedirect,
   OWN_BOOKING_ERROR_MESSAGES,
   OwnBookingService,
   type OwnBooking,
@@ -18,11 +17,11 @@ type PageState =
   | { status: 'error'; error: OwnBookingErrorKind }
   | { status: 'ready'; bookings: OwnBooking[] };
 
-/** The customer's bookings. Unpaid ones can be withdrawn, and approved ones paid. */
+/** The customer's bookings, with what each costs. Unpaid ones can be withdrawn. */
 @Component({
   selector: 'app-own-bookings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, RouterLink, StatusChipComponent],
+  imports: [BookingTotalComponent, DatePipe, RouterLink, StatusChipComponent],
   template: `
     <div class="head">
       <div>
@@ -53,30 +52,25 @@ type PageState =
             <p class="muted">
               {{ item.eventDate | date: 'EEEE, d MMMM y' }} · {{ item.venueName }}
             </p>
-            <p>
-              {{ item.packageName ?? 'Dua Dara will suggest a package' }}
-              @if (item.priceSen !== null) {
-                · <b>{{ formatRm(item.priceSen) }}</b>
-              }
-            </p>
+            @if (item.packageName && item.priceSen !== null && item.totalSen !== null) {
+              <app-booking-total
+                [packageName]="item.packageName + ' package'"
+                [priceSen]="item.priceSen"
+                [addons]="item.addons"
+                [totalSen]="item.totalSen"
+              />
+            } @else {
+              <p>Dua Dara will suggest a package.</p>
+            }
             @if (item.status === 'submitted') {
               <p class="vw-hint">
-                You can pay after Dua Dara approves this booking. Contact them to change its
-                details.
+                Dua Dara checks this booking first. Contact them to change its details.
               </p>
-            }
-            @if (item.canPayOnline) {
-              <button
-                type="button"
-                class="vw-btn vw-btn--primary start"
-                [disabled]="busy()"
-                (click)="pay(item)"
-              >
-                {{ payingId() === item.id ? 'Opening the bank…' : 'Pay with FPX' }}
-              </button>
-            }
-            @if (item.latestPayment; as payment) {
-              <a [routerLink]="['/couple/payments', payment.id]">See the latest payment</a>
+            } @else if (item.status === 'approved') {
+              <p>
+                <b>Approved.</b> Dua Dara sends you the payment instructions on WhatsApp. Your event
+                is created when they confirm your full payment.
+              </p>
             }
             @if (withdrawingId() === item.id) {
               <div class="row withdraw" role="group" aria-label="Withdraw this booking">
@@ -161,30 +155,22 @@ type PageState =
 })
 export class OwnBookingsComponent {
   private readonly bookings = inject(OwnBookingService);
-  private readonly checkout = inject(CheckoutRedirect);
 
   protected readonly state = signal<PageState>({ status: 'loading' });
-  /** A payment or withdrawal is being sent. */
+  /** A withdrawal is being sent. */
   protected readonly busy = signal(false);
-  protected readonly payingId = signal<string | null>(null);
   /** The booking whose withdrawal waits for a second click. */
   protected readonly withdrawingId = signal<string | null>(null);
   protected readonly actionError = signal<OwnBookingErrorKind | null>(null);
   protected readonly chips = REQUEST_STATUS;
   protected readonly messages = OWN_BOOKING_ERROR_MESSAGES;
-  protected readonly formatRm = formatRm;
 
   constructor() {
     void this.load();
   }
 
-  protected label(item: OwnBooking): string {
-    if (item.status === 'submitted') {
-      return 'Waiting for approval';
-    }
-    return item.latestPayment?.status === 'pending' && item.status === 'approved'
-      ? 'Payment processing'
-      : REQUEST_STATUS[item.status].label;
+  protected label({ status }: OwnBooking): string {
+    return status === 'submitted' ? 'Waiting for approval' : REQUEST_STATUS[status].label;
   }
 
   protected async load(): Promise<void> {
@@ -197,31 +183,8 @@ export class OwnBookingsComponent {
     );
   }
 
-  protected async pay(item: OwnBooking): Promise<void> {
-    if (this.busy()) {
-      return;
-    }
-    this.withdrawingId.set(null);
-    this.actionError.set(null);
-    this.busy.set(true);
-    this.payingId.set(item.id);
-    const result = await this.bookings.start(item.id);
-    if (result.ok) {
-      await this.checkout.open(result.value);
-    } else {
-      this.actionError.set(result.error);
-      await this.load();
-    }
-    this.payingId.set(null);
-    this.busy.set(false);
-  }
-
-  /** The bank must decide a payment that it is still processing first. */
-  protected canWithdraw(item: OwnBooking): boolean {
-    return (
-      (item.status === 'submitted' || item.status === 'approved') &&
-      item.latestPayment?.status !== 'pending'
-    );
+  protected canWithdraw({ status }: OwnBooking): boolean {
+    return status === 'submitted' || status === 'approved';
   }
 
   protected async withdraw(item: OwnBooking): Promise<void> {

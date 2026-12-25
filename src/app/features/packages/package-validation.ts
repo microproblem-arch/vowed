@@ -36,10 +36,9 @@ export function packageProblems(draft: PackageDraft): PackageProblems {
     problems.recommendedFor = `Use ${RECOMMENDED_FOR_MAX_LENGTH} characters or fewer.`;
   }
 
-  if (draft.priceRm === null || draft.priceRm < 0) {
-    problems.priceRm = 'Enter a price of RM 0 or more.';
-  } else if (draft.priceRm !== toSen(draft.priceRm) / 100) {
-    problems.priceRm = 'Use at most two decimal places.';
+  const price = priceProblem(draft.priceRm);
+  if (price) {
+    problems.priceRm = price;
   }
   if (!isWholeNumberFrom(0, draft.uploadDays)) {
     problems.uploadDays = 'Enter a whole number of days, 0 or more.';
@@ -84,11 +83,18 @@ export function toSen(priceRm: number): number {
   return Math.round(priceRm * 100);
 }
 
-function isLongerThan(text: string, maxLength: number): boolean {
+export function priceProblem(priceRm: number | null): string {
+  if (priceRm === null || priceRm < 0) {
+    return 'Enter a price of RM 0 or more.';
+  }
+  return priceRm === toSen(priceRm) / 100 ? '' : 'Use at most two decimal places.';
+}
+
+export function isLongerThan(text: string, maxLength: number): boolean {
   // PostgreSQL counts characters, not UTF-16 code units.
   return Array.from(text.trim()).length > maxLength;
 }
 
-function isWholeNumberFrom(minimum: number, value: number | null): boolean {
+export function isWholeNumberFrom(minimum: number, value: number | null): boolean {
   return Number.isInteger(value) && value! >= minimum;
 }

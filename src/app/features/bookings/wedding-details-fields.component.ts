@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
 import type { DetailsDraft, Problems } from './booking-validation';
 
-/** The wedding details of a booking, for recording a new one and correcting an open one. */
+/** The wedding details of a booking or a paid event. */
 @Component({
   selector: 'app-wedding-details-fields',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -27,7 +27,7 @@ import type { DetailsDraft, Problems } from './booking-validation';
           <span class="problem">{{ issues.eventName }}</span>
         }
       </label>
-      @if (withDate()) {
+      @if (!isPaid()) {
         <label class="vw-field">
           Wedding date
           <input
@@ -76,6 +76,28 @@ import type { DetailsDraft, Problems } from './booking-validation';
         <span class="vw-hint">For guidance only. The number of guests is never limited.</span>
       </label>
     </div>
+    @if (!isPaid()) {
+      <label class="vw-field">
+        WhatsApp number
+        <input
+          class="vw-input"
+          type="tel"
+          name="contactPhone"
+          autocomplete="tel"
+          placeholder="e.g. 012-345 6789"
+          [attr.aria-invalid]="issues.contactPhone ? true : null"
+          [ngModel]="values.contactPhone"
+          (ngModelChange)="change({ contactPhone: $event })"
+        />
+        @if (issues.contactPhone) {
+          <span class="problem">{{ issues.contactPhone }}</span>
+        }
+        <span class="vw-hint">
+          For messages about this booking and its payment. Add the country code for a number outside
+          Malaysia.
+        </span>
+      </label>
+    }
   `,
   styles: [
     ADMIN_PAGE_STYLES,
@@ -89,8 +111,8 @@ import type { DetailsDraft, Problems } from './booking-validation';
 export class WeddingDetailsFieldsComponent {
   readonly draft = model.required<DetailsDraft>();
   readonly problems = input<Problems<DetailsDraft>>({});
-  /** A paid event moves through its own form, because deadlines depend on the date. */
-  readonly withDate = input(true);
+  /** Hides what does not belong to this form after payment: the phone, and the date with its own form. */
+  readonly isPaid = input(false);
 
   protected change(changes: Partial<DetailsDraft>): void {
     this.draft.update((draft) => ({ ...draft, ...changes }));

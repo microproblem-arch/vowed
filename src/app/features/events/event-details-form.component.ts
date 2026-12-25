@@ -8,7 +8,12 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { type DetailsDraft, detailsProblems, toDetails } from '../bookings/booking-validation';
+import {
+  type DetailsDraft,
+  EMPTY_DETAILS,
+  detailsProblems,
+  toDetails,
+} from '../bookings/booking-validation';
 import { WeddingDetailsFieldsComponent } from '../bookings/wedding-details-fields.component';
 import { EventService, type AdminEvent } from './event.service';
 import { EventFormComponent, type EventChange } from './event-form.component';
@@ -26,11 +31,7 @@ import { EventFormComponent, type EventChange } from './event-form.component';
       (submitted)="submit()"
       (closed)="closed.emit()"
     >
-      <app-wedding-details-fields
-        [(draft)]="draft"
-        [problems]="shownProblems()"
-        [withDate]="false"
-      />
+      <app-wedding-details-fields [(draft)]="draft" [problems]="shownProblems()" [isPaid]="true" />
       <span class="vw-hint">Guests see the venue on the invitation.</span>
     </app-event-form>
   `,
@@ -46,7 +47,13 @@ export class EventDetailsFormComponent {
 
   protected readonly draft = linkedSignal<DetailsDraft>(() => {
     const { eventName, eventDate, venueName, expectedAttendance } = this.event();
-    return { eventName, eventDate, venueName: venueName ?? '', expectedAttendance };
+    return {
+      ...EMPTY_DETAILS,
+      eventName,
+      eventDate,
+      venueName: venueName ?? '',
+      expectedAttendance,
+    };
   });
   protected readonly shownProblems = computed(() => {
     const { eventDate } = this.event();

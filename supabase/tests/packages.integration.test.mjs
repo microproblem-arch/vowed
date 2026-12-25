@@ -50,7 +50,7 @@ test('local package management', async (t) => {
     price_sen: 5000,
     upload_days: 3,
     retention_days: 14,
-    features: ['invitation', 'camera', 'gallery_upload'],
+    features: ['invitation', 'qr', 'camera', 'gallery_upload', 'download'],
     themes: ['ivory'],
     photo_filters: ['original', 'golden_hour'],
     storage_allocation_gb: 10,
@@ -153,10 +153,10 @@ test('local package management', async (t) => {
   });
 
   await t.test('a higher package can include video, but not without a source', async () => {
-    const withVideo = packageNamed('Video', { features: ['camera', 'video'] });
+    const withVideo = packageNamed('Video', { features: ['qr', 'camera', 'video', 'download'] });
     assert.equal((await create(admin.client, withVideo)).error, null);
-    const noSource = await create(admin.client, packageNamed('Bad', { features: ['video'] }));
-    assert.equal(noSource.error?.code, '23514');
+    const noSource = packageNamed('Bad', { features: ['qr', 'video', 'download'] });
+    assert.equal((await create(admin.client, noSource)).error?.code, '23514');
   });
 
   await t.test('PostgreSQL rejects inconsistent packages', async () => {
@@ -168,6 +168,9 @@ test('local package management', async (t) => {
       { name: '  ' },
       { themes: [] },
       { photo_filters: ['cinema'] },
+      // Every package includes the QR code and downloads.
+      { features: ['invitation', 'qr', 'camera'] },
+      { features: ['invitation', 'camera', 'download'] },
       { status: 'archived' },
       { promo_price_sen: 100 },
       { promo_price_sen: 5000, promo_starts_at: '2027-01-01', promo_ends_at: '2027-02-01' },

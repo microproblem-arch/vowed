@@ -36,7 +36,10 @@ export class BookingErrorComponent {
       'not-open',
       'request-changed',
       'not-approved',
-      'payment-pending',
+      'price-changed',
+      'addon-unavailable',
+      'quantity-exceeded',
+      'amount-mismatch',
       'replacement-required',
       'not-replaceable',
     ].includes(this.error());

@@ -10,11 +10,13 @@ import {
   type BookingService,
   type CustomerEvent,
   type Payment,
-  type PaymentAttempt,
-  type WeddingDetails,
+  type NewBooking,
+  type BookingDetails,
 } from '../../features/bookings/booking.service';
 import { CustomerService } from '../../features/customers/customer.service';
 import { PackageService } from '../../features/packages/package.service';
+import type { AddonLine } from '../../features/addons/addon-validation';
+import { SAMPLE_ADDON_LINES } from './demo-addon.service';
 import { DemoEventService } from './demo-event.service';
 
 /** The public members of BookingService, so the demo stand-in must keep the same contract. */
@@ -54,34 +56,26 @@ export class DemoBookingService implements BookingApi {
     return found ? { ok: true, value: found } : failure('not-found');
   }
 
-  async createRequest(
-    customerId: string,
-    packageId: string,
-    details: WeddingDetails,
-  ): Promise<BookingResult<string>> {
+  async createRequest(customerId: string, booking: NewBooking): Promise<BookingResult<string>> {
     await this.samples;
-    return this.add(customerId, packageId, details);
+    return this.add(customerId, booking);
   }
 
-  async approveRequest(id: string): Promise<BookingResult<void>> {
+  async approveRequest({ id }: BookingRequest): Promise<BookingResult<void>> {
     return this.changeOpen(id, { status: 'approved' });
   }
 
-  async resolvePayment(): Promise<BookingResult<void>> {
-    return failure('not-found');
-  }
-
-  async listPayments(): Promise<BookingResult<PaymentAttempt[]>> {
-    return { ok: true, value: [] };
-  }
-
-  async correctDetails(id: string, details: WeddingDetails): Promise<BookingResult<void>> {
+  async correctDetails(id: string, details: BookingDetails): Promise<BookingResult<void>> {
     return this.changeOpen(id, details);
   }
 
   async changePackage(id: string, packageId: string): Promise<BookingResult<void>> {
     const agreedPackage = await this.agree(packageId);
     return agreedPackage ? this.changeOpen(id, { agreedPackage }) : failure('package-unavailable');
+  }
+
+  async correctAddons(id: string, addons: readonly AddonLine[]): Promise<BookingResult<void>> {
+    return this.changeOpen(id, { addons: [...addons] });
   }
 
   async closeRequest(
@@ -93,16 +87,19 @@ export class DemoBookingService implements BookingApi {
     return this.changeOpen(id, { status, closingReason: reason });
   }
 
-  async confirmPayment(
-    request: BookingRequest,
-    _packageId: string,
-    payment: Payment,
-  ): Promise<BookingResult<string>> {
+  async confirmPayment(reviewed: BookingRequest, payment: Payment): Promise<BookingResult<string>> {
+    const request = this.requests.find(({ id }) => id === reviewed.id);
+    if (!request) {
+      return failure('not-found');
+    }
     if (this.events.hasPayment(payment.reference)) {
       return failure('payment-recorded');
     }
     if (request.status !== 'approved') {
       return failure('not-approved');
+    }
+    if (payment.amountSen !== request.totalSen) {
+      return failure('amount-mismatch');
     }
     const eventId = crypto.randomUUID();
     const booked = this.changeOpen(request.id, { status: 'booked', eventId });
@@ -119,9 +116,26 @@ export class DemoBookingService implements BookingApi {
 
   /** SAMPLE bookings of the sample customers. */
   private async addSamples(): Promise<void> {
-    const details = { venueName: 'Dewan Seri', expectedAttendance: 480 };
-    await this.add('c1', 'classic', { ...details, eventName: 'Sanding', eventDate: '2027-09-12' });
-    await this.add('c3', 'grand', { ...details, eventName: 'Resepsi', eventDate: '2027-11-20' });
+    const shared = {
+      venueName: 'Dewan Seri',
+      expectedAttendance: 480,
+      contactPhone: '60123456789',
+      totalSen: 0,
+    };
+    await this.add('c1', {
+      ...shared,
+      packageId: 'classic',
+      eventName: 'Sanding',
+      eventDate: '2027-09-12',
+      addons: SAMPLE_ADDON_LINES,
+    });
+    await this.add('c3', {
+      ...shared,
+      packageId: 'grand',
+      eventName: 'Resepsi',
+      eventDate: '2027-11-20',
+      addons: [],
+    });
     // This one still needs a review.
     this.requests = this.requests.map((request) =>
       request.customerId === 'c3' ? { ...request, status: 'submitted' } : request,
@@ -130,8 +144,7 @@ export class DemoBookingService implements BookingApi {
 
   private async add(
     customerId: string,
-    packageId: string,
-    details: WeddingDetails,
+    { packageId, addons, ...details }: NewBooking,
   ): Promise<BookingResult<string>> {
     const [customer, agreedPackage] = await Promise.all([
       this.customers.getCustomer(customerId),
@@ -156,8 +169,10 @@ export class DemoBookingService implements BookingApi {
         createdAt: new Date().toISOString(),
         eventId: null,
         agreedPackage,
+        addons: [...addons],
+        totalSen: totalOf(agreedPackage, addons),
+        version: 'demo',
         closingReason: null,
-        hasPaymentToReview: false,
       },
       ...this.requests,
     ];
@@ -175,11 +190,20 @@ export class DemoBookingService implements BookingApi {
     if (!this.requests.some((request) => request.id === id && isOpen(request))) {
       return failure('not-open');
     }
-    this.requests = this.requests.map((request) =>
-      request.id === id ? { ...request, ...changes } : request,
-    );
+    this.requests = this.requests.map((request) => {
+      if (request.id !== id) {
+        return request;
+      }
+      const changed = { ...request, ...changes };
+      const { agreedPackage, addons } = changed;
+      return { ...changed, totalSen: agreedPackage && totalOf(agreedPackage, addons) };
+    });
     return { ok: true, value: undefined };
   }
+}
+
+function totalOf(agreed: AgreedPackage, addons: readonly AddonLine[]): number {
+  return addons.reduce((total, line) => total + line.totalSen, agreed.priceSen);
 }
 
 function isOpen(request: BookingRequest): boolean {

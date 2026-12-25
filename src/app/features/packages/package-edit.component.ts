@@ -24,6 +24,7 @@ import {
 } from './package-validation';
 import {
   PackageService,
+  STANDARD_FEATURES,
   type PackageErrorKind,
   type PackageFeature,
   type PackageStatus,
@@ -32,6 +33,7 @@ import {
 const FEATURES = (Object.keys(FEATURE_LABELS) as PackageFeature[]).map((id) => ({
   id,
   label: FEATURE_LABELS[id],
+  isStandard: STANDARD_FEATURES.includes(id),
 }));
 
 const THEMES: readonly { id: WeddingTheme; label: string; background: string; accent: string }[] = [
@@ -49,7 +51,7 @@ const NEW_PACKAGE: PackageDraft = {
   uploadDays: null,
   retentionDays: null,
   storageGb: null,
-  features: [],
+  features: STANDARD_FEATURES,
   themes: [],
   photoFilters: ['original'],
   status: 'hidden',
@@ -145,7 +147,6 @@ type EditState = { status: 'loading' | 'ready' } | { status: 'error'; error: Pac
                 @if (issues.priceRm) {
                   <span class="problem">{{ issues.priceRm }}</span>
                 }
-                <span class="vw-hint">Payment is confirmed manually.</span>
               </label>
             </div>
             <label class="vw-field">
@@ -227,12 +228,14 @@ type EditState = { status: 'loading' | 'ready' } | { status: 'error'; error: Pac
                   <input
                     type="checkbox"
                     [checked]="values.features.includes(feature.id)"
+                    [disabled]="feature.isStandard"
                     (change)="change({ features: toggled(values.features, feature.id) })"
                   />
                   {{ feature.label }}
                 </label>
               }
             </div>
+            <span class="vw-hint">The QR code and album download are always included.</span>
             @if (issues.features) {
               <span class="problem">{{ issues.features }}</span>
             }

@@ -50,6 +50,14 @@ export type PackageOption = Pick<
   | 'status'
 >;
 
+/** What a booking made now would cost, without add-ons. */
+export function currentPriceSen(option: Pick<Package, 'priceSen' | 'promoPriceSen'>): number {
+  return option.promoPriceSen ?? option.priceSen;
+}
+
+/** Every package includes these. The database refuses one without them. */
+export const STANDARD_FEATURES: readonly PackageFeature[] = ['qr', 'download'];
+
 export type PackageValues = Omit<Package, 'id' | 'promoPriceSen'>;
 
 export type PackageErrorKind =

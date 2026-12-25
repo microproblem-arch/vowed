@@ -15,6 +15,8 @@ test('local bookings, events and upgrades', async (t) => {
     basic,
     createPackage,
     bookingFor,
+    paymentFor,
+    record,
     book,
     bookAndPublish,
     readEvent,
@@ -44,7 +46,8 @@ test('local bookings, events and upgrades', async (t) => {
     const eventId = await book(couple);
     for (const client of [anonymous, couple.client, trusted]) {
       for (const attempt of [
-        client.rpc('create_booking', bookingFor(couple)),
+        client.rpc('create_booking_request', bookingFor(couple)),
+        client.rpc('confirm_booking_payment', await paymentFor(randomUUID())),
         upgrade(client, eventId),
         client.rpc('extend_event', {
           target_event_id: eventId,
@@ -75,95 +78,64 @@ test('local bookings, events and upgrades', async (t) => {
     assert.equal(event.status, 'draft');
   });
 
-  await t.test('a request becomes one event for the same customer', async () => {
-    const request = {
-      customer_id: couple.id,
-      event_name: 'Nikah',
-      event_date: dateFromToday(40),
-      venue_name: 'Masjid',
-      expected_attendance: 100,
+  await t.test('a booking that a couple sends becomes one event', async () => {
+    const onSale = await createPackage('On sale', { status: 'active' });
+    const { target_customer_id, ...details } = bookingFor(couple, {
+      target_package_id: onSale.id,
+      new_event_name: 'Nikah',
+    });
+    const send = async () => {
+      const { data, error } = await couple.client.rpc('submit_booking_request', details);
+      assert.equal(error, null);
+      return { target_request_id: data };
     };
-    const sendRequest = () =>
-      couple.client.from('trn_booking_request').insert(request).select('id, status').single();
+    const asAdmin = (name, parameters) => admin.client.rpc(name, parameters);
 
-    const { data: sent, error } = await sendRequest();
-    assert.equal(error, null);
-    assert.equal(sent.status, 'submitted');
+    const sent = await send();
+    const payment = await paymentFor(sent.target_request_id);
+    const early = await asAdmin('confirm_booking_payment', payment);
+    assert.equal(early.error?.details, 'REQUEST_NOT_APPROVED');
+    const { reviewed_version } = payment;
+    const approval = await asAdmin('approve_booking_request', { ...sent, reviewed_version });
+    assert.equal(approval.error, null);
 
-    const approve = {
-      target_request_id: sent.id,
-      reviewed_package_id: basic.id,
-      reviewed_price_sen: 4900,
-    };
-    // The couple left the package to Dua Dara, so an Admin chooses it before approving.
-    const early = await admin.client.rpc('approve_booking_request', approve);
-    assert.equal(early.error?.details, 'PACKAGE_REQUIRED');
-    const chosen = { target_request_id: sent.id, new_package_id: basic.id };
-    assert.equal((await admin.client.rpc('correct_request_package', chosen)).error, null);
-    assert.equal((await admin.client.rpc('approve_booking_request', approve)).error, null);
-
-    const forOther = await admin.client.rpc(
-      'create_booking',
-      bookingFor(otherCouple, { target_request_id: sent.id }),
-    );
-    assert.equal(forOther.error?.details, 'REQUEST_NOT_OPEN');
-
-    const requested = {
-      target_request_id: sent.id,
-      new_event_name: request.event_name,
-      new_event_date: request.event_date,
-      new_venue_name: request.venue_name,
-      attendance: request.expected_attendance,
-    };
     const attempts = await Promise.all(
-      [1, 2, 3].map(() => admin.client.rpc('create_booking', bookingFor(couple, requested))),
+      [1, 2, 3].map(() => asAdmin('confirm_booking_payment', payment)),
     );
-    assert.equal(attempts.filter(({ error }) => error === null).length, 1);
+    const booked = attempts.filter(({ error }) => error === null);
+    assert.equal(booked.length, 1);
+    assert.equal((await readEvent(booked[0].data)).customer_id, target_customer_id);
 
-    const { data: declined } = await sendRequest();
-    const decline = { target_request_id: declined.id, change_reason: 'Fully booked' };
-    assert.equal((await admin.client.rpc('decline_booking_request', decline)).error, null);
-    const again = await admin.client.rpc('decline_booking_request', decline);
+    const declined = { ...(await send()), change_reason: 'Fully booked' };
+    assert.equal((await asAdmin('decline_booking_request', declined)).error, null);
+    const again = await asAdmin('decline_booking_request', declined);
     assert.equal(again.error?.details, 'REQUEST_NOT_OPEN');
 
-    const { data: withdrawn } = await sendRequest();
-    const withdraw = { target_request_id: withdrawn.id };
-    const byOther = await otherCouple.client.rpc('withdraw_booking_request', withdraw);
+    const withdrawn = await send();
+    const byOther = await otherCouple.client.rpc('withdraw_booking_request', withdrawn);
     assert.equal(byOther.error?.details, 'REQUEST_NOT_OPEN');
-    assert.equal((await couple.client.rpc('withdraw_booking_request', withdraw)).error, null);
-
-    const spoofed = await couple.client
-      .from('trn_booking_request')
-      .insert({ ...request, customer_id: otherCouple.id });
-    assert.equal(spoofed.error?.code, '42501');
-    const preApproved = await couple.client
-      .from('trn_booking_request')
-      .insert({ ...request, status: 'booked' });
-    assert.equal(preApproved.error?.code, '42501');
+    assert.equal((await couple.client.rpc('withdraw_booking_request', withdrawn)).error, null);
   });
 
-  await t.test('a booking sent several times creates one event', async () => {
-    const booking = bookingFor(couple, { new_event_name: 'Double submit' });
-    const results = await Promise.all(
-      Array.from({ length: 8 }, () => admin.client.rpc('create_booking', booking)),
-    );
-    assert.equal(results.filter(({ error }) => error === null).length, 1);
-    assert.ok(
-      results.every(({ error }) => error === null || error.details === 'DUPLICATE_BOOKING'),
-    );
-  });
-
-  await t.test('bookings need a couple and a package that is for sale', async () => {
+  await t.test('bookings need a couple, a package that is for sale and a reference', async () => {
     const inactive = await createPackage('Inactive', { status: 'inactive' });
     for (const [changes, code] of [
       [{ target_customer_id: admin.id }, 'CUSTOMER_NOT_FOUND'],
       [{ target_package_id: inactive.id }, 'PACKAGE_UNAVAILABLE'],
     ]) {
-      const result = await admin.client.rpc('create_booking', bookingFor(couple, changes));
+      const booking = bookingFor(couple, changes);
+      const result = await admin.client.rpc('create_booking_request', booking);
       assert.equal(result.error?.details, code);
     }
-    const unpaid = bookingFor(couple, { paid_reference: ' ' });
-    assert.equal((await admin.client.rpc('create_booking', unpaid)).error?.code, '23514');
+    const unpaid = await paymentFor(await record(couple), { paid_reference: ' ' });
+    const refused = await admin.client.rpc('confirm_booking_payment', unpaid);
+    assert.equal(refused.error?.code, '23514');
+    // Closes the booking, because the next tests use the same name and date.
+    const paid = await admin.client.rpc('confirm_booking_payment', {
+      ...unpaid,
+      paid_reference: `REF-${randomUUID()}`,
+    });
+    assert.equal(paid.error, null);
   });
 
   await t.test('editing a package does not change a sold event', async () => {
@@ -175,7 +147,7 @@ test('local bookings, events and upgrades', async (t) => {
       .update({
         upload_days: 0,
         retention_days: 1,
-        features: ['invitation'],
+        features: ['invitation', 'qr', 'download'],
         themes: ['rose'],
         photo_filters: ['original'],
         storage_allocation_gb: 1,
@@ -312,7 +284,7 @@ test('local bookings, events and upgrades', async (t) => {
     assert.equal(after.retention_days, 90);
     assert.equal(after.retention_ends_on, dateFromToday(120));
     assert.equal(after.cfg_event_storage.allocation_gb, 60);
-    assert.deepEqual(after.features, ['invitation', 'camera', 'video']);
+    assert.deepEqual(after.features, ['invitation', 'qr', 'camera', 'video', 'download']);
     assert.deepEqual(after.themes, ['rose', 'ivory']);
     assert.deepEqual(after.photo_filters, ['original', 'heritage', 'cinema']);
 
@@ -443,41 +415,21 @@ test('local bookings, events and upgrades', async (t) => {
       createPackage('Hidden'),
       createPackage('Retired', { status: 'inactive' }),
     ]);
-    const send = (package_id) =>
-      couple.client
-        .from('trn_booking_request')
-        .insert({
-          customer_id: couple.id,
-          event_name: 'Tandang',
-          event_date: dateFromToday(50),
-          venue_name: 'Dewan',
-          expected_attendance: 200,
-          package_id,
-        })
-        .select('id')
-        .single();
-    for (const unavailable of [hidden, inactive]) {
-      assert.equal((await send(unavailable.id)).error?.code, '42501');
-    }
-    const { data: request, error } = await send(chosen.id);
-    assert.equal(error, null);
-    const correct = (new_package_id) =>
-      admin.client.rpc('correct_request_package', {
-        target_request_id: request.id,
-        new_package_id,
+    const send = (target_package_id) => {
+      const { target_customer_id, ...details } = bookingFor(couple, {
+        target_package_id,
+        new_event_name: 'Tandang',
       });
-    const confirm = (packageId) =>
-      admin.client.rpc(
-        'create_booking',
-        bookingFor(couple, {
-          target_request_id: request.id,
-          target_package_id: packageId,
-          new_event_name: 'Tandang',
-          new_event_date: dateFromToday(50),
-          new_venue_name: 'Dewan',
-          attendance: 200,
-        }),
-      );
+      return couple.client.rpc('submit_booking_request', details);
+    };
+    for (const unavailable of [hidden, inactive]) {
+      assert.equal((await send(unavailable.id)).error?.details, 'PACKAGE_UNAVAILABLE');
+    }
+    const { data: requestId, error } = await send(chosen.id);
+    assert.equal(error, null);
+    const target = { target_request_id: requestId };
+    const correct = (new_package_id) =>
+      admin.client.rpc('correct_request_package', { ...target, new_package_id });
 
     assert.equal((await correct(inactive.id)).error?.details, 'PACKAGE_UNAVAILABLE');
     assert.equal((await correct(chosen.id)).error?.details, 'NOTHING_TO_CHANGE');
@@ -485,27 +437,26 @@ test('local bookings, events and upgrades', async (t) => {
     const direct = await admin.client
       .from('trn_booking_request')
       .update({ package_id: chosen.id })
-      .eq('id', request.id);
+      .eq('id', requestId);
     assert.equal(direct.error?.code, '42501', 'Corrections cannot skip the history');
 
-    assert.equal((await confirm(right.id)).error?.details, 'REQUEST_NOT_APPROVED');
+    const payment = await paymentFor(requestId);
     const approval = await admin.client.rpc('approve_booking_request', {
-      target_request_id: request.id,
-      reviewed_package_id: right.id,
-      reviewed_price_sen: 4900,
+      ...target,
+      reviewed_version: payment.reviewed_version,
     });
     assert.equal(approval.error, null);
-    const booked = await confirm(right.id);
+    const booked = await admin.client.rpc('confirm_booking_payment', payment);
     assert.equal(booked.error, null);
     assert.equal((await readEvent(booked.data)).package_id, right.id);
     assert.equal((await correct(chosen.id)).error?.details, 'REQUEST_NOT_OPEN');
 
-    const [record] = await queryLocalDatabase(
+    const [entry] = await queryLocalDatabase(
       `select actor_user_id, details->>'before' as before, details->>'after' as after
        from public.aud_activity_log
-       where booking_request_id = '${request.id}' and action = 'request_package_corrected'`,
+       where booking_request_id = '${requestId}' and action = 'request_package_corrected'`,
     );
-    assert.deepEqual(record, { actor_user_id: admin.id, before: chosen.id, after: right.id });
+    assert.deepEqual(entry, { actor_user_id: admin.id, before: chosen.id, after: right.id });
   });
 
   await t.test('cancelling needs a reason, stops changes and keeps every record', async () => {
@@ -555,42 +506,41 @@ test('local bookings, events and upgrades', async (t) => {
   });
 
   await t.test('a wrong booking is cancelled and booked again with the same payment', async () => {
-    const booking = bookingFor(couple, { new_event_name: 'Wrong package' });
-    const wrong = await admin.client.rpc('create_booking', booking);
-    assert.equal(wrong.error, null);
-    const corrected = { ...booking, target_package_id: premium.id };
-    const tooSoon = await admin.client.rpc('create_booking', corrected);
-    assert.equal(tooSoon.error?.details, 'DUPLICATE_BOOKING');
-
+    const paid_reference = `REF-${randomUUID()}`;
+    const wrong = await book(couple, { new_event_name: 'Wrong package' }, { paid_reference });
     const cancelled = await admin.client.rpc('cancel_event', {
-      target_event_id: wrong.data,
+      target_event_id: wrong,
       change_reason: 'Wrong package',
     });
     assert.equal(cancelled.error, null);
-    const unlinked = await admin.client.rpc('create_booking', corrected);
-    assert.equal(unlinked.error?.details, 'REPLACEMENT_REQUIRED');
-    const replacement = { ...corrected, paid_amount_sen: 7900, replaced_event_id: wrong.data };
-    const forOther = { ...replacement, target_customer_id: otherCouple.id };
-    for (const invalid of [forOther, { ...replacement, replaced_event_id: await book(couple) }]) {
-      const result = await admin.client.rpc('create_booking', invalid);
-      assert.equal(result.error?.details, 'EVENT_NOT_REPLACEABLE');
+
+    const dearer = await createPackage('Dearer', { price_sen: 7900 });
+    const right = { target_package_id: dearer.id, reviewed_total_sen: 7900 };
+    const confirm = async (requestId, replaced_event_id) =>
+      admin.client.rpc(
+        'confirm_booking_payment',
+        await paymentFor(requestId, { paid_amount_sen: 7900, paid_reference, replaced_event_id }),
+      );
+    const requestId = await record(couple, { ...right, new_event_name: 'Right package' });
+    const forOther = await record(otherCouple, right);
+    assert.equal((await confirm(requestId)).error?.details, 'REPLACEMENT_REQUIRED');
+    for (const attempt of [confirm(forOther, wrong), confirm(requestId, await book(couple))]) {
+      assert.equal((await attempt).error?.details, 'EVENT_NOT_REPLACEABLE');
     }
-    const attempts = await Promise.all(
-      [1, 2, 3].map(() => admin.client.rpc('create_booking', replacement)),
-    );
-    const right = attempts.find(({ error }) => error === null);
-    assert.equal(attempts.filter(({ error }) => error === null).length, 1);
-    assert.equal((await readEvent(right.data)).package_id, premium.id);
-    const [original] = (await readEvent(wrong.data)).trn_event_purchase;
+    const attempts = await Promise.all([1, 2, 3].map(() => confirm(requestId, wrong)));
+    const [booked, ...others] = attempts.filter(({ error }) => error === null);
+    assert.equal(others.length, 0);
+    assert.equal((await readEvent(booked.data)).package_id, dearer.id);
+    const [original] = (await readEvent(wrong)).trn_event_purchase;
     assert.equal(original.package_id, basic.id, 'The first purchase is unchanged');
 
     const revenueOf = (client) =>
       client
         .from('revenue_purchase')
         .select('event_id, amount_sen')
-        .eq('payment_reference', booking.paid_reference);
+        .eq('payment_reference', paid_reference);
     assert.deepEqual((await revenueOf(admin.client)).data, [
-      { event_id: right.data, amount_sen: 7900 },
+      { event_id: booked.data, amount_sen: 7900 },
     ]);
     assert.deepEqual((await revenueOf(couple.client)).data, []);
     assert.equal((await revenueOf(anonymous)).error?.code, '42501');

@@ -166,8 +166,13 @@ test('guest pages in a browser', async (t) => {
     features: ['invitation', 'wishes', 'camera', 'gallery_upload'],
   });
   const cameraOnly = await createPackage('Camera only');
+  // A customer has one open booking per event name and date, and these are booked at the same time.
+  let eventCount = 0;
   const publish = (customer = couple, packageId = complete.id) =>
-    bookAndPublish(customer, { target_package_id: packageId });
+    bookAndPublish(customer, {
+      target_package_id: packageId,
+      new_event_name: `Sanding ${++eventCount}`,
+    });
   const [cameraEvent, first, second, cancelled, expired, closed] = await Promise.all([
     publish(couple, cameraOnly.id),
     publish(),

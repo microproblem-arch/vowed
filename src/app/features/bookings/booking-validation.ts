@@ -1,10 +1,20 @@
 import { addDays } from '../../core/business-date';
-import { toSen } from '../packages/package-validation';
-import type { Payment, WeddingDetails } from './booking.service';
+import { formatRm } from '../../core/models/booking.model';
+import { toPhoneDigits } from '../../core/phone';
+import { priceProblem, toSen } from '../packages/package-validation';
+import type { BookingDetails, Payment, WeddingDetails } from './booking.service';
 
-/** The form's values. A cleared number field is null. */
-export type DetailsDraft = Omit<WeddingDetails, 'expectedAttendance'> & {
+/** The form's values. A cleared number field is null, and the phone is as it was typed. */
+export type DetailsDraft = Omit<BookingDetails, 'expectedAttendance'> & {
   expectedAttendance: number | null;
+};
+
+export const EMPTY_DETAILS: DetailsDraft = {
+  eventName: '',
+  eventDate: '',
+  venueName: '',
+  expectedAttendance: null,
+  contactPhone: '',
 };
 
 export interface PaymentDraft {
@@ -59,26 +69,55 @@ export function toDetails(draft: DetailsDraft): WeddingDetails {
   };
 }
 
-export function paymentProblems(draft: PaymentDraft, today: string): Problems<PaymentDraft> {
-  const problems: Problems<PaymentDraft> = {};
+/** A booking also needs a phone number, because Dua Dara sends the payment instructions there. */
+export function bookingDetailsProblems(
+  draft: DetailsDraft,
+  today: string,
+  savedDate?: string,
+): Problems<DetailsDraft> {
+  const problems = detailsProblems(draft, today, savedDate);
+  if (!toPhoneDigits(draft.contactPhone)) {
+    problems.contactPhone = 'Enter a valid phone number.';
+  }
+  return problems;
+}
+
+/** Call only with a draft that has no problems. */
+export function toBookingDetails(draft: DetailsDraft): BookingDetails {
+  return { ...toDetails(draft), contactPhone: toPhoneDigits(draft.contactPhone)! };
+}
+
+/** `totalSen` is the booking's total, which must be paid in full. An upgrade has no agreed amount. */
+export function paymentProblems(
+  draft: PaymentDraft,
+  today: string,
+  totalSen?: number,
+): Problems<PaymentDraft> {
+  const problems: Problems<PaymentDraft> = referenceProblems(draft, today);
   if (draft.amountRm === null || draft.amountRm < 0) {
     problems.amountRm = 'Enter the amount received.';
-  } else if (draft.amountRm !== toSen(draft.amountRm) / 100) {
-    problems.amountRm = 'Use at most two decimal places.';
-  }
-  const referenceProblem = textProblem(
-    draft.reference,
-    REFERENCE_MAX_LENGTH,
-    'Enter the payment reference.',
-  );
-  if (referenceProblem) {
-    problems.reference = referenceProblem;
-  }
-  if (!draft.paidOn || draft.paidOn > today) {
-    problems.paidOn = 'Choose the payment date, today or earlier.';
+  } else if (priceProblem(draft.amountRm)) {
+    problems.amountRm = priceProblem(draft.amountRm);
+  } else if (totalSen !== undefined && toSen(draft.amountRm) !== totalSen) {
+    problems.amountRm = `The payment must be exactly ${formatRm(totalSen)}, the booking total.`;
   }
   if (!draft.verified) {
     problems.verified = 'Confirm that you checked the payment.';
+  }
+  return problems;
+}
+
+export function referenceProblems(
+  { reference, paidOn }: Pick<PaymentDraft, 'reference' | 'paidOn'>,
+  today: string,
+): Problems<Pick<PaymentDraft, 'reference' | 'paidOn'>> {
+  const problems: Problems<Pick<PaymentDraft, 'reference' | 'paidOn'>> = {};
+  const problem = textProblem(reference, REFERENCE_MAX_LENGTH, 'Enter the payment reference.');
+  if (problem) {
+    problems.reference = problem;
+  }
+  if (!paidOn || paidOn > today) {
+    problems.paidOn = 'Choose the payment date, today or earlier.';
   }
   return problems;
 }

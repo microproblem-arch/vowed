@@ -62,7 +62,7 @@ export class CoupleDashboardComponent {
   protected readonly toPay = resource({
     loader: async () => {
       const result = await this.ownBookings.listBookings();
-      return result.ok ? result.value.filter((booking) => booking.canPayOnline) : [];
+      return result.ok ? result.value.filter(({ status }) => status === 'approved') : [];
     },
   });
 

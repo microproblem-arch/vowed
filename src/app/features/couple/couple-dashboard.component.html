@@ -38,9 +38,10 @@
 @for (booking of toPay.value(); track booking.id) {
   <section class="vw-pane pay" aria-label="Payment">
     <span>
-      <b>{{ booking.eventName }}</b> is approved. Pay for it to create your event.
+      <b>{{ booking.eventName }}</b> is approved. Dua Dara sends the payment instructions on
+      WhatsApp, and creates your event when they confirm the payment.
     </span>
-    <a class="vw-btn vw-btn--primary" routerLink="../bookings">Go to payment</a>
+    <a class="vw-btn vw-btn--primary" routerLink="../bookings">View booking</a>
   </section>
 }
 

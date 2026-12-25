@@ -31,6 +31,7 @@ test('local guest photos', async (t) => {
     trusted,
     createPackage,
     book,
+    record,
     bookAndPublish,
     signInAs,
   } = await createEventFixtures(t, 'media');
@@ -351,15 +352,7 @@ test('local guest photos', async (t) => {
     await changeEvent(id, "features = array_append(features, 'wishes')");
     const wish = { guest_token: guest, wish_id: randomUUID(), wish_message: 'Tahniah' };
     assert.equal((await anonymous.rpc('send_wish', wish)).error, null);
-    const request = {
-      customer_id: customer.id,
-      event_name: 'Nikah',
-      event_date: dateFromToday(60),
-      venue_name: 'Dewan Seri',
-      expected_attendance: 200,
-    };
-    const saved = await client.from('trn_booking_request').insert(request).select('id').single();
-    assert.equal(saved.error, null);
+    const requestId = await record(customer, { new_event_name: 'Nikah' });
 
     const files = client.storage.from('event-photo');
     const path = `${id}/${mediaId}/original`;
@@ -403,11 +396,9 @@ test('local guest photos', async (t) => {
     );
     const edit = await client.from('mst_event').update({ heading: 'X' }).eq('id', id).select('id');
     assert.deepEqual(edit.data, []);
-    const insert = await client.from('trn_booking_request').insert(request);
-    assert.equal(insert.error?.code, '42501');
     const published = await client.rpc('publish_event', { target_event_id: draftId });
     assert.equal(published.error?.details, 'EVENT_NOT_FOUND');
-    const withdrawal = { target_request_id: saved.data.id };
+    const withdrawal = { target_request_id: requestId };
     const withdrawn = await client.rpc('withdraw_booking_request', withdrawal);
     assert.equal(withdrawn.error?.details, 'REQUEST_NOT_OPEN');
     assert.ok((await client.auth.getUser()).error);

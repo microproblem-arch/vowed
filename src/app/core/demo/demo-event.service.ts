@@ -107,6 +107,30 @@ export class DemoEventService implements EventApi {
     return result;
   }
 
+  async correctPayment(
+    purchaseId: string,
+    payment: Pick<Payment, 'reference' | 'paidOn'>,
+    reason: string,
+  ): Promise<EventResult<void>> {
+    const found = this.items.find(({ purchases }) => purchases.some(({ id }) => id === purchaseId));
+    if (!found) {
+      return failure('not-found');
+    }
+    const { reference, paidOn: purchasedOn } = payment;
+    this.items = this.items.map((item) =>
+      item === found
+        ? {
+            ...item,
+            purchases: item.purchases.map((purchase) =>
+              purchase.id === purchaseId ? { ...purchase, reference, purchasedOn } : purchase,
+            ),
+          }
+        : item,
+    );
+    this.log(found.event.id, 'payment_corrected', reason);
+    return { ok: true, value: undefined };
+  }
+
   async cancel(id: string, reason: string): Promise<EventResult<void>> {
     return this.change(id, 'event_cancelled', { stage: 'cancelled' }, reason);
   }

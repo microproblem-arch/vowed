@@ -1,9 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { todayInMalaysia } from '../../core/business-date';
-import { type DetailsDraft, detailsProblems, toDetails } from '../bookings/booking-validation';
-import { PackageChoiceComponent } from '../bookings/package-choice.component';
-import { WeddingDetailsFieldsComponent } from '../bookings/wedding-details-fields.component';
+import type { AddonOption } from '../addons/addon.service';
+import { BookingFormComponent } from '../bookings/booking-form.component';
+import type { NewBooking } from '../bookings/booking.service';
 import { COUPLE_PAGE_STYLES } from '../couple/couple-page.styles';
 import type { PackageOption } from '../packages/package.service';
 import {
@@ -15,15 +14,15 @@ import {
 type PageState =
   | { status: 'loading' }
   | { status: 'error'; error: OwnBookingErrorKind }
-  | { status: 'ready'; packages: PackageOption[] };
+  | { status: 'ready'; packages: PackageOption[]; addons: AddonOption[] };
 
 const NEXT_STEPS = [
-  { title: 'You send your booking', detail: 'Event, date, venue, guests and package.' },
+  { title: 'You send your booking', detail: 'Wedding details, package and add-ons.' },
   {
     title: 'Dua Dara reviews it',
-    detail: 'We check the details, and suggest a package if you did not choose one.',
+    detail: 'We check the date and the add-ons, and contact you if something is not available.',
   },
-  { title: 'You pay', detail: 'You can pay once your booking is approved.' },
+  { title: 'You pay', detail: 'We send the payment instructions on WhatsApp after approval.' },
   { title: 'Your event is created', detail: 'With its own invitation and guest album.' },
 ];
 
@@ -31,7 +30,7 @@ const NEXT_STEPS = [
 @Component({
   selector: 'app-request-booking',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PackageChoiceComponent, RouterLink, WeddingDetailsFieldsComponent],
+  imports: [BookingFormComponent, RouterLink],
   template: `
     <div class="head">
       <div>
@@ -42,7 +41,7 @@ const NEXT_STEPS = [
     </div>
     @let current = state();
     @if (current.status === 'loading') {
-      <p class="muted" role="status">Loading packages…</p>
+      <p class="muted" role="status">Loading packages and add-ons…</p>
     } @else if (current.status === 'error') {
       <div class="vw-pane note" role="alert">
         <p>{{ messages[current.error] }}</p>
@@ -50,34 +49,19 @@ const NEXT_STEPS = [
       </div>
     } @else {
       <div class="cols">
-        <form class="wide" novalidate (submit)="send($event)">
-          <section class="vw-pane card">
-            <h2>1 · Your event</h2>
-            <app-wedding-details-fields [(draft)]="draft" [problems]="shownProblems()" />
-            <p class="vw-hint">
-              Each event is booked on its own. Having a nikah and a sanding? Send a booking for
-              each.
-            </p>
-          </section>
-          <section class="vw-pane card">
-            <h2>2 · Package</h2>
-            <app-package-choice
-              [packages]="current.packages"
-              [(chosenId)]="packageId"
-              noneLabel="Help me choose"
-            />
-            <p class="vw-hint">
-              Your booking keeps the price and contents shown here, even if the package changes
-              later.
-            </p>
-          </section>
+        <app-booking-form
+          class="wide"
+          [packages]="current.packages"
+          [addons]="current.addons"
+          [saving]="sending()"
+          submitLabel="Send booking"
+          savingLabel="Sending…"
+          (completed)="send($event)"
+        >
           @if (error(); as failure) {
             <p class="vw-pane note failure" role="alert">{{ messages[failure] }}</p>
           }
-          <button type="submit" class="vw-btn vw-btn--primary start" [disabled]="sending()">
-            {{ sending() ? 'Sending…' : 'Send booking' }}
-          </button>
-        </form>
+        </app-booking-form>
         <aside class="narrow">
           <div class="vw-pane card">
             <div class="vw-eyebrow">What happens next</div>
@@ -112,10 +96,6 @@ const NEXT_STEPS = [
         gap: 12px;
       }
 
-      .start {
-        align-self: flex-start;
-      }
-
       p {
         margin: 0;
       }
@@ -129,22 +109,10 @@ const NEXT_STEPS = [
 export class RequestBookingComponent {
   private readonly bookings = inject(OwnBookingService);
   private readonly router = inject(Router);
-  private readonly submitted = signal(false);
 
   protected readonly state = signal<PageState>({ status: 'loading' });
-  protected readonly draft = signal<DetailsDraft>({
-    eventName: '',
-    eventDate: '',
-    venueName: '',
-    expectedAttendance: null,
-  });
-  /** Null leaves the choice to Dua Dara. */
-  protected readonly packageId = signal<string | null>(null);
   protected readonly sending = signal(false);
   protected readonly error = signal<OwnBookingErrorKind | null>(null);
-  protected readonly shownProblems = computed(() =>
-    this.submitted() ? detailsProblems(this.draft(), todayInMalaysia()) : {},
-  );
   protected readonly nextSteps = NEXT_STEPS;
   protected readonly messages = OWN_BOOKING_ERROR_MESSAGES;
 
@@ -153,31 +121,46 @@ export class RequestBookingComponent {
   }
 
   protected async load(): Promise<void> {
-    this.state.set({ status: 'loading' });
-    const result = await this.bookings.listPackages();
-    this.state.set(
-      result.ok
-        ? { status: 'ready', packages: result.value }
-        : { status: 'error', error: result.error },
-    );
+    if (this.state().status !== 'ready') {
+      this.state.set({ status: 'loading' });
+    }
+    const [packages, addons] = await Promise.all([
+      this.bookings.listPackages(),
+      this.bookings.listAddons(),
+    ]);
+    if (!packages.ok) {
+      this.fail(packages.error);
+    } else if (!addons.ok) {
+      this.fail(addons.error);
+    } else {
+      this.state.set({ status: 'ready', packages: packages.value, addons: addons.value });
+    }
   }
 
-  protected async send(event: Event): Promise<void> {
-    event.preventDefault();
+  /** An open form stays, so nothing that was typed is lost. */
+  private fail(error: OwnBookingErrorKind): void {
+    if (this.state().status === 'ready') {
+      this.error.set(error);
+    } else {
+      this.state.set({ status: 'error', error });
+    }
+  }
+
+  protected async send(booking: NewBooking): Promise<void> {
     if (this.sending()) {
       return;
     }
-    this.submitted.set(true);
     this.error.set(null);
-    if (Object.keys(this.shownProblems()).length > 0) {
-      return;
-    }
     this.sending.set(true);
-    const result = await this.bookings.send(toDetails(this.draft()), this.packageId());
+    const result = await this.bookings.send(booking);
     if (result.ok) {
       await this.router.navigateByUrl('/couple/bookings');
     } else {
       this.error.set(result.error);
+      if (result.error === 'offer-changed') {
+        // The form keeps what was typed, and shows the new prices.
+        await this.load();
+      }
     }
     this.sending.set(false);
   }

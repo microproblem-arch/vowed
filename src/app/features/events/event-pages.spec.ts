@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
+import { BookingService } from '../bookings/booking.service';
 import { PackageService } from '../packages/package.service';
 import { EventDetailComponent } from './event-detail.component';
 import { EventListComponent } from './event-list.component';
@@ -39,6 +40,7 @@ const event: AdminEvent = {
 const ok = <T>(value: T) => ({ ok: true as const, value });
 
 describe('Admin event pages', () => {
+  const getRequest = vi.fn();
   const events = {
     listEvents: vi.fn<EventService['listEvents']>(),
     getEvent: vi.fn<EventService['getEvent']>(),
@@ -48,12 +50,15 @@ describe('Admin event pages', () => {
     moveDate: vi.fn<EventService['moveDate']>(),
     extend: vi.fn<EventService['extend']>(),
     upgrade: vi.fn<EventService['upgrade']>(),
+    correctPayment: vi.fn<EventService['correctPayment']>(),
     cancel: vi.fn<EventService['cancel']>(),
     saveNote: vi.fn<EventService['saveNote']>(),
   };
 
   beforeEach(() => {
     Object.values(events).forEach((method) => method.mockReset());
+    const addons = [{ addonId: 'a1', name: 'Printed QR code', quantity: 20 }];
+    getRequest.mockReset().mockResolvedValue(ok({ addons }));
     events.listEvents.mockResolvedValue(ok({ events: [event], hasNextPage: false }));
     events.getEvent.mockImplementation(async (id) => ok({ ...event, id }));
     events.listPurchases.mockResolvedValue(
@@ -89,6 +94,7 @@ describe('Admin event pages', () => {
           { path: 'admin/events/:eventId', component: EventDetailComponent },
         ]),
         { provide: EventService, useValue: events },
+        { provide: BookingService, useValue: { getRequest } },
         {
           provide: PackageService,
           useValue: {
@@ -156,6 +162,7 @@ describe('Admin event pages', () => {
       'Sofea & Irfan',
       'Guest camera, Guest wishes',
       'Simulated, not revenue',
+      'Printed QR code× 20',
       '30 GB allocated',
       'Wedding date moved',
       'Reason: New hall date',
@@ -248,6 +255,48 @@ describe('Admin event pages', () => {
     // The form keeps its values, so the reference can be corrected.
     expect(page.text()).toContain('This payment reference is already recorded.');
     expect(page.view().querySelector<HTMLInputElement>('[name="reference"]')?.value).toBe('REF-2');
+  });
+
+  it('corrects the reference of a manual payment, but never its amount', async () => {
+    events.correctPayment.mockResolvedValue(ok(undefined));
+    const simulated = {
+      id: 'p1',
+      kind: 'package' as const,
+      packageName: 'Signature',
+      amountSen: 7900,
+      reference: 'FPX-1',
+      purchasedOn: '2026-12-22',
+      isOnline: true,
+      isSimulated: true,
+    };
+    const manual = {
+      ...simulated,
+      id: 'p2',
+      reference: 'REF-1',
+      isOnline: false,
+      isSimulated: false,
+    };
+    events.listPurchases.mockResolvedValue(ok([simulated, manual]));
+    const page = await open('/admin/events/e1');
+    await page.click('Correct');
+    expect(page.view().querySelector('[name="amount"]')).toBeNull();
+    await page.fill('reference', ' REF-2 ');
+    await page.click('Save payment details');
+    expect(page.text()).toContain('Enter a reason.');
+    await page.fill('reason', 'Typing mistake');
+    await page.click('Save payment details');
+    expect(events.correctPayment).toHaveBeenCalledExactlyOnceWith(
+      'p2',
+      { reference: 'REF-2', paidOn: '2026-12-22' },
+      'Typing mistake',
+    );
+    expect(page.text()).toContain('Payment details corrected.');
+  });
+
+  it('says when the add-ons could not be loaded', async () => {
+    getRequest.mockResolvedValue({ ok: false, error: 'unavailable' });
+    const page = await open('/admin/events/e1');
+    expect(page.text()).toContain('Add-ons could not be loaded.');
   });
 
   it('cancels only with a reason', async () => {

@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { routes } from './app.routes';
 import { AuthService, type ReadyAuthState } from './core/auth/auth.service';
 import type { PortalRole } from './core/auth/portal-role';
+import { AddonService } from './features/addons/addon.service';
 import { BookingService } from './features/bookings/booking.service';
 import { CoupleAlbumService } from './features/couple/couple-album.service';
 import { CoupleEventService } from './features/couple/couple-event.service';
@@ -14,6 +15,7 @@ import { EventService } from './features/events/event.service';
 import { GUEST_API, GuestProblem } from './features/guest/guest-api';
 import { PackageService } from './features/packages/package.service';
 import { OwnBookingService } from './features/payments/own-booking.service';
+import { SettingsService } from './features/settings/settings.service';
 
 describe('Vowed application routes', () => {
   let authState: WritableSignal<ReadyAuthState>;
@@ -82,8 +84,19 @@ describe('Vowed application routes', () => {
           useValue: {
             listBookings: async () => ({ ok: true, value: [] }),
             listPackages: async () => ({ ok: true, value: [] }),
-            getPayment: async () => ({ ok: false, error: 'not-found' }),
+            listAddons: async () => ({ ok: true, value: [] }),
           },
+        },
+        {
+          provide: AddonService,
+          useValue: {
+            listAddons: async () => ({ ok: true, value: [] }),
+            getAddon: async () => ({ ok: false, error: 'not-found' }),
+          },
+        },
+        {
+          provide: SettingsService,
+          useValue: { getWhatsappNumber: async () => ({ ok: true, value: null }) },
         },
         {
           provide: PackageService,
@@ -208,13 +221,14 @@ describe('Vowed application routes', () => {
     );
   });
 
-  it('opens the test bank only for a signed-in Couple account', async () => {
-    const harness = await RouterTestingHarness.create('/test-bank/payment-id');
-    expect(TestBed.inject(Router).url).toBe('/login');
-    authState.set({ status: 'authorized', profile: { fullName: 'Couple', role: 'COUPLE' } });
-    await harness.navigateByUrl('/test-bank/payment-id');
-    expect(harness.routeNativeElement?.textContent).toContain('NO REAL MONEY');
-  });
+  it.each(['/test-bank/payment-id', '/couple/payments/payment-id'])(
+    'no longer has the simulated payment page %s',
+    async (url) => {
+      authState.set({ status: 'authorized', profile: { fullName: 'Couple', role: 'COUPLE' } });
+      const harness = await RouterTestingHarness.create(url);
+      expect(harness.routeNativeElement?.textContent).toContain('not found');
+    },
+  );
 
   it.each([
     '/admin/customers',
@@ -245,6 +259,10 @@ describe('Vowed application routes', () => {
     ['/admin/packages', 'Packages'],
     ['/admin/packages/new', 'Packages'],
     ['/admin/packages/package-id', 'Packages'],
+    ['/admin/addons', 'Add-ons'],
+    ['/admin/addons/new', 'Add-ons'],
+    ['/admin/addons/addon-id', 'Add-ons'],
+    ['/admin/settings', 'Settings'],
   ])('opens %s with real data under the Admin item "%s"', async (url, navItem) => {
     authState.set({ status: 'authorized', profile: { fullName: 'Admin Fixture', role: 'ADMIN' } });
     const harness = await RouterTestingHarness.create(url);
@@ -253,8 +271,6 @@ describe('Vowed application routes', () => {
     expect(TestBed.inject(Router).url).toBe(url);
     expect(view?.querySelector('nav [aria-current="page"]')?.textContent?.trim()).toBe(navItem);
     expect(view?.querySelector('app-sample-badge')).toBeNull();
-    // The Settings page is unfinished, so nothing links to it.
-    expect(view?.querySelector('nav a[href="/admin/settings"]')).toBeNull();
   });
 
   it.each<[string, string, string, PortalRole]>([

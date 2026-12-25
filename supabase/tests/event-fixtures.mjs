@@ -18,6 +18,9 @@ export const INVITATION = {
   welcome_message: 'Jemput datang',
 };
 
+/** Every package includes these. */
+export const STANDARD_FEATURES = ['qr', 'download'];
+
 /** A calendar date in Malaysian time, like the database uses for deadlines. */
 export const dateFromToday = (days) => {
   const date = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
@@ -36,6 +39,7 @@ export async function createEventFixtures(t, suite) {
     // Events, purchases and history cannot be deleted through the API, so fixtures are removed here.
     const events = `(select id from public.mst_event where package_name like '%${runId}')`;
     const packages = `(select id from public.cfg_package where name like '%${runId}')`;
+    const addons = `(select id from public.cfg_addon where name like '%${runId}')`;
     const users = userIds.map((id) => `'${id}'`).join();
     const requests = `(select id from public.trn_booking_request where customer_id in (${users}))`;
     const files = await queryLocalDatabase(
@@ -49,11 +53,13 @@ export async function createEventFixtures(t, suite) {
     await changeLocalDatabase([
       `delete from public.trn_media where event_id in ${events}`,
       `delete from public.aud_activity_log where event_id in ${events} or package_id in ${packages}
-         or customer_id in (${users}) or booking_request_id in ${requests}`,
+         or customer_id in (${users}) or booking_request_id in ${requests} or addon_id in ${addons}`,
       `delete from public.trn_event_purchase where event_id in ${events}`,
       `delete from public.trn_payment where customer_id in (${users})`,
       `delete from public.cfg_event_storage where event_id in ${events}`,
       `delete from public.mst_event where id in ${events}`,
+      `delete from public.trn_booking_addon where booking_request_id in ${requests}`,
+      `delete from public.cfg_addon where id in ${addons}`,
       `delete from public.trn_booking_request where package_id in ${packages} or customer_id in (${users})`,
       `delete from public.cfg_package where id in ${packages}`,
     ]);
@@ -84,7 +90,7 @@ export async function createEventFixtures(t, suite) {
   const couple = await signInAs('COUPLE', 'couple');
   const otherCouple = await signInAs('COUPLE', 'other');
 
-  async function createPackage(label, changes = {}) {
+  async function createPackage(label, { features = ['invitation', 'camera'], ...changes } = {}) {
     const { data, error } = await admin.client
       .from('cfg_package')
       .insert({
@@ -92,7 +98,7 @@ export async function createEventFixtures(t, suite) {
         price_sen: 4900,
         upload_days: 3,
         retention_days: 14,
-        features: ['invitation', 'camera'],
+        features: [...features, ...STANDARD_FEATURES],
         themes: ['ivory'],
         photo_filters: ['original', 'cinema'],
         storage_allocation_gb: 10,
@@ -106,19 +112,55 @@ export async function createEventFixtures(t, suite) {
 
   const basic = await createPackage('Basic');
 
+  async function createAddon(label, changes = {}) {
+    const { data, error } = await admin.client
+      .from('cfg_addon')
+      .insert({ name: `${label} ${runId}`, unit_price_sen: 200, status: 'active', ...changes })
+      .select()
+      .single();
+    assert.equal(error, null);
+    return data;
+  }
+
+  /** What an Admin sends to record a booking, which is then approved at once. */
   const bookingFor = (customer, changes = {}) => ({
     target_customer_id: customer.id,
     target_package_id: basic.id,
     new_event_name: 'Sanding',
     new_event_date: dateFromToday(30),
+    new_venue_name: 'Dewan Seri',
     attendance: 300,
-    paid_amount_sen: 4900,
-    paid_reference: `REF-${randomUUID()}`,
-    paid_on: dateFromToday(0),
+    new_contact_phone: '60123456789',
+    chosen_addons: [],
+    reviewed_total_sen: basic.price_sen,
     ...changes,
   });
-  async function book(customer, changes) {
-    const { data, error } = await admin.client.rpc('create_booking', bookingFor(customer, changes));
+  /** The full payment of a booking as it is now. */
+  async function paymentFor(requestId, changes = {}) {
+    const { data } = await admin.client.rpc('get_booking_request', {
+      target_request_id: requestId,
+    });
+    return {
+      target_request_id: requestId,
+      reviewed_version: data?.[0].version ?? null,
+      paid_amount_sen: basic.price_sen,
+      paid_reference: `REF-${randomUUID()}`,
+      paid_on: dateFromToday(0),
+      ...changes,
+    };
+  }
+  async function record(customer, changes) {
+    const booking = bookingFor(customer, changes);
+    const { data, error } = await admin.client.rpc('create_booking_request', booking);
+    assert.equal(error, null);
+    return data;
+  }
+  /** Records a booking and confirms its payment. Returns the ID of the event. */
+  async function book(customer, changes, payment) {
+    const { data, error } = await admin.client.rpc(
+      'confirm_booking_payment',
+      await paymentFor(await record(customer, changes), payment),
+    );
     assert.equal(error, null);
     return data;
   }
@@ -164,7 +206,10 @@ export async function createEventFixtures(t, suite) {
     trusted,
     basic,
     createPackage,
+    createAddon,
     bookingFor,
+    paymentFor,
+    record,
     book,
     bookAndPublish,
     readEvent,

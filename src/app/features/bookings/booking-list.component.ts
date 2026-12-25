@@ -36,8 +36,8 @@ type ListState =
     <div class="vw-card info">
       <app-icon name="info" [size]="20" />
       <span>
-        <b>Approve a booking so the customer can pay.</b> It becomes an event when the payment is
-        confirmed. Until then you can correct or cancel it.
+        <b>Approve a booking, then send the customer the payment instructions.</b> It becomes an
+        event when you confirm the payment. Until then you can correct or cancel it.
       </span>
     </div>
     <div class="actions" role="group" aria-label="Filter bookings by status">
@@ -71,6 +71,7 @@ type ListState =
                 <th scope="col">Customer</th>
                 <th scope="col">Wedding date</th>
                 <th scope="col">Package</th>
+                <th scope="col">Total</th>
                 <th scope="col">Received</th>
                 <th scope="col">Status</th>
                 <th scope="col"><span class="vw-visually-hidden">Actions</span></th>
@@ -88,20 +89,22 @@ type ListState =
                   <td>
                     @if (item.agreedPackage; as agreed) {
                       {{ agreed.contents.name }}
-                      <div class="vw-hint">{{ formatRm(agreed.priceSen) }}</div>
+                      @if (item.addons.length) {
+                        <div class="vw-hint">
+                          + {{ item.addons.length }} add-on{{ item.addons.length > 1 ? 's' : '' }}
+                        </div>
+                      }
                     } @else {
                       <span class="muted">Not chosen</span>
                     }
                   </td>
+                  <td>{{ item.totalSen === null ? '–' : formatRm(item.totalSen) }}</td>
                   <td>{{ item.createdAt | date: 'd MMM y' }}</td>
                   <td class="status-cell">
                     <app-status-chip
                       [kind]="chips[item.status].kind"
                       [label]="chips[item.status].label"
                     />
-                    @if (item.hasPaymentToReview) {
-                      <div class="problem">Payment to check</div>
-                    }
                   </td>
                   <td>
                     <a [routerLink]="item.id" [attr.aria-label]="'Open ' + item.eventName">Open</a>
@@ -109,7 +112,7 @@ type ListState =
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="7" class="muted">No bookings here.</td>
+                  <td colspan="8" class="muted">No bookings here.</td>
                 </tr>
               }
             </tbody>
@@ -148,7 +151,6 @@ export class BookingListComponent {
     { value: 'open', label: 'Unpaid' },
     { value: 'submitted', label: 'Needs review' },
     { value: 'approved', label: 'Awaiting payment' },
-    { value: 'payment_review', label: 'Payment to check' },
     { value: 'booked', label: 'Booked' },
     { value: 'declined', label: 'Declined' },
     { value: 'cancelled', label: 'Cancelled' },

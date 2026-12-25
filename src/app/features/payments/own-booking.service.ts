@@ -1,18 +1,15 @@
-import { DOCUMENT, Injectable, inject } from '@angular/core';
-import { Router } from '@angular/router';
-import { FunctionsHttpError } from '@supabase/supabase-js';
+import { Injectable, inject } from '@angular/core';
 import { SUPABASE_CLIENT } from '../../core/supabase/supabase-client';
-import type { RequestStatus, WeddingDetails } from '../bookings/booking.service';
+import { type AddonOption, type AddonOptionRow, toAddonOption } from '../addons/addon.service';
+import type { AddonLine } from '../addons/addon-validation';
+import {
+  type AddonLineRow,
+  type NewBooking,
+  type RequestStatus,
+  bookingParameters,
+  toAddonLine,
+} from '../bookings/booking.service';
 import type { PackageOption } from '../packages/package.service';
-
-/**
- * started: sent to the bank. pending: the bank has not decided yet. review: the bank reports a payment that
- * could not become a booking, so an Admin looks at it. resolved: the Admin dealt with it.
- */
-export type PaymentStatus =
-  'started' | 'pending' | 'succeeded' | 'failed' | 'cancelled' | 'review' | 'resolved';
-
-export type SimulatedOutcome = 'succeeded' | 'failed' | 'pending' | 'cancelled';
 
 /** One of the signed-in customer's bookings. */
 export interface OwnBooking {
@@ -21,33 +18,20 @@ export interface OwnBooking {
   eventDate: string;
   venueName: string;
   status: RequestStatus;
-  /** Null until a package was chosen. */
+  /** Null for an older booking whose customer asked for advice. */
   packageName: string | null;
   priceSen: number | null;
-  canPayOnline: boolean;
-  latestPayment: { id: string; status: PaymentStatus } | null;
-}
-
-export interface OnlinePayment {
-  id: string;
-  eventName: string;
-  amountSen: number;
-  status: PaymentStatus;
-  isSimulated: boolean;
-  checkoutUrl: string | null;
+  addons: AddonLine[];
+  /** The package and all add-ons. Null until a package is chosen. */
+  totalSen: number | null;
 }
 
 export type OwnBookingErrorKind =
   | 'signed-out'
   | 'not-found'
-  | 'not-approved'
   | 'not-open'
-  | 'pending'
-  | 'in-review'
-  | 'date-passed'
-  | 'closed'
   | 'deactivated'
-  | 'not-offered'
+  | 'offer-changed'
   | 'duplicate'
   | 'not-accepted'
   | 'invalid-input'
@@ -58,18 +42,13 @@ export type OwnBookingResult<T> =
 
 export const OWN_BOOKING_ERROR_MESSAGES: Record<OwnBookingErrorKind, string> = {
   'signed-out': 'Your session has ended. Log in again to continue.',
-  'not-found': 'This booking or payment could not be found. Check the link.',
-  'not-approved': 'Dua Dara has not approved this booking yet.',
-  'not-open': 'This booking is no longer waiting for payment.',
-  pending: 'The bank is still processing a payment for this booking.',
-  'in-review': 'Dua Dara is checking an earlier payment for this booking. Do not pay again.',
-  'date-passed': 'The wedding date has passed. Contact Dua Dara before you pay.',
-  closed: 'This payment has already ended. Start a new one from your bookings.',
+  'not-found': 'This booking could not be found. Reload the page.',
+  'not-open': 'This booking can no longer be changed.',
   deactivated: 'This account is deactivated. Contact Dua Dara.',
-  'not-offered': 'Online payment is not available. Contact Dua Dara to pay.',
+  'offer-changed':
+    'A package, an add-on or a price has just changed. Check your choices and the new total, then send again.',
   duplicate: 'You already have an unpaid booking with this event name and date.',
-  'not-accepted':
-    'This booking was not accepted. The package may no longer be on sale. Reload the page and try again.',
+  'not-accepted': 'This account cannot send a booking. Contact Dua Dara.',
   'invalid-input': 'Some details were not accepted. Check them and try again.',
   unavailable: 'No answer was received. Check your connection and try again.',
 };
@@ -82,9 +61,8 @@ interface OwnBookingRow {
   status: RequestStatus;
   package_name: string | null;
   price_sen: number | null;
-  can_pay_online: boolean;
-  payment_id: string | null;
-  payment_status: PaymentStatus | null;
+  addons: AddonLineRow[];
+  total_sen: number | null;
 }
 
 interface PublicPackageRow {
@@ -97,18 +75,9 @@ interface PublicPackageRow {
   retention_days: number;
 }
 
-interface PaymentRow {
-  id: string;
-  amount_sen: number;
-  status: PaymentStatus;
-  is_simulated: boolean;
-  checkout_url: string | null;
-  trn_booking_request: { event_name: string };
-}
-
 /**
- * The signed-in customer's own bookings and online payments, as documented in supabase/README.md. The price,
- * amount and outcome come from the backend. This service never reports a payment as paid.
+ * The signed-in customer's own bookings, as documented in supabase/README.md. The database sets the prices,
+ * and only an Admin can confirm a payment.
  */
 @Injectable({ providedIn: 'root' })
 export class OwnBookingService {
@@ -129,23 +98,22 @@ export class OwnBookingService {
       : { ok: true, value: (data as PublicPackageRow[]).map(toPackageOption) };
   }
 
-  /** Sends a booking for an Admin to approve. Without a package, Dua Dara suggests one. */
-  async send(details: WeddingDetails, packageId: string | null): Promise<OwnBookingResult<void>> {
-    const { data } = await this.client.auth.getSession();
-    if (!data.session) {
-      return { ok: false, error: 'signed-out' };
-    }
-    const { error, status } = await this.client.from('trn_booking_request').insert({
-      // The row policy refuses any other customer.
-      customer_id: data.session.user.id,
-      event_name: details.eventName,
-      event_date: details.eventDate,
-      venue_name: details.venueName,
-      expected_attendance: details.expectedAttendance,
-      package_id: packageId,
-    });
+  /** Add-ons on sale. */
+  async listAddons(): Promise<OwnBookingResult<AddonOption[]>> {
+    const { data, error, status } = await this.client.rpc('list_public_addons');
     return error
-      ? { ok: false, error: sendErrorKind(error.code, status) }
+      ? { ok: false, error: loadErrorKind(status) }
+      : { ok: true, value: (data as AddonOptionRow[]).map(toAddonOption) };
+  }
+
+  /** Sends a booking for an Admin to approve. */
+  async send(booking: NewBooking): Promise<OwnBookingResult<void>> {
+    const { error, status } = await this.client.rpc(
+      'submit_booking_request',
+      bookingParameters(booking),
+    );
+    return error
+      ? { ok: false, error: sendErrorKind(error, status) }
       : { ok: true, value: undefined };
   }
 
@@ -158,97 +126,29 @@ export class OwnBookingService {
       ? { ok: false, error: KIND_BY_CODE[error.details] ?? loadErrorKind(status) }
       : { ok: true, value: undefined };
   }
-
-  async getPayment(id: string): Promise<OwnBookingResult<OnlinePayment>> {
-    const { data, error, status } = await this.client
-      .from('trn_payment')
-      .select('id, amount_sen, status, is_simulated, checkout_url, trn_booking_request(event_name)')
-      .eq('id', id)
-      .maybeSingle()
-      .overrideTypes<PaymentRow, { merge: false }>();
-    if (error) {
-      return { ok: false, error: loadErrorKind(status) };
-    }
-    return data ? { ok: true, value: toPayment(data) } : { ok: false, error: 'not-found' };
-  }
-
-  /** Returns the address of the bank page. An open payment is continued, not repeated. */
-  async start(bookingId: string): Promise<OwnBookingResult<string>> {
-    const result = await this.call<{ checkout_url: string }>({
-      action: 'start',
-      request_id: bookingId,
-    });
-    return result.ok ? { ok: true, value: result.value.checkout_url } : result;
-  }
-
-  /** Plays the bank for a simulated payment. The backend refuses it for any other payment. */
-  async simulate(
-    paymentId: string,
-    outcome: SimulatedOutcome,
-  ): Promise<OwnBookingResult<PaymentStatus>> {
-    const result = await this.call<{ status: PaymentStatus }>({
-      action: 'simulate',
-      payment_id: paymentId,
-      outcome,
-    });
-    return result.ok ? { ok: true, value: result.value.status } : result;
-  }
-
-  private async call<T>(body: object): Promise<OwnBookingResult<T>> {
-    try {
-      const { data, error } = await this.client.functions.invoke<T>('payment', { body });
-      if (data && !error) {
-        return { ok: true, value: data };
-      }
-      const code =
-        error instanceof FunctionsHttpError ? (await error.context.json())?.code : undefined;
-      return { ok: false, error: KIND_BY_CODE[code] ?? 'unavailable' };
-    } catch {
-      return { ok: false, error: 'unavailable' };
-    }
-  }
-}
-
-/** Opens the bank page. The simulated bank is a page of this app, and a real one another website. */
-@Injectable({ providedIn: 'root' })
-export class CheckoutRedirect {
-  private readonly router = inject(Router);
-  private readonly document = inject(DOCUMENT);
-
-  async open(url: string): Promise<void> {
-    if (url.startsWith('/')) {
-      await this.router.navigateByUrl(url);
-    } else {
-      this.document.location.assign(url);
-    }
-  }
 }
 
 const KIND_BY_CODE: Record<string, OwnBookingErrorKind> = {
-  UNAUTHENTICATED: 'signed-out',
-  REQUEST_NOT_FOUND: 'not-found',
-  PAYMENT_NOT_FOUND: 'not-found',
-  INVALID_INPUT: 'not-found',
-  REQUEST_NOT_APPROVED: 'not-approved',
   REQUEST_NOT_OPEN: 'not-open',
-  NOTHING_TO_PAY: 'not-offered',
-  PAYMENT_PENDING: 'pending',
-  PAYMENT_IN_REVIEW: 'in-review',
-  UPLOAD_PERIOD_ENDED: 'date-passed',
-  PAYMENT_CLOSED: 'closed',
   CUSTOMER_DEACTIVATED: 'deactivated',
-  ONLINE_PAYMENT_UNAVAILABLE: 'not-offered',
+  PACKAGE_UNAVAILABLE: 'offer-changed',
+  ADDON_UNAVAILABLE: 'offer-changed',
+  ADDON_QUANTITY_EXCEEDED: 'offer-changed',
+  PRICE_CHANGED: 'offer-changed',
 };
 
 function loadErrorKind(status: number): OwnBookingErrorKind {
-  // The ID is the only input, so a rejected ID (such as a malformed link) means no such payment.
+  // The ID is the only input, so a rejected ID means no such booking.
   return status === 400 ? 'not-found' : status === 401 ? 'signed-out' : 'unavailable';
 }
 
 /** Only one unpaid booking may exist for the same customer, event name and date. */
 const UNIQUE_VIOLATION = '23505';
 
-function sendErrorKind(code: string, status: number): OwnBookingErrorKind {
+function sendErrorKind(
+  { code, details }: { code: string; details: string },
+  status: number,
+): OwnBookingErrorKind {
   if (code === UNIQUE_VIOLATION) {
     return 'duplicate';
   }
@@ -260,7 +160,7 @@ function sendErrorKind(code: string, status: number): OwnBookingErrorKind {
     case 403:
       return 'not-accepted';
     default:
-      return 'unavailable';
+      return KIND_BY_CODE[details] ?? 'unavailable';
   }
 }
 
@@ -286,21 +186,7 @@ function toOwnBooking(row: OwnBookingRow): OwnBooking {
     status: row.status,
     packageName: row.package_name,
     priceSen: row.price_sen,
-    canPayOnline: row.can_pay_online,
-    latestPayment:
-      row.payment_id && row.payment_status
-        ? { id: row.payment_id, status: row.payment_status }
-        : null,
-  };
-}
-
-function toPayment(row: PaymentRow): OnlinePayment {
-  return {
-    id: row.id,
-    eventName: row.trn_booking_request.event_name,
-    amountSen: row.amount_sen,
-    status: row.status,
-    isSimulated: row.is_simulated,
-    checkoutUrl: row.checkout_url,
+    addons: row.addons.map(toAddonLine),
+    totalSen: row.total_sen,
   };
 }

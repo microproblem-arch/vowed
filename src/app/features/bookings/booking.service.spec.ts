@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { vi } from 'vitest';
 import { SUPABASE_CLIENT } from '../../core/supabase/supabase-client';
 import { eventStatus } from './booking-feedback';
-import { BOOKING_PAGE_SIZE, BookingService, type BookingRequest } from './booking.service';
+import { BOOKING_PAGE_SIZE, BookingService } from './booking.service';
 
 const row = {
   id: 'r1',
@@ -37,7 +37,12 @@ const row = {
     status: 'active',
   },
   closing_reason: null,
-  has_payment_to_review: false,
+  contact_phone: '60123456789',
+  addons: [
+    { addon_id: 'a1', name: 'Printed QR code', unit_price_sen: 200, quantity: 20, total_sen: 4000 },
+  ],
+  total_sen: 8990,
+  version: 'v1',
 };
 
 describe('BookingService', () => {
@@ -68,6 +73,11 @@ describe('BookingService', () => {
 
     expect(result.ok && result.value.agreedPackage?.priceSen).toBe(4990);
     expect(result.ok && result.value.agreedPackage?.contents.storageGb).toBe(30);
+    expect(result.ok && result.value).toMatchObject({
+      contactPhone: '60123456789',
+      addons: [{ addonId: 'a1', unitPriceSen: 200, quantity: 20, totalSen: 4000 }],
+      totalSen: 8990,
+    });
   });
 
   it('asks for one extra row to detect a next page', async () => {
@@ -84,38 +94,52 @@ describe('BookingService', () => {
     expect(result.ok && result.value.hasNextPage).toBe(true);
   });
 
-  it('confirms a payment with the details and package that the Admin saw', async () => {
+  it('names only the add-on and quantity, because the database sets the prices', async () => {
+    respond(200, null);
+    await service.correctAddons('r1', [
+      { addonId: 'a1', name: 'Printed QR code', unitPriceSen: 200, quantity: 5, totalSen: 1000 },
+    ]);
+    expect(sent()).toEqual({
+      path: '/rest/v1/rpc/correct_booking_addons',
+      body: { target_request_id: 'r1', chosen_addons: [{ addon_id: 'a1', quantity: 5 }] },
+    });
+  });
+
+  /** The booking as an Admin page read it. */
+  async function readBooking() {
+    respond(200, [row]);
+    const result = await service.getRequest('r1');
+    fetch.mockClear();
+    return result.ok ? result.value : expect.fail('The booking was not read');
+  }
+
+  it('approves the version of the booking that the Admin read', async () => {
+    const reviewed = await readBooking();
+    respond(200, null);
+    await service.approveRequest(reviewed);
+    expect(sent()).toEqual({
+      path: '/rest/v1/rpc/approve_booking_request',
+      body: { target_request_id: 'r1', reviewed_version: 'v1' },
+    });
+  });
+
+  it('confirms the payment of the booking that the Admin read', async () => {
+    const reviewed = await readBooking();
     respond(200, 'event-1');
-    const request = {
-      id: 'r1',
-      customerId: 'c1',
-      eventName: 'Sanding',
-      eventDate: '2027-09-12',
-      venueName: 'Dewan Seri',
-      expectedAttendance: 300,
-    } as BookingRequest;
     const payment = {
-      amountSen: 4990,
+      amountSen: 8990,
       reference: 'REF-1',
       paidOn: '2026-12-22',
       replacedEventId: null,
     };
 
-    expect(await service.confirmPayment(request, 'p1', payment)).toEqual({
-      ok: true,
-      value: 'event-1',
-    });
+    expect(await service.confirmPayment(reviewed, payment)).toEqual({ ok: true, value: 'event-1' });
     expect(sent()).toEqual({
-      path: '/rest/v1/rpc/create_booking',
+      path: '/rest/v1/rpc/confirm_booking_payment',
       body: {
         target_request_id: 'r1',
-        target_customer_id: 'c1',
-        target_package_id: 'p1',
-        new_event_name: 'Sanding',
-        new_event_date: '2027-09-12',
-        new_venue_name: 'Dewan Seri',
-        attendance: 300,
-        paid_amount_sen: 4990,
+        reviewed_version: 'v1',
+        paid_amount_sen: 8990,
         paid_reference: 'REF-1',
         paid_on: '2026-12-22',
         replaced_event_id: null,
@@ -129,6 +153,9 @@ describe('BookingService', () => {
     [409, { code: 'PT409', details: 'REQUEST_CHANGED' }, 'request-changed'],
     [409, { code: 'PT409', details: 'CUSTOMER_DEACTIVATED' }, 'customer-deactivated'],
     [409, { code: 'PT409', details: 'REPLACEMENT_REQUIRED' }, 'replacement-required'],
+    [409, { code: 'PT409', details: 'PRICE_CHANGED' }, 'price-changed'],
+    [409, { code: 'PT409', details: 'ADDON_UNAVAILABLE' }, 'addon-unavailable'],
+    [409, { code: 'PT409', details: 'AMOUNT_MISMATCH' }, 'amount-mismatch'],
     [404, { code: 'PT404', details: 'CUSTOMER_NOT_FOUND' }, 'not-found'],
     [404, { code: 'PGRST202', details: 'No function matches' }, 'unavailable'],
     [403, { code: '42501' }, 'forbidden'],

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
 import { formatRm } from '../../core/models/booking.model';
 import { StatusChipComponent } from '../../shared/ui/status-chip.component';
-import type { PackageOption } from '../packages/package.service';
+import { currentPriceSen, type PackageOption } from '../packages/package.service';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
 
 /** Packages to choose from, with their current price. */
@@ -23,7 +23,7 @@ import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
               (change)="chosenId.set(item.id)"
             />
           </span>
-          <b>{{ formatRm(item.promoPriceSen ?? item.priceSen) }}</b>
+          <b>{{ formatRm(currentPriceSen(item)) }}</b>
           @if (item.promoPriceSen !== undefined) {
             <span class="small">Promotion. Normally {{ formatRm(item.priceSen) }}.</span>
           }
@@ -38,23 +38,7 @@ import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
           }
         </label>
       } @empty {
-        @if (!noneLabel()) {
-          <p class="muted">No package can be sold right now. Activate one on the Packages page.</p>
-        }
-      }
-      @if (noneLabel(); as label) {
-        <label class="option" [class.chosen]="chosenId() === null">
-          <span class="row">
-            <span class="vw-serif package-name">{{ label }}</span>
-            <input
-              type="radio"
-              name="package"
-              [checked]="chosenId() === null"
-              (change)="chosenId.set(null)"
-            />
-          </span>
-          <span class="muted small">Dua Dara suggests a package and its price before you pay.</span>
-        </label>
+        <p class="muted">No package is on sale right now.</p>
       }
     </div>
   `,
@@ -100,7 +84,6 @@ import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
 export class PackageChoiceComponent {
   readonly packages = input.required<readonly PackageOption[]>();
   readonly chosenId = model.required<string | null>();
-  /** Adds the choice of no package, for customers who want advice. */
-  readonly noneLabel = input<string>();
   protected readonly formatRm = formatRm;
+  protected readonly currentPriceSen = currentPriceSen;
 }

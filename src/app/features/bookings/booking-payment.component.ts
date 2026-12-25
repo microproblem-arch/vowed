@@ -4,7 +4,6 @@ import {
   computed,
   inject,
   input,
-  linkedSignal,
   output,
   resource,
   signal,
@@ -13,7 +12,6 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { todayInMalaysia } from '../../core/business-date';
 import { formatRm } from '../../core/models/booking.model';
-import { toSen } from '../packages/package-validation';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
 import { BookingErrorComponent } from './booking-error.component';
 import {
@@ -61,10 +59,11 @@ import {
           />
           @if (issues.amountRm) {
             <span class="problem">{{ issues.amountRm }}</span>
-          } @else if (differsFromAgreed()) {
-            <span class="problem"
-              >This differs from the agreed {{ formatRm(agreed().priceSen) }}.</span
-            >
+          } @else {
+            <span class="vw-hint">
+              Must equal the booking total of {{ formatRm(totalSen()) }}. Part payments are not
+              accepted.
+            </span>
           }
         </label>
         <label class="vw-field">
@@ -124,8 +123,8 @@ import {
             }
           </select>
           <span class="vw-hint">
-            Choose the event when its payment is used again. Enter everything paid for the new
-            event, including what was paid before.
+            Choose the event when its payment is used again. If the customer paid a different amount
+            before, settle the difference with them first.
           </span>
         </label>
       }
@@ -142,7 +141,8 @@ import {
         <span class="problem">{{ issues.verified }}</span>
       }
       <span class="vw-hint">
-        Check the wedding details and package first. A confirmed payment cannot be edited here.
+        Check the wedding details, package and add-ons first. After this, only the reference and
+        date of the payment can be corrected.
       </span>
       @if (error(); as failure) {
         <app-booking-error
@@ -185,6 +185,7 @@ export class BookingPaymentComponent {
 
   readonly request = input.required<BookingRequest>();
   readonly agreed = input.required<AgreedPackage>();
+  readonly totalSen = input.required<number>();
   readonly saving = input.required<boolean>();
   readonly error = input.required<BookingErrorKind | null>();
   readonly confirmed = output<Payment>();
@@ -192,20 +193,17 @@ export class BookingPaymentComponent {
 
   protected readonly today = todayInMalaysia();
   protected readonly formatRm = formatRm;
-  protected readonly draft = linkedSignal<PaymentDraft>(() => ({
-    amountRm: this.agreed().priceSen / 100,
+  /** The amount starts empty, so it is typed from the bank statement and really compared. */
+  protected readonly draft = signal<PaymentDraft>({
+    amountRm: null,
     reference: '',
     paidOn: this.today,
     replacedEventId: null,
     verified: false,
-  }));
-  protected readonly shownProblems = computed(() =>
-    this.submitted() ? paymentProblems(this.draft(), this.today) : {},
-  );
-  protected readonly differsFromAgreed = computed(() => {
-    const { amountRm } = this.draft();
-    return amountRm !== null && toSen(amountRm) !== this.agreed().priceSen;
   });
+  protected readonly shownProblems = computed(() =>
+    this.submitted() ? paymentProblems(this.draft(), this.today, this.totalSen()) : {},
+  );
   protected readonly uploadsEnded = computed(() =>
     uploadsHaveEnded(this.request().eventDate, this.agreed().contents.uploadDays, this.today),
   );

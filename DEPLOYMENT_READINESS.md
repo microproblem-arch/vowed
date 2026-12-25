@@ -20,18 +20,37 @@ The demo build has no backend. DNS for `duadara.com` is at Squarespace.
 
 Use a second Pages project for staging. It keeps the demo untouched, and staging and production never share settings.
 
-|                   | Demo (unchanged)      | Staging                                        |
-| ----------------- | --------------------- | ---------------------------------------------- |
-| Pages project     | `vowed`               | `vowed-staging` (new)                          |
-| Production branch | `dev` (to confirm)    | `staging`                                      |
-| Build command     | `npm run build:demo`  | `npm run build:staging`                        |
-| Output folder     | `dist/vowed/browser`  | `dist/vowed/browser`                           |
-| Supabase          | None                  | `vowed-staging`                                |
-| Address           | `vowed-2q2.pages.dev` | `vowed.duadara.com`, once the move is approved |
+|                   | Demo (unchanged)      | Staging                   |
+| ----------------- | --------------------- | ------------------------- |
+| Pages project     | `vowed`               | `vowed-staging` (new)     |
+| Production branch | `dev` (to confirm)    | `staging`                 |
+| Build command     | `npm run build:demo`  | `npm run build:staging`   |
+| Output folder     | `dist/vowed/browser`  | `dist/vowed/browser`      |
+| Supabase          | None                  | `vowed-staging`           |
+| Address           | `vowed-2q2.pages.dev` | `vowed-staging.pages.dev` |
 
 The app needs **no environment variables** in Cloudflare. The staging URL and publishable key are in [`environment.staging.ts`](src/environments/environment.staging.ts). Set only the build variable `NODE_VERSION` to `26`, the version used to develop and test. Never add a Supabase secret key to Cloudflare.
 
 In the new project, turn off preview deployments for other branches. A Pages project serves Angular routes after a refresh without extra settings.
+
+## Next release: manual payment and add-ons (not deployed)
+
+Built and tested locally on the branch `vowed-manual-booking`. **Staging still has the simulated FPX bank.** Deploy only after approval, all parts from the same commit, because the old website cannot work with the new database:
+
+1. Apply `20261225100000`, `20261225110000` and `20261225120000`. They end open test payments, switch the test bank off, and add the QR code and downloads to packages that lack them. Bookings, events and purchases stay.
+2. Deploy the website.
+3. Delete the old function: `npx supabase functions delete payment`.
+4. As an Admin, enter the WhatsApp number at **Settings**, and create the add-ons. The seed file never runs on staging.
+
+An unpaid booking from before this release has no phone number. An Admin adds one with **Correct details**.
+
+## Production (planned)
+
+Not configured. Production deployment needs separate approval.
+
+- The intended address is `vowed.duadara.com`, and `vowed-staging.pages.dev` stays the staging address. Confirm both before changing DNS. This replaces the earlier plan to move `vowed.duadara.com` to staging.
+- Production gets its own Supabase project, Pages project and build configuration.
+- **Publishing stays off in production until Stage 2 of the [roadmap](PROJECT_CONTEXT.md#development-roadmap) is released.** Couples can fill in their event before that. Enforce this in the database, not only in the app.
 
 ## Booking to wedding release (23 December 2026)
 
@@ -58,10 +77,11 @@ Commit `55c933b`: Admin packages, bookings, simulated payments, Admin events and
 
 Use an iPhone with Safari and an Android phone with Chrome for the guest steps.
 
-- [ ] Admin: log in, open **Packages**, and create an active package with all features except video and download.
+- [ ] Admin: log in, open **Packages**, and create an active package with all features except video.
 - [ ] Couple: log in, and see that there are no events. Send a booking.
 - [ ] Admin: approve the booking.
-- [ ] Couple: pay with the test bank, then **Set up your event**.
+- [ ] Admin: confirm the full payment.
+- [ ] Couple: **Set up your event**.
 - [ ] Couple: save the event details, choose a theme, write a welcome message and publish.
 - [ ] Phone: scan the QR code, join with a name, and send a wish.
 - [ ] Phone: take one photo and choose one from the gallery. Both upload.
@@ -158,8 +178,7 @@ It must return two rows. A missing row means that the email is wrong or the user
 1. Done: the project URL and publishable key are set. Both are public values.
 2. Done: the branch `staging` exists. Do not merge it into `main`.
 3. Create the Pages project `vowed-staging` with the settings above, and test its `pages.dev` address.
-4. After approval, remove `vowed.duadara.com` from the project `vowed`, add it to `vowed-staging`, and change the `vowed` CNAME at Squarespace to the new `pages.dev` address. Expect a short interruption.
-5. Change the Site URL to `https://vowed.duadara.com`. Invitations sent earlier keep the old address.
+4. Staging keeps its `pages.dev` address. See [Production](#production-planned) for `vowed.duadara.com`.
 
 ### 6. Check staging
 
@@ -194,7 +213,7 @@ It must return two rows. A missing row means that the email is wrong or the user
 ## Known limits on staging
 
 - The Admin dashboard and Storage monitoring show sample data, labelled as such.
-- Payments are simulated. Do not record real payments there while the test bank is on.
+- Payments are simulated until the next release above. Do not record real payments there.
 - Videos and album downloads are not built, although a package can list them.
 - There is no password recovery. An Admin can resend an invitation.
 - Expired photos are hidden but not deleted.

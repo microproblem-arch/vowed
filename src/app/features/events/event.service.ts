@@ -59,7 +59,7 @@ export interface EventPurchase {
   reference: string;
   purchasedOn: string;
   isOnline: boolean;
-  /** Paid with the test bank, so it is not revenue. */
+  /** Paid with the test bank that Vowed had before launch, so it is not revenue. */
   isSimulated: boolean;
 }
 
@@ -275,6 +275,20 @@ export class EventService {
     });
   }
 
+  /** Corrects a typing mistake. The amount always equals what was agreed, so it cannot change. */
+  correctPayment(
+    purchaseId: string,
+    payment: Pick<Payment, 'reference' | 'paidOn'>,
+    reason: string,
+  ): Promise<EventResult<void>> {
+    return this.call('correct_payment', {
+      target_purchase_id: purchaseId,
+      new_reference: payment.reference,
+      new_paid_on: payment.paidOn,
+      change_reason: reason,
+    });
+  }
+
   /** Cannot be undone, and refunds nothing. */
   cancel(id: string, reason: string): Promise<EventResult<void>> {
     return this.call('cancel_event', { target_event_id: id, change_reason: reason });
@@ -328,6 +342,7 @@ function toEvent(row: EventRow): AdminEvent {
 
 const KIND_BY_DETAIL: Record<string, EventErrorKind> = {
   EVENT_NOT_FOUND: 'not-found',
+  PAYMENT_NOT_FOUND: 'not-found',
   EVENT_COMPLETED: 'closed',
   EVENT_CANCELLED: 'closed',
   CUSTOMER_DEACTIVATED: 'customer-deactivated',

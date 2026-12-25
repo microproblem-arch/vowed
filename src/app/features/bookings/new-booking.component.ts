@@ -1,31 +1,24 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { todayInMalaysia } from '../../core/business-date';
+import { AddonService, type Addon } from '../addons/addon.service';
 import { CustomerService, type Customer } from '../customers/customer.service';
 import { PackageService, type Package } from '../packages/package.service';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
 import { BookingErrorComponent } from './booking-error.component';
 import { loadError } from './booking-feedback';
-import { type DetailsDraft, detailsProblems, toDetails } from './booking-validation';
-import { BookingService, type BookingErrorKind } from './booking.service';
-import { PackageChoiceComponent } from './package-choice.component';
-import { WeddingDetailsFieldsComponent } from './wedding-details-fields.component';
+import { BookingFormComponent } from './booking-form.component';
+import { BookingService, type BookingErrorKind, type NewBooking } from './booking.service';
 
 type PageState =
   | { status: 'loading' }
   | { status: 'error'; error: BookingErrorKind }
-  | { status: 'ready'; customer: Customer; packages: Package[] };
+  | { status: 'ready'; customer: Customer; packages: Package[]; addons: Addon[] };
 
 /** Records a booking that a customer agreed with Dua Dara. The payment is confirmed on its own page. */
 @Component({
   selector: 'app-new-booking',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    BookingErrorComponent,
-    PackageChoiceComponent,
-    RouterLink,
-    WeddingDetailsFieldsComponent,
-  ],
+  imports: [BookingErrorComponent, BookingFormComponent, RouterLink],
   template: `
     @let current = state();
     <div class="head">
@@ -39,7 +32,7 @@ type PageState =
       <a [routerLink]="bookingsLink" class="vw-btn vw-btn--line">Back to bookings</a>
     </div>
     @if (current.status === 'loading') {
-      <p class="muted" role="status">Loading customer and packages…</p>
+      <p class="muted" role="status">Loading customer, packages and add-ons…</p>
     } @else if (current.status === 'error') {
       <app-booking-error
         title="Booking could not be started"
@@ -55,118 +48,91 @@ type PageState =
           <div class="vw-hint">{{ current.customer.email }}</div>
         </div>
       </div>
-      <form class="form" novalidate (submit)="save($event)">
-        <section class="vw-card box">
-          <h2>1 · Wedding details</h2>
-          <app-wedding-details-fields [(draft)]="draft" [problems]="shownProblems()" />
-        </section>
-        <section class="vw-card box">
-          <h2>2 · Package</h2>
-          <app-package-choice [packages]="current.packages" [(chosenId)]="packageId" />
-          @if (submitted() && !packageId()) {
-            <span class="problem">Choose a package.</span>
-          }
-          <span class="vw-hint">
-            The price and contents are kept as they are now. Later package changes do not affect
-            this booking.
-          </span>
-        </section>
+      <app-booking-form
+        [packages]="current.packages"
+        [addons]="current.addons"
+        [saving]="saving()"
+        submitLabel="Save booking"
+        savingLabel="Saving booking…"
+        (completed)="save($event)"
+      >
         @if (saveError(); as failure) {
-          <app-booking-error title="Booking not saved" [error]="failure" (reload)="load()" />
+          <app-booking-error title="Booking not saved" [error]="failure" (reload)="refresh()" />
         }
-        <div class="vw-card box">
-          <span class="muted small">
-            The booking is approved when you save it. The event is created when the payment is
-            confirmed. Until then you can correct or cancel the booking.
-          </span>
-          <button type="submit" class="vw-btn vw-btn--primary start" [disabled]="saving()">
-            {{ saving() ? 'Saving booking…' : 'Save booking' }}
-          </button>
-        </div>
-      </form>
+        <p class="vw-card info">
+          The booking is approved when you save it. The event is created when you confirm the
+          payment. Until then you can correct or cancel the booking.
+        </p>
+      </app-booking-form>
     }
   `,
-  styles: [
-    ADMIN_PAGE_STYLES,
-    `
-      .form {
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-      }
-
-      p {
-        margin: 0;
-      }
-    `,
-  ],
+  styles: [ADMIN_PAGE_STYLES, 'p { margin: 0; }'],
 })
 export class NewBookingComponent {
   private readonly bookings = inject(BookingService);
   private readonly customers = inject(CustomerService);
   private readonly packages = inject(PackageService);
+  private readonly addons = inject(AddonService);
   private readonly router = inject(Router);
   private readonly customerId = inject(ActivatedRoute).snapshot.paramMap.get('customerId') ?? '';
 
   protected readonly bookingsLink = ['/admin/customers', this.customerId, 'bookings'];
   protected readonly state = signal<PageState>({ status: 'loading' });
-  protected readonly draft = signal<DetailsDraft>({
-    eventName: '',
-    eventDate: '',
-    venueName: '',
-    expectedAttendance: null,
-  });
-  protected readonly packageId = signal<string | null>(null);
-  protected readonly submitted = signal(false);
   protected readonly saving = signal(false);
   protected readonly saveError = signal<BookingErrorKind | null>(null);
-  protected readonly shownProblems = computed(() =>
-    this.submitted() ? detailsProblems(this.draft(), todayInMalaysia()) : {},
-  );
 
   constructor() {
     void this.load();
   }
 
   protected async load(): Promise<void> {
-    this.state.set({ status: 'loading' });
-    this.saveError.set(null);
-    const [customer, packages] = await Promise.all([
+    if (this.state().status !== 'ready') {
+      this.state.set({ status: 'loading' });
+    }
+    const [customer, packages, addons] = await Promise.all([
       this.customers.getCustomer(this.customerId),
       this.packages.listPackages(),
+      this.addons.listAddons(),
     ]);
     if (!customer.ok) {
-      this.state.set({ status: 'error', error: loadError(customer.error.kind) });
+      this.fail(loadError(customer.error.kind));
     } else if (!packages.ok) {
-      this.state.set({ status: 'error', error: loadError(packages.error) });
+      this.fail(loadError(packages.error));
+    } else if (!addons.ok) {
+      this.fail(loadError(addons.error));
     } else {
       this.state.set({
         status: 'ready',
         customer: customer.value,
         packages: packages.value.filter((item) => item.status !== 'inactive'),
+        addons: addons.value.filter((item) => item.status === 'active'),
       });
     }
   }
 
-  protected async save(event: Event): Promise<void> {
-    event.preventDefault();
+  /** Shows today's prices, and keeps the form as it is. */
+  protected async refresh(): Promise<void> {
+    this.saveError.set(null);
+    await this.load();
+  }
+
+  /** An open form stays, so nothing that was typed is lost. */
+  private fail(error: BookingErrorKind): void {
+    if (this.state().status === 'ready') {
+      this.saveError.set(error);
+    } else {
+      this.state.set({ status: 'error', error });
+    }
+  }
+
+  protected async save(booking: NewBooking): Promise<void> {
     if (this.saving()) {
       return;
     }
-    this.submitted.set(true);
     this.saveError.set(null);
-    const packageId = this.packageId();
-    if (!packageId || Object.keys(this.shownProblems()).length > 0) {
-      return;
-    }
-
     this.saving.set(true);
     try {
-      const result = await this.bookings.createRequest(
-        this.customerId,
-        packageId,
-        toDetails(this.draft()),
-      );
+      const result = await this.bookings.createRequest(this.customerId, booking);
       if (result.ok) {
         await this.router.navigate(['/admin/bookings', result.value]);
       } else {

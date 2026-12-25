@@ -99,6 +99,25 @@ export const adminRoutes: Routes = [
           import('../packages/package-edit.component').then((m) => m.PackageEditComponent),
       },
       {
+        path: 'addons',
+        title: 'Add-ons',
+        data: { icon: 'plus' },
+        loadComponent: () =>
+          import('../addons/addon-directory.component').then((m) => m.AddonDirectoryComponent),
+      },
+      {
+        path: 'addons/new',
+        title: 'Create add-on',
+        loadComponent: () =>
+          import('../addons/addon-edit.component').then((m) => m.AddonEditComponent),
+      },
+      {
+        path: 'addons/:addonId',
+        title: 'Edit add-on',
+        loadComponent: () =>
+          import('../addons/addon-edit.component').then((m) => m.AddonEditComponent),
+      },
+      {
         path: 'storage',
         title: 'Storage monitoring',
         data: { icon: 'storage' },
@@ -109,9 +128,10 @@ export const adminRoutes: Routes = [
       },
       {
         path: 'settings',
-        // Without a title it stays out of the navigation. The page is unfinished.
+        title: 'Settings',
+        data: { icon: 'settings' },
         loadComponent: () =>
-          import('../admin/admin-settings.component').then((m) => m.AdminSettingsComponent),
+          import('../settings/admin-settings.component').then((m) => m.AdminSettingsComponent),
       },
     ],
   },
@@ -153,12 +173,6 @@ export const coupleRoutes: Routes = [
         title: 'New booking',
         loadComponent: () =>
           import('../payments/request-booking.component').then((m) => m.RequestBookingComponent),
-      },
-      {
-        path: 'payments/:paymentId',
-        title: 'Payment',
-        loadComponent: () =>
-          import('../payments/payment-status.component').then((m) => m.PaymentStatusComponent),
       },
       {
         path: 'account',
@@ -217,23 +231,6 @@ export const coupleRoutes: Routes = [
         data: { icon: 'settings', navGroup: 'event' },
         loadComponent: () =>
           import('../couple/couple-sharing.component').then((m) => m.CoupleSharingComponent),
-      },
-    ],
-  },
-];
-
-/** The pretend bank for simulated payments. Only the customer who pays may open it. */
-export const testBankRoutes: Routes = [
-  {
-    path: '',
-    canActivateChild: [portalAccessGuard],
-    data: { requiredRole: 'COUPLE' },
-    children: [
-      {
-        path: ':paymentId',
-        title: 'Test banking simulator',
-        loadComponent: () =>
-          import('../payments/test-bank.component').then((m) => m.TestBankComponent),
       },
     ],
   },

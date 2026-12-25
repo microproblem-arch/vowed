@@ -6,6 +6,8 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { todayInMalaysia } from '../../core/business-date';
 import { formatRm } from '../../core/models/booking.model';
 import { StatusChipComponent } from '../../shared/ui/status-chip.component';
+import type { AddonLine } from '../addons/addon-validation';
+import { BookingService } from '../bookings/booking.service';
 import { FEATURE_LABELS } from '../packages/package-feedback';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
 import { EventCancelFormComponent } from './event-cancel-form.component';
@@ -16,6 +18,7 @@ import { EventExtensionFormComponent } from './event-extension-form.component';
 import { EVENT_STAGE } from './event-feedback';
 import type { EventChange } from './event-form.component';
 import { EventHistoryComponent } from './event-history.component';
+import { EventPaymentFormComponent } from './event-payment-form.component';
 import { EventUpgradeFormComponent } from './event-upgrade-form.component';
 import {
   EventService,
@@ -34,9 +37,11 @@ type PageState =
       /** Null when loading them failed. */
       purchases: EventPurchase[] | null;
       history: HistoryEntry[] | null;
+      /** What the customer ordered with the booking. */
+      addons: AddonLine[] | null;
     };
 
-type Task = 'details' | 'date' | 'extend' | 'upgrade' | 'cancel';
+type Task = 'details' | 'date' | 'extend' | 'upgrade' | 'payment' | 'cancel';
 
 const NOTE_MAX_LENGTH = 500;
 
@@ -52,6 +57,7 @@ const NOTE_MAX_LENGTH = 500;
     EventErrorComponent,
     EventExtensionFormComponent,
     EventHistoryComponent,
+    EventPaymentFormComponent,
     EventUpgradeFormComponent,
     FormsModule,
     RouterLink,
@@ -176,6 +182,14 @@ const NOTE_MAX_LENGTH = 500;
             (closed)="stop()"
           />
         }
+        @case ('payment') {
+          <app-event-payment-form
+            [purchase]="correcting()!"
+            [saving]="saving()"
+            (changed)="save($event)"
+            (closed)="stop()"
+          />
+        }
         @case ('cancel') {
           <app-event-cancel-form
             [event]="event"
@@ -256,6 +270,21 @@ const NOTE_MAX_LENGTH = 500;
           </span>
         </section>
       </div>
+      @if (current.addons === null) {
+        <p class="vw-card info">Add-ons could not be loaded. Reload the page to see them.</p>
+      } @else if (current.addons.length) {
+        <section class="vw-card box">
+          <h2>Add-ons to deliver</h2>
+          <dl>
+            @for (line of current.addons; track line.addonId) {
+              <div>
+                <dt>{{ line.name }}</dt>
+                <dd>× {{ line.quantity.toLocaleString() }}</dd>
+              </div>
+            }
+          </dl>
+        </section>
+      }
       <section class="vw-card table-card">
         <div class="row table-title">
           <h2>Purchases</h2>
@@ -278,6 +307,7 @@ const NOTE_MAX_LENGTH = 500;
                   <th scope="col">Amount</th>
                   <th scope="col">Reference</th>
                   <th scope="col">Confirmed</th>
+                  <th scope="col"><span class="vw-visually-hidden">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -293,6 +323,18 @@ const NOTE_MAX_LENGTH = 500;
                       {{ item.isOnline ? 'Online' : 'Manually' }}
                       @if (item.isSimulated) {
                         <div class="vw-hint">Simulated, not revenue</div>
+                      }
+                    </td>
+                    <td>
+                      @if (!item.isSimulated && !task()) {
+                        <button
+                          type="button"
+                          class="vw-btn vw-btn--line"
+                          [attr.aria-label]="'Correct payment ' + item.reference"
+                          (click)="correctPayment(item)"
+                        >
+                          Correct
+                        </button>
                       }
                     </td>
                   </tr>
@@ -395,11 +437,13 @@ const NOTE_MAX_LENGTH = 500;
 })
 export class EventDetailComponent {
   private readonly events = inject(EventService);
+  private readonly bookings = inject(BookingService);
   private eventId = '';
   private latestLoad = 0;
 
   protected readonly state = signal<PageState>({ status: 'loading' });
   protected readonly task = signal<Task | null>(null);
+  protected readonly correcting = signal<EventPurchase | null>(null);
   protected readonly saving = signal(false);
   protected readonly error = signal<EventErrorKind | null>(null);
   protected readonly notice = signal('');
@@ -436,6 +480,11 @@ export class EventDetailComponent {
       this.state.set({ status: 'error', error: event.error });
       return;
     }
+    const { bookingRequestId } = event.value;
+    const booking = bookingRequestId ? await this.bookings.getRequest(bookingRequestId) : null;
+    if (load !== this.latestLoad) {
+      return;
+    }
     this.note.set(event.value.internalNote);
     this.notice.set(notice);
     this.state.set({
@@ -443,6 +492,7 @@ export class EventDetailComponent {
       event: event.value,
       purchases: purchases.ok ? purchases.value : null,
       history: history.ok ? history.value : null,
+      addons: booking ? (booking.ok ? booking.value.addons : null) : [],
     });
   }
 
@@ -450,6 +500,11 @@ export class EventDetailComponent {
     this.stop();
     this.notice.set('');
     this.task.set(task);
+  }
+
+  protected correctPayment(purchase: EventPurchase): void {
+    this.start('payment');
+    this.correcting.set(purchase);
   }
 
   protected stop(): void {

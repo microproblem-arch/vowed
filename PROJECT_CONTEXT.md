@@ -13,9 +13,9 @@ Status labels used below:
 
 ## Current state
 
-Snapshot from 23 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
+Snapshot from 25 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
 
-**Branch:** `staging`. It includes the customer account changes from `vowed-customer-management`, which are deployed to staging but not merged into `dev`.
+**Branch:** `vowed-manual-booking`, created from `staging`. It holds items 1 and 2 of [Stage 1](#development-roadmap): manual payment, booking totals and phone, add-ons, and the WhatsApp setting. Local only: not pushed, merged or deployed. `staging` includes the customer account changes from `vowed-customer-management`, which are deployed to staging but not merged into `dev`.
 
 | Commit    | Contents                                                        |
 | --------- | --------------------------------------------------------------- |
@@ -32,46 +32,42 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Admin packages:** the package pages create, view, edit, activate and deactivate real packages. Tested manually and **approved**. On staging. It needed no migration.
 
-**Admin bookings:** Admins record, approve, correct, decline and cancel bookings, and confirm payments. The rules are in the [bookings section](supabase/README.md#bookings-and-events). On staging, awaits review.
+**Admin bookings:** Admins record, approve, correct, decline and cancel bookings, and confirm the full payment, which creates the event. The rules are in the [bookings section](supabase/README.md#bookings-and-events). The current version is local only, awaits review.
 
-**Simulated FPX payments:** customers can pay an approved booking with a test bank, for development and staging. The rules and the switch are in the [online payments section](supabase/README.md#online-payments). On staging, awaits review.
+**Add-ons and settings:** Admins manage add-ons at `/admin/addons` and the business WhatsApp number at `/admin/settings`. No page shows the number to customers yet. Local only, awaits review.
 
-**Customer bookings:** customers send a booking for approval at `/couple/bookings/new`, and can withdraw an unpaid one. The [bookings section](supabase/README.md#bookings-and-events) has the rules. On staging, awaits review.
+**Payments:** customers pay Dua Dara directly, and an Admin confirms it. The [payments section](supabase/README.md#payments) has the workflow. The simulated FPX bank is removed on this branch, and is still on staging.
+
+**Customer bookings:** customers send a booking for approval at `/couple/bookings/new`, with a package, add-ons, phone number and total, and can withdraw an unpaid one. The [bookings section](supabase/README.md#bookings-and-events) has the rules. The version with add-ons is local only, awaits review.
 
 **Admin events:** a list of paid events, and one page per event with its customer, purchases, storage and history. Admins correct details, move the date, extend, upgrade and cancel there. The rules are in the [bookings and events section](supabase/README.md#bookings-and-events). On staging, awaits review.
 
 **Couple portal:** customers see their real events, complete the details, choose a theme from their package, preview, publish, share the link or QR code, and switch photos and wishes on or off. It needed no migration. The rules are in the [couple section](supabase/README.md#couples-set-up-and-publish-an-event). On staging, awaits review.
 
-**Database:** all thirteen migrations are applied locally and on the hosted project `vowed-staging`. Staging has no packages yet. The local database has three sample packages and one inactive test package. The test bank is switched on in both.
+**Database:** the migrations up to `20261222170000` are applied on the hosted project `vowed-staging`. The three from 25 December are applied locally only. Staging had no packages when it was last checked. The local database has example packages and add-ons.
 
 **Last test results**, on the local Supabase stack:
 
-| Check                                                                                        | Result                        |
-| -------------------------------------------------------------------------------------------- | ----------------------------- |
-| Customers, events, guests, media and profiles integration suites, with the customer changes  | 68 of 68 passed               |
-| Packages integration suite, 22 December                                                      | 9 of 9 passed                 |
-| Booking requests integration suite, 22 December                                              | 13 of 13 passed               |
-| Simulated payments integration suite, 22 December                                            | 17 of 17 passed               |
-| Customers integration suite, 22 December                                                     | 20 of 20 passed               |
-| Events integration suite, 22 December                                                        | 19 of 19 passed               |
-| Event management integration suite, 22 December                                              | 7 of 7 passed                 |
-| All Angular tests, 22 December                                                               | 366 of 366 passed             |
-| Admin bookings in headless Edge on local Supabase, 22 December                               | Passed                        |
-| Customer sends, withdraws and pays a booking in headless Edge on local Supabase, 22 December | Passed                        |
-| Approval and simulated payments in headless Edge on local Supabase, 22 December              | Passed                        |
-| Admin event management in headless Edge on local Supabase, 22 December                       | Passed                        |
-| Couple portal, routes, demo and guest Angular tests, 23 December                             | 196 of 196 passed             |
-| Events integration suite, 23 December                                                        | 20 of 20 passed               |
-| Whole journey from booking to guest album in headless Edge on local Supabase, 23 December    | Passed                        |
-| Guest pages and couple albums in headless Edge, 23 December                                  | 17 passed, 1 optional skipped |
-| Customer management in headless Edge                                                         | 8 of 8 passed                 |
-| Guest pages and couple albums in headless Edge, with a simulated camera                      | 16 of 16 scenarios passed     |
-| All twelve migrations replayed on an empty database, 22 December                             | Only line endings differ      |
-| Browser check of sign-in, customer creation and activation, before the packages migration    | 11 of 11 passed               |
+| Check, 25 December                                                                  | Result            |
+| ----------------------------------------------------------------------------------- | ----------------- |
+| Bookings, add-ons and payments integration suite                                    | 22 of 22 passed   |
+| Settings integration suite                                                          | 4 of 4 passed     |
+| Packages integration suite                                                          | 9 of 9 passed     |
+| Events integration suite                                                            | 19 of 19 passed   |
+| Event management integration suite                                                  | 7 of 7 passed     |
+| Guests integration suite                                                            | 12 of 12 passed   |
+| Customers integration suite                                                         | 20 of 20 passed   |
+| Media integration suite                                                             | 12 of 12 passed   |
+| Profiles integration suite                                                          | 5 of 5 passed     |
+| All Angular tests                                                                   | 416 of 416 passed |
+| Production, staging and demo builds                                                 | Passed            |
+| Booking to event, with add-ons, a price change and a wrong amount, in headless Edge | Passed            |
+| Guest pages and couple albums in headless Edge                                      | Passed            |
+| All migrations on an empty database                                                 | Passed            |
 
 **Next steps**
 
-1. Follow the [approved development sequence](#development-roadmap).
+1. Review this branch, then continue with item 3 of [Stage 1](#development-roadmap).
 2. Do the [manual staging test](DEPLOYMENT_READINESS.md#manual-test) on real phones, and check the open Auth settings in the same file.
 3. Review the photo module, then test it on real phones with the list below.
 4. Build deleting media, retention and cleanup. The order and drafts are in the [migration sequence](supabase/DATABASE_DESIGN.md#migration-sequence). Ask before running `db reset`, because it erases local data.
@@ -85,6 +81,14 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 - Choosing 30 full-size photos at once. The gallery page shows full-size previews, so watch for slow pages or a page that reloads itself.
 - Uploading on weak mobile data, losing the connection, locking the phone, and switching to another app during an upload.
 - Opening invitations inside WhatsApp and Instagram, which use their own browsers.
+
+**Outstanding before production launch**, recorded on 25 December 2026:
+
+- [ ] **Payment reuse for cancelled events.** Review it with the client, above all when the new booking has a different total. Today the event records the new total, and any difference must be settled outside Vowed first, so recorded revenue can differ from the money received.
+- [ ] **Temporary publishing restriction.** Couples must not be able to publish in production until Stage 2 is done. Decided, not built: item 6 of [Stage 1](#development-roadmap).
+- [ ] **WhatsApp integration** with the number from **Settings**: item 3.
+- [ ] **No sale of unavailable features.** Customers must not be able to buy a package that advertises something that does not work yet. Item 4 covers videos. Album downloads are in every package but are only built in Stage 2, so decide how to describe them until then.
+- [ ] **Manual acceptance testing** of the complete workflow, on real phones too, before any deployment.
 
 **Known issues**
 
@@ -102,7 +106,7 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Not yet built:** password recovery, videos, downloads, deleting media and the cleanup job.
 
-**Open decisions:** quotation, booking verification and payment procedures, and package pricing.
+**Open decisions:** see [Outstanding business decisions](#outstanding-business-decisions).
 
 ## Product direction
 
@@ -120,6 +124,10 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 - Media, guest names, wishes and guest sessions are deleted once retention and a 7-day grace period have passed, also for cancelled events. Purchase and audit records stay.
 - A booking must match the package on its request. Rebooking a cancelled event with the same payment counts as revenue once.
 - Changing a package never changes an event that was already sold.
+- **Every package includes the QR code and album downloads.** The QR code is the main way to share an event. Each environment uses its own fixed address in it.
+- **Add-ons** are optional services with a price and a maximum quantity. A booking keeps the prices that were agreed. An Admin checks availability by hand.
+- **Payment is always in full** and equals the booking total. Deposits, part payments and differences are deferred.
+- Do not advertise a feature that is not built.
 - Paid upgrades are allowed, including after publishing. An Admin applies one after confirming the payment. An upgrade can add storage, features or time, and never reduces what the couple has. Every upgrade is recorded and earlier purchases stay unchanged.
 - The backend enforces package features, upload periods, file types, file sizes and storage.
 
@@ -127,25 +135,25 @@ Boomerang is a possible future feature for eligible packages.
 
 ### Customer registration and booking
 
-**Approved, not built.** Customers will be able to register themselves and book their own events. The Admin portal comes first.
+**Partly built.** Customers book their own events. For the MVP, an Admin creates each account, and registering without an Admin comes in Stage 3.
 
-- Customers register with Google or with email.
+- Later, customers register with email, then with Google.
 - Customers manage their account and submit their own bookings.
 - Admins can still create customers and bookings. Both routes end in the same kind of event.
-- Payment comes after an Admin approves the booking. An Admin confirms a payment manually, or the customer pays online.
-- The payment gateway is **not chosen**. Until then, online payment is a simulated FPX bank for development and staging. It never runs in production.
+- Payment comes after an Admin approves the booking. The customer pays Dua Dara directly, with instructions sent on WhatsApp, and an Admin confirms the full payment.
+- Online payment is not planned for the MVP.
 
 What the database already supports:
 
-| Step                                                | Now                                                                                                                            |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| See packages on sale                                | `list_public_packages` returns active packages, also to visitors                                                               |
-| Customer submits a booking                          | `trn_booking_request` accepts one from a signed-in couple, and the database keeps the price and contents of the chosen package |
-| Admin approves it, or records one                   | `approve_booking_request` lets the customer pay. A booking that an Admin records is approved at once                           |
-| Customer pays, or an Admin confirms a payment       | Both use the same database function, which creates one event and one purchase                                                  |
-| Package changes or becomes inactive after a request | The request stays valid with the agreed price and contents. There is no expiry until one is approved                           |
-| Package changes after a sale                        | The event and its purchase record keep the values they were booked with                                                        |
-| Customer registers without an invitation            | **Missing.** Sign-up is off, and only an Admin's invitation creates the `COUPLE` profile                                       |
+| Step                                                | Now                                                                                                                                |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| See packages on sale                                | `list_public_packages` returns active packages, also to visitors                                                                   |
+| Customer submits a booking                          | `submit_booking_request` accepts one from a signed-in couple. The database keeps the price and contents of the package and add-ons |
+| Admin approves it, or records one                   | `approve_booking_request` lets the customer pay. A booking that an Admin records is approved at once                               |
+| Admin confirms a payment                            | `confirm_booking_payment` creates one event and one purchase, only for the full total                                              |
+| Package changes or becomes inactive after a request | The request stays valid with the agreed price and contents. There is no expiry until one is approved                               |
+| Package changes after a sale                        | The event and its purchase record keep the values they were booked with                                                            |
+| Customer registers without an invitation            | **Missing.** Sign-up is off, and only an Admin's invitation creates the `COUPLE` profile                                           |
 
 ## Functional requirements
 
@@ -159,7 +167,7 @@ These form the current MVP planning baseline. Commercial constraints such as lim
 | FR-04 | Event creation, configuration and lifecycle management                                         | Implemented: booking, payment, Admin management, and setup and publishing by the couple                                                            |
 | FR-05 | Approved themes, typography and event-level language                                           | Partly built: couples choose a theme from their package, wording, decoration and language. No typography choice                                    |
 | FR-06 | Event storage allocation and monitoring                                                        | Partly built: allocation, and the limit on photo uploads. An Admin sees and raises the allocation on the event page. No usage report or monitoring |
-| FR-07 | Event invitation links and QR codes                                                            | Implemented: the link, copying and sharing it, and a QR code to print when the package has one                                                     |
+| FR-07 | Event invitation links and QR codes                                                            | Implemented: the link, copying and sharing it, and a QR code to print, in every package. The code still uses the address of the page it is made on |
 | FR-08 | Event-scoped guest identity and access                                                         | Implemented: joining by name and restoring the guest in the same browser                                                                           |
 | FR-09 | Browser camera, gallery selection and photo filters                                            | Implemented. Not yet tested on real phones                                                                                                         |
 | FR-10 | Photo and short video uploads, and guest personal album                                        | Partly built: photos and the personal album. No videos                                                                                             |
@@ -239,7 +247,7 @@ Final UI/UX refinement is deferred until core functionality is established.
 
 The MVP establishes the complete workflow: Admin onboards a customer, the customer manages events, guests participate, and the customer retrieves wedding memories. The MVP baseline requirements above define it.
 
-Customer registration and self-service booking are approved, but wait for their place in the [development sequence](#development-roadmap).
+Customers book with an account that an Admin creates. Registering without an Admin is approved for Stage 3 of the [roadmap](#development-roadmap).
 
 Do not build these without explicit scope approval:
 
@@ -249,7 +257,8 @@ Do not build these without explicit scope approval:
 - Advanced theme editor.
 - Automated storage top-ups.
 - Advanced analytics.
-- Package downgrades, refunds and partial payments.
+- Package downgrades, refunds, deposits and partial payments.
+- Add-on stock, scheduling or suppliers.
 - Server-side video conversion or duration checks.
 
 ## Architectural decisions
@@ -266,14 +275,17 @@ Do not build these without explicit scope approval:
 **Proposed deployment:**
 
 - `duadara.com` hosts the main Dua Dara website. It is not part of Vowed.
-- `vowed.duadara.com` is the requested staging address. It currently serves the demo build of `dev`, also at https://vowed-2q2.pages.dev.
-- The hosted Supabase project `vowed-staging` has the database and functions. The website is not connected to it yet.
+- `vowed.duadara.com` is the intended production address, and `vowed-staging.pages.dev` is staging. Both await final confirmation. The first one currently serves the demo build of `dev`, also at https://vowed-2q2.pages.dev.
+- The hosted Supabase project `vowed-staging` has the database and functions.
 - Steps, settings and open points are in [DEPLOYMENT_READINESS.md](DEPLOYMENT_READINESS.md).
 
 ## Outstanding business decisions
 
-- Approved business WhatsApp number.
-- Final package prices.
+- The client's business WhatsApp number. An Admin enters it at **Settings**. Until then a temporary number is used, which is never stored in the repository.
+- Final package and add-on prices, and the maximum quantity of each add-on. The current ones are examples.
+- The production domain, email service and sender address, and who approves the privacy notice.
+- The cancellation and refund policy.
+- When the first couple wants to send invitations or print QR codes. This is the deadline for Stage 2.
 - Storage allocation for each package.
 - Upload and retention periods for each package.
 - Shared guest gallery visibility.
@@ -281,11 +293,8 @@ Do not build these without explicit scope approval:
 - Storage top-up pricing.
 - Production email configuration.
 - Final theme designs and marketing content.
-- Quotation, booking verification and payment procedures.
 - Whether a payment may be confirmed when guest uploads for the wedding date have already ended. The page warns, and the database accepts it.
 - Whether an unpaid booking expires. Nothing expires until a period is approved.
-- How to correct a confirmed payment, and refunds.
-- Which payment gateway to use.
 - Whether an account created by an Admin and a Google sign-in with the same email become one account.
 
 ## Development roadmap
@@ -304,18 +313,36 @@ Do not build these without explicit scope approval:
 
 **In progress:** the Admin portal. See [Current state](#current-state).
 
-**Approved development sequence:**
+**Approved roadmap, 25 December 2026.** Three stages, each released when it is ready.
 
-1. Admin package management. Done.
-2. Admin booking management, with approval and simulated FPX payments. Built, awaiting review.
-3. Admin event management: one event page, and wedding detail corrections without cancelling. Built, awaiting review.
-4. Couple event setup and invitation publishing. Built, awaiting review.
-5. Storage monitoring.
-6. Simple Admin dashboard.
-7. Password recovery.
-8. Customer registration with Google and email, and self-service booking management.
+**Stage 1: accept real bookings**
 
-The Settings page is hidden. Advanced analytics and promotions are deferred. **Media retention and cleanup must be live before the first paid event reaches its retention deadline.**
+1. Remove the FPX flow. Add booking totals, contact phone and manual payment confirmation. Built, awaiting review.
+2. Add-ons: Admin pages, choosing them in a booking, and agreed prices. Built, awaiting review.
+3. WhatsApp links on the homepage and on bookings.
+4. Real packages and add-ons on the homepage. Remove claims about videos and downloads, and stop offering videos in packages.
+5. Hide the sample dashboard and storage pages. Admins land on Bookings.
+6. Production: its own Supabase project and website, domain, account emails, stronger password rules, and publishing switched off.
+
+Done when a customer that an Admin created books with add-ons in production, an Admin confirms the payment, and the draft event appears.
+
+**Stage 2: host real weddings.** Its deadline is the day the first couple wants to send invitations or print QR codes.
+
+- Guest pages redesigned around the couple's own photo.
+- A QR code with a fixed address per environment, also shared as an image.
+- Downloads of one photo, one guest's album, and the whole event in parts.
+- Storage used per event, with a warning at 80%.
+- Password recovery.
+- Tests on a real iPhone and Android phone, with a printed QR code.
+- Then switch publishing on in production.
+
+**Stage 3: after launch**
+
+- Media cleanup. **It must be live before the first event's retention ends.**
+- Registration with email, then Google.
+- A real dashboard, add-ons after payment, delivery tracking, videos and more themes.
+
+Advanced analytics and promotions are deferred. **Media retention and cleanup must be live before the first paid event reaches its retention deadline.**
 
 **Later, to be sequenced in Kaneo:** themes and event language, invitation links and QR codes, guest identity, persistent uploads and wishes with private storage, couple access and downloads, limits and retention enforcement, hosted staging deployment with mobile verification.
 
