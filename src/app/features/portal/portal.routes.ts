@@ -14,14 +14,11 @@ export const adminRoutes: Routes = [
     canActivateChild: [portalAccessGuard],
     data: { requiredRole: 'ADMIN' },
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
-      {
-        path: 'dashboard',
-        title: 'Dashboard',
-        data: { icon: 'dashboard' },
-        loadComponent: () =>
-          import('../admin/admin-dashboard.component').then((m) => m.AdminDashboardComponent),
-      },
+      { path: '', pathMatch: 'full', redirectTo: 'bookings' },
+      // AdminDashboardComponent and StorageMonitoringComponent only show sample data. Give them their
+      // routes back once they read real records. Until then, old links lead to the bookings.
+      { path: 'dashboard', redirectTo: 'bookings' },
+      { path: 'storage', redirectTo: 'bookings' },
       {
         path: 'customers',
         title: 'Customers',
@@ -116,15 +113,6 @@ export const adminRoutes: Routes = [
         title: 'Edit add-on',
         loadComponent: () =>
           import('../addons/addon-edit.component').then((m) => m.AddonEditComponent),
-      },
-      {
-        path: 'storage',
-        title: 'Storage monitoring',
-        data: { icon: 'storage' },
-        loadComponent: () =>
-          import('../storage/storage-monitoring.component').then(
-            (m) => m.StorageMonitoringComponent,
-          ),
       },
       {
         path: 'settings',

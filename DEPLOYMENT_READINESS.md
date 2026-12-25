@@ -213,7 +213,7 @@ It must return two rows. A missing row means that the email is wrong or the user
 
 ## Known limits on staging
 
-- The Admin dashboard and Storage monitoring show sample data, labelled as such.
+- The Admin dashboard and Storage monitoring show sample data, labelled as such. The next release hides both, and Admins land on **Bookings**.
 - Payments are simulated until the next release above. Do not record real payments there.
 - Videos and album downloads are not built. After the next release no package can include videos, and the website does not mention either.
 - There is no password recovery. An Admin can resend an invitation.

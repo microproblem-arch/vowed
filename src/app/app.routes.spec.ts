@@ -164,23 +164,25 @@ describe('Vowed application routes', () => {
     );
   });
 
-  it.each<[string, string, string, string, PortalRole]>([
-    ['/admin', '/admin/dashboard', 'Admin portal', 'Dashboard', 'ADMIN'],
-  ])(
-    'opens %s with the correct portal navigation',
-    async (url, resolvedUrl, portal, title, role) => {
-      authState.set({ status: 'authorized', profile: { fullName: 'Account Fixture', role } });
+  it.each(['/admin', '/admin/dashboard', '/admin/storage'])(
+    'takes an Admin from %s to the bookings, without sample pages in the navigation',
+    async (url) => {
+      authState.set({ status: 'authorized', profile: { fullName: 'Admin', role: 'ADMIN' } });
       const harness = await RouterTestingHarness.create(url);
       const view = harness.routeNativeElement;
+      const links = [...(view?.querySelectorAll('nav[aria-label="Admin portal"] a') ?? [])];
 
-      expect(TestBed.inject(Router).url).toBe(resolvedUrl);
-      expect(view?.querySelector('h1')?.textContent).toBe(title);
-      expect(
-        view
-          ?.querySelector(`nav[aria-label="${portal}"] [aria-current="page"]`)
-          ?.textContent?.trim(),
-      ).toBe(title);
-      expect(view?.querySelector('app-sample-badge')).toBeTruthy();
+      expect(TestBed.inject(Router).url).toBe('/admin/bookings');
+      expect(view?.querySelector('h1')?.textContent).toBe('Bookings');
+      expect(links.map((link) => link.textContent?.trim())).toEqual([
+        'Customers',
+        'Bookings',
+        'Events',
+        'Packages',
+        'Add-ons',
+        'Settings',
+      ]);
+      expect(view?.querySelector('app-sample-badge')).toBeNull();
     },
   );
 
@@ -304,34 +306,22 @@ describe('Vowed application routes', () => {
     expect(view?.querySelector('app-sample-badge')).toBeNull();
   });
 
-  it.each<[string, string, string, PortalRole]>([
-    ['/admin/storage', 'Admin portal', 'Storage monitoring', 'ADMIN'],
-  ])(
-    'opens %s, labelled as sample data, under the %s item "%s"',
-    async (url, portal, navItem, role) => {
-      authState.set({ status: 'authorized', profile: { fullName: 'Account Fixture', role } });
-      const harness = await RouterTestingHarness.create(url);
-      const view = harness.routeNativeElement;
-
-      expect(TestBed.inject(Router).url).toBe(url);
-      expect(
-        view
-          ?.querySelector(`nav[aria-label="${portal}"] [aria-current="page"]`)
-          ?.textContent?.trim(),
-      ).toBe(navItem);
-      expect(view?.querySelector('app-sample-badge')).toBeTruthy();
-    },
-  );
-
-  it.each(['/admin/customers', '/admin/customers/fixture-id', '/admin/packages', '/couple/wishes'])(
-    'sends an anonymous visitor from %s to login',
-    async (url) => {
-      await RouterTestingHarness.create(url);
-      expect(TestBed.inject(Router).url).toBe('/login');
-    },
-  );
+  it.each([
+    '/admin',
+    '/admin/dashboard',
+    '/admin/storage',
+    '/admin/customers',
+    '/admin/customers/fixture-id',
+    '/admin/packages',
+    '/couple/wishes',
+  ])('sends an anonymous visitor from %s to login', async (url) => {
+    await RouterTestingHarness.create(url);
+    expect(TestBed.inject(Router).url).toBe('/login');
+  });
 
   it.each<[string, PortalRole]>([
+    ['/admin', 'COUPLE'],
+    ['/admin/storage', 'COUPLE'],
     ['/admin/customers', 'COUPLE'],
     ['/admin/customers/fixture-id', 'COUPLE'],
     ['/admin/packages', 'COUPLE'],
@@ -362,7 +352,7 @@ describe('Vowed application routes', () => {
       authState.set({ status: 'signed-out' });
       return false;
     });
-    const harness = await RouterTestingHarness.create('/admin/dashboard');
+    const harness = await RouterTestingHarness.create('/admin/bookings');
     harness.routeNativeElement
       ?.querySelector<HTMLButtonElement>('button[aria-label="Log out"]')
       ?.click();

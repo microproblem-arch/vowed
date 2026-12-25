@@ -15,7 +15,7 @@ Status labels used below:
 
 Snapshot from 25 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
 
-**Branch:** `vowed-manual-booking`, created from `staging`. It holds items 1 to 4 of [Stage 1](#development-roadmap). Items 1 to 3, manual payment, add-ons and the WhatsApp links, are approved and committed. Item 4, real packages on the homepage, awaits review. Local only: not pushed, merged or deployed. `staging` includes the customer account changes from `vowed-customer-management`, which are deployed to staging but not merged into `dev`.
+**Branch:** `vowed-manual-booking`, created from `staging`. It holds items 1 to 5 of [Stage 1](#development-roadmap). Items 1 to 4 are approved and committed. Item 5, hiding the sample Admin pages, awaits review. Local only: not pushed, merged or deployed. `staging` includes the customer account changes from `vowed-customer-management`, which are deployed to staging but not merged into `dev`.
 
 | Commit    | Contents                                                        |
 | --------- | --------------------------------------------------------------- |
@@ -38,7 +38,9 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **WhatsApp:** the homepage, its footer and the customer's bookings open a chat with the business number, and the Admin booking page opens a chat with the customer. The rules are in the [settings section](supabase/README.md#business-settings). It needed no migration. Local only.
 
-**Homepage:** it shows the active packages and add-ons with their prices, and each package has its own WhatsApp link. It no longer mentions downloads or videos, and no package can include videos. The rules are in the [package section](supabase/README.md#packages). Local only, awaits review.
+**Homepage:** it shows the active packages and add-ons with their prices, and each package has its own WhatsApp link. It no longer mentions downloads or videos, and no package can include videos. The rules are in the [package section](supabase/README.md#packages). Local only.
+
+**Admin portal start page:** Admins land on Bookings. The dashboard and storage monitoring only had sample data, so they have no route or link, and their old addresses lead to Bookings. The components stay in the repository. Local only, awaits review.
 
 **Payments:** customers pay Dua Dara directly, and an Admin confirms it. The [payments section](supabase/README.md#payments) has the workflow. The simulated FPX bank is removed on this branch, and is still on staging.
 
@@ -63,17 +65,18 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 | Customers integration suite                                                         | 20 of 20 passed   |
 | Media integration suite                                                             | 12 of 12 passed   |
 | Profiles integration suite                                                          | 5 of 5 passed     |
-| All Angular tests                                                                   | 435 of 435 passed |
+| All Angular tests                                                                   | 441 of 441 passed |
 | Production, staging and demo builds                                                 | Passed            |
 | Booking to event, with add-ons, a price change and a wrong amount, in headless Edge | Passed            |
 | Guest pages and couple albums in headless Edge                                      | Passed            |
 | WhatsApp links on the homepage and bookings, with a failed save, in headless Edge   | Passed            |
 | Homepage packages and add-ons, at four screen widths, in headless Edge              | Passed            |
+| Admin start page, navigation and access by role, in headless Edge                   | Passed            |
 | All migrations on an empty database                                                 | Passed            |
 
 **Next steps**
 
-1. Review the homepage, then continue with item 5 of [Stage 1](#development-roadmap).
+1. Review the Admin navigation, then continue with item 6 of [Stage 1](#development-roadmap).
 2. Do the [manual staging test](DEPLOYMENT_READINESS.md#manual-test) on real phones, and check the open Auth settings in the same file.
 3. Review the photo module, then test it on real phones with the list below.
 4. Build deleting media, retention and cleanup. The order and drafts are in the [migration sequence](supabase/DATABASE_DESIGN.md#migration-sequence). Ask before running `db reset`, because it erases local data.
@@ -101,7 +104,7 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 - **Expired media is hidden but not deleted yet.** Files of abandoned or rejected uploads also stay in Storage. The cleanup job must be live before the first paid event's retention ends.
 - **Unsent photos are lost when the page is closed or reloaded.** The browser asks for confirmation first, although iPhones may not show it. Photos that were sent are safe.
 - **The decorative frame of a photo style is not saved,** only its colours. Decide whether guests expect the frame in the photo.
-- **The Admin dashboard and storage pages still show sample data.** Every other page uses real records.
+- **There is no Admin overview or storage monitoring yet.** The sample pages are hidden. An Admin sees the storage allocation of one event on its page, not how much is used.
 - **Release `mst_profile` as one change.** The migration, the Angular app and the `create-customer` function must go out together, or sign-in fails.
 - **Deploy the `guest-media` function with the media migration and the app.** Guest pages need all three.
 - **Customer and media tests need the function server running.** Run `npx supabase functions serve` and wait until a `POST` to `create-customer` returns `401`. Starting it restarts the local gateway, which can fail tests that are already running.
@@ -326,8 +329,8 @@ Do not build these without explicit scope approval:
 1. Remove the FPX flow. Add booking totals, contact phone and manual payment confirmation. Built.
 2. Add-ons: Admin pages, choosing them in a booking, and agreed prices. Built.
 3. WhatsApp links on the homepage and on bookings. **Accepted** on 25 December 2026 after a manual check of the links.
-4. Real packages and add-ons on the homepage. Remove claims about videos and downloads, and stop offering videos in packages. Built, awaiting review.
-5. Hide the sample dashboard and storage pages. Admins land on Bookings.
+4. Real packages and add-ons on the homepage. Remove claims about videos and downloads, and stop offering videos in packages. Built. A later forward migration allows videos again when they work. Purchased entitlements never change.
+5. Hide the sample dashboard and storage pages. Admins land on Bookings. Built, awaiting review.
 6. Production: its own Supabase project and website, domain, account emails, stronger password rules, and publishing switched off.
 
 Done when a customer that an Admin created books with add-ons in production, an Admin confirms the payment, and the draft event appears.
