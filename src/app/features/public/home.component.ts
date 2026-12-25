@@ -6,6 +6,7 @@ import { EventCatalogService } from '../../core/services/event-catalog.service';
 import { IconComponent, IconName } from '../../shared/ui/icon.component';
 import { SampleBadgeComponent } from '../../shared/ui/sample-badge.component';
 import { injectWhatsappNumber } from '../settings/whatsapp-number';
+import { PublicOffersComponent } from './public-offers.component';
 import { injectPublicText } from './public-text';
 
 const SAMPLE_PHOTOS = [
@@ -16,7 +17,7 @@ const SAMPLE_PHOTOS = [
   '/images/vowed/sample-photo-b.webp',
 ];
 
-/** Icons for the eight feature cards, in the order of the feature text. */
+/** Icons for the feature cards, in the order of the feature text. */
 const FEATURE_ICONS: readonly IconName[] = [
   'mail',
   'share',
@@ -24,12 +25,11 @@ const FEATURE_ICONS: readonly IconName[] = [
   'flip',
   'album',
   'wishes',
-  'downloads',
   'check',
 ];
 
 @Component({
-  imports: [IconComponent, RouterLink, SampleBadgeComponent],
+  imports: [IconComponent, PublicOffersComponent, RouterLink, SampleBadgeComponent],
   templateUrl: './home.component.html',
   styleUrls: ['./home-hero.scss', './home.component.scss'],
 })

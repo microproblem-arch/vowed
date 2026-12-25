@@ -27,7 +27,7 @@ test('local bookings, events and upgrades', async (t) => {
   const premium = await createPackage('Premium', {
     upload_days: 1,
     retention_days: 90,
-    features: ['invitation', 'camera', 'video'],
+    features: ['invitation', 'camera', 'wishes'],
     themes: ['rose'],
     photo_filters: ['original', 'heritage'],
     storage_allocation_gb: 60,
@@ -284,7 +284,7 @@ test('local bookings, events and upgrades', async (t) => {
     assert.equal(after.retention_days, 90);
     assert.equal(after.retention_ends_on, dateFromToday(120));
     assert.equal(after.cfg_event_storage.allocation_gb, 60);
-    assert.deepEqual(after.features, ['invitation', 'qr', 'camera', 'video', 'download']);
+    assert.deepEqual(after.features, ['invitation', 'qr', 'camera', 'wishes', 'download']);
     assert.deepEqual(after.themes, ['rose', 'ivory']);
     assert.deepEqual(after.photo_filters, ['original', 'heritage', 'cinema']);
 

@@ -4,7 +4,7 @@ import type { NewBooking } from '../../features/bookings/booking.service';
 import {
   PackageService,
   currentPriceSen,
-  type PackageOption,
+  type PublicPackage,
 } from '../../features/packages/package.service';
 import type {
   OwnBooking,
@@ -40,7 +40,7 @@ export class DemoOwnBookingService implements OwnBookingApi {
     return { ok: true, value: this.bookings };
   }
 
-  async listPackages(): Promise<OwnBookingResult<PackageOption[]>> {
+  async listPackages(): Promise<OwnBookingResult<PublicPackage[]>> {
     const result = await this.packages.listPackages();
     return result.ok
       ? { ok: true, value: result.value.filter((item) => item.status === 'active') }

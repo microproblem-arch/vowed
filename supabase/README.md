@@ -215,7 +215,8 @@ The integration suite uses disposable local identities and tests both the standa
 
 - The Admin package pages use the table through [`package.service.ts`](../src/app/features/packages/package.service.ts). They do not read or change promotions, badges and display order, which have no screen yet.
 - **Every package includes `qr` and `download`.** A package without them returns `23514`.
-- Video is the `video` feature. It also needs `camera` or `gallery_upload`.
+- **No package can include `video` until videos are built.** The constraint `cfg_package_video_paused` returns `23514`. Drop it in the release that makes videos work. Bookings and events agreed earlier keep the feature. It also needs `camera` or `gallery_upload`.
+- **The homepage shows the active packages and add-ons** in the order of these functions, with the running promotion price. It leaves out `video` and `download`, because neither works yet. Names and descriptions appear in the language they were typed in.
 - `aud_activity_log` records each new or changed package with the Admin and the values before and after. The API cannot read or change it.
 - Package changes never affect sold events, because each event has its own copy of the values.
 

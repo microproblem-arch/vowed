@@ -138,11 +138,13 @@
 </section>
 
 <section id="packages" class="section" aria-labelledby="packages-title">
-  <div class="vw-pane packages">
+  <div class="section-head split">
     <div class="packages-copy">
       <div class="vw-eyebrow">{{ text().packages.eyebrow }}</div>
       <h2 id="packages-title" class="vw-serif">{{ text().packages.title }}</h2>
       <p>{{ text().packages.body }}</p>
+    </div>
+    <div class="enquiry">
       @if (enquiryUrl(); as url) {
         <a class="vw-btn vw-btn--primary vw-btn--lg" target="_blank" rel="noopener" [href]="url">
           {{ text().packages.whatsapp }}
@@ -156,22 +158,8 @@
         }
       }
     </div>
-    <div class="packages-facts">
-      <div class="vw-card fact">
-        <span class="vw-hint">{{ text().packages.capacity }}</span>
-        <span class="vw-serif fact-value">[{{ text().packages.toBeConfirmed }}]</span>
-      </div>
-      <div class="vw-card fact">
-        <span class="vw-hint">{{ text().packages.photos }}</span>
-        <span class="vw-serif fact-value">[{{ text().packages.toBeConfirmed }}]</span>
-      </div>
-      <ul class="vw-card included">
-        @for (item of text().packages.included; track item) {
-          <li><app-icon name="check" [size]="16" [stroke]="2.4" />{{ item }}</li>
-        }
-      </ul>
-    </div>
   </div>
+  <app-public-offers [whatsappNumber]="whatsappNumber()" />
 </section>
 
 <section id="faq" class="section faq" aria-labelledby="faq-title">

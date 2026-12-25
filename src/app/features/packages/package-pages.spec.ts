@@ -121,6 +121,13 @@ describe('Admin package pages', () => {
     expect(page.view().querySelector('[role="status"]')?.textContent).toContain('Essential');
   });
 
+  it('does not offer videos, which are not built yet', async () => {
+    const page = await open('/admin/packages/new');
+    const features = page.view().querySelector('[aria-label="Features included"]');
+    expect(features?.textContent).toContain('Guest camera');
+    expect(features?.textContent).not.toContain('video');
+  });
+
   it('explains problems instead of saving an incomplete package', async () => {
     const page = await open('/admin/packages/new');
     expect(page.view().querySelector('.problem')).toBeNull();

@@ -37,7 +37,10 @@ import { COUPLE_PAGE_STYLES } from './couple-page.styles';
           </ul>
           @if (hasComingLater(event)) {
             <p class="vw-hint">
-              Videos and album downloads are still being built and cannot be used yet.
+              {{
+                event.features.includes('video') ? 'Videos and album downloads' : 'Album downloads'
+              }}
+              are still being built and cannot be used yet.
             </p>
           }
           <dl class="facts">

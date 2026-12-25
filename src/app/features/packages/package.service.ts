@@ -50,6 +50,12 @@ export type PackageOption = Pick<
   | 'status'
 >;
 
+/** What visitors may see of a package on sale. Its storage is internal. */
+export type PublicPackage = PackageOption &
+  Pick<Package, 'description' | 'features' | 'themes' | 'photoFilters'> & {
+    badge?: 'recommended' | 'popular';
+  };
+
 /** What a booking made now would cost, without add-ons. */
 export function currentPriceSen(option: Pick<Package, 'priceSen' | 'promoPriceSen'>): number {
   return option.promoPriceSen ?? option.priceSen;
@@ -57,6 +63,9 @@ export function currentPriceSen(option: Pick<Package, 'priceSen' | 'promoPriceSe
 
 /** Every package includes these. The database refuses one without them. */
 export const STANDARD_FEATURES: readonly PackageFeature[] = ['qr', 'download'];
+
+/** Not built yet, so the database refuses a package that offers it. Bookings and events from before keep it. */
+export const PAUSED_FEATURE: PackageFeature = 'video';
 
 export type PackageValues = Omit<Package, 'id' | 'promoPriceSen'>;
 

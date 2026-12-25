@@ -200,66 +200,15 @@ h2 {
   padding: 16px 18px;
 }
 
-.packages {
-  display: grid;
-  gap: 28px;
-  grid-template-columns: minmax(0, 1fr);
-  padding: clamp(24px, 4vw, 44px);
-}
-
 .packages-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  max-inline-size: 640px;
+}
+
+.enquiry {
   align-items: flex-start;
-
-  h2,
-  p {
-    margin: 0;
-  }
-
-  p {
-    color: var(--v-text-muted);
-    line-height: 1.6;
-  }
-}
-
-.packages-facts {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: 1fr 1fr;
-}
-
-.fact {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 16px;
-}
-
-.fact-value {
-  font-size: 22px;
-}
-
-.included {
-  display: grid;
-  gap: 10px;
-  grid-column: 1 / -1;
-  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
-  list-style: none;
-  margin: 0;
-  padding: 18px;
-
-  li {
-    align-items: center;
-    display: flex;
-    font-size: 14px;
-    gap: 8px;
-  }
-
-  app-icon {
-    color: var(--v-success);
-  }
+  gap: 8px;
 }
 
 .faq {
@@ -318,10 +267,6 @@ h2 {
 }
 
 @media (min-width: 64rem) {
-  .packages {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
   .faq {
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   }

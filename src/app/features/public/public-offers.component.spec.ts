@@ -1,0 +1,112 @@
+import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { LanguageService } from '../../core/i18n/language.service';
+import type { PublicPackage } from '../packages/package.service';
+import { OwnBookingService } from '../payments/own-booking.service';
+import { PublicOffersComponent } from './public-offers.component';
+
+const signature: PublicPackage = {
+  id: 'p1',
+  name: 'Signature',
+  description: 'For a full majlis',
+  recommendedFor: 'Up to 500 guests',
+  priceSen: 9900,
+  promoPriceSen: 7950,
+  uploadDays: 7,
+  retentionDays: 30,
+  // As an event from before the pause could still have it.
+  features: ['invitation', 'qr', 'video', 'download'],
+  themes: ['ivory', 'rose'],
+  photoFilters: ['original', 'heritage'],
+  badge: 'recommended',
+  status: 'active',
+};
+const ok = <T>(value: T) => ({ ok: true as const, value });
+
+describe('PublicOffersComponent', () => {
+  const service = {
+    listPackages: vi.fn<OwnBookingService['listPackages']>(),
+    listAddons: vi.fn<OwnBookingService['listAddons']>(),
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    service.listPackages.mockReset().mockResolvedValue(ok([signature]));
+    service.listAddons.mockReset().mockResolvedValue(
+      ok([
+        { id: 'a1', name: 'Printed QR', description: 'A card', unitPriceSen: 200, maxQuantity: 50 },
+        { id: 'a2', name: 'Booth', description: '', unitPriceSen: 45000, maxQuantity: 1 },
+      ]),
+    );
+    TestBed.configureTestingModule({
+      providers: [{ provide: OwnBookingService, useValue: service }],
+    });
+  });
+
+  async function show(number: string | null = '60100000000') {
+    const fixture = TestBed.createComponent(PublicOffersComponent);
+    fixture.componentRef.setInput('whatsappNumber', number);
+    await fixture.whenStable();
+    const view = fixture.nativeElement as HTMLElement;
+    return { fixture, view, text: () => view.textContent!.replace(/\s+/g, ' ') };
+  }
+
+  it('shows each package with its current price, and the normal one during a promotion', async () => {
+    const { view, text } = await show();
+    expect(view.querySelector('.amount')?.textContent).toBe('RM 79.50');
+    expect(text()).toContain('Normally RM 99');
+    expect(text()).toContain('Recommended');
+    expect(text()).toContain('30 days after the event');
+    expect(text()).toContain('Ivory, Rose');
+  });
+
+  it('never mentions videos or downloads', async () => {
+    const { view, text } = await show();
+    const features = [...view.querySelectorAll('.included li')].map((item) => item.textContent);
+    expect(features).toEqual(['Digital invitation', 'QR code']);
+    expect(text()).not.toMatch(/video|download/i);
+  });
+
+  it('shows add-ons with the price and the quantity that can be ordered', async () => {
+    const { view } = await show();
+    const [printed, booth] = [...view.querySelectorAll('.addon-price')].map((item) =>
+      item.textContent!.replace(/\s+/g, ' ').trim(),
+    );
+    expect(printed).toBe('RM 2 each, up to 50');
+    expect(booth).toBe('RM 450');
+  });
+
+  it('asks about the chosen package on WhatsApp, in the chosen language', async () => {
+    const { fixture, view } = await show();
+    const message = () =>
+      new URL(view.querySelector<HTMLAnchorElement>('a.ask')!.href).searchParams.get('text');
+    expect(message()).toContain('the Signature package');
+    TestBed.inject(LanguageService).choose('ms');
+    await fixture.whenStable();
+    expect(message()).toContain('pakej Signature');
+  });
+
+  it('still shows prices without a WhatsApp number', async () => {
+    const { view, text } = await show(null);
+    expect(view.querySelector('a.ask')).toBeNull();
+    expect(text()).toContain('RM 79.50');
+  });
+
+  it('shows no half offer when a list fails, and can try again', async () => {
+    service.listAddons.mockResolvedValueOnce({ ok: false, error: 'unavailable' });
+    const { fixture, view, text } = await show();
+    expect(text()).toContain('could not be loaded');
+    expect(text()).not.toContain('Signature');
+    view.querySelector('button')!.click();
+    await fixture.whenStable();
+    expect(text()).toContain('Signature');
+  });
+
+  it('invites a question when nothing is on sale, and leaves out the add-ons heading', async () => {
+    service.listPackages.mockResolvedValue(ok([]));
+    service.listAddons.mockResolvedValue(ok([]));
+    const { view, text } = await show();
+    expect(text()).toContain('No packages are listed');
+    expect(view.querySelector('.addons-head')).toBeNull();
+  });
+});

@@ -52,6 +52,10 @@ describe('Customer booking pages', () => {
           uploadDays: 7,
           retentionDays: 30,
           status: 'active',
+          description: '',
+          features: ['qr', 'download'],
+          themes: ['ivory'],
+          photoFilters: ['original'],
         },
       ]),
     );

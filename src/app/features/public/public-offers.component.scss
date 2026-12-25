@@ -1,0 +1,148 @@
+:host {
+  display: block;
+}
+
+app-sample-badge {
+  display: inline-block;
+  margin-block-end: 16px;
+}
+
+h3 {
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1.1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+p {
+  color: var(--v-text-muted);
+  line-height: 1.5;
+  margin: 0;
+}
+
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.packages,
+.addons {
+  display: grid;
+  gap: 18px;
+}
+
+.packages {
+  grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+}
+
+.addons {
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+}
+
+.package {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 26px 24px;
+
+  &.is-marked {
+    border-color: var(--v-accent-deep);
+  }
+}
+
+.badge {
+  align-self: flex-start;
+  background: var(--v-primary);
+  border-radius: var(--v-radius-pill);
+  color: var(--v-on-primary);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 12px;
+}
+
+.price {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.amount {
+  font-size: 40px;
+  line-height: 1;
+}
+
+.included {
+  display: grid;
+  gap: 10px;
+
+  li {
+    align-items: center;
+    display: flex;
+    font-size: 14px;
+    gap: 8px;
+  }
+
+  app-icon {
+    color: var(--v-success);
+  }
+}
+
+dl {
+  border-block-start: 1px solid var(--v-hairline);
+  display: grid;
+  font-size: 14px;
+  gap: 8px;
+  margin: 0;
+  padding-block-start: 14px;
+
+  div {
+    display: flex;
+    gap: 16px;
+    justify-content: space-between;
+  }
+}
+
+dt {
+  color: var(--v-text-muted);
+}
+
+dd {
+  font-weight: 600;
+  margin: 0;
+  text-align: right;
+}
+
+.ask {
+  margin-block-start: auto;
+  white-space: normal;
+}
+
+.addons-head {
+  display: grid;
+  gap: 8px;
+  margin-block: 44px 20px;
+}
+
+.addon {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px;
+}
+
+.addon-price {
+  font-weight: 600;
+  margin-block-start: auto;
+  padding-block-start: 6px;
+}
+
+.failure {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+}

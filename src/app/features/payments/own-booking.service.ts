@@ -9,7 +9,7 @@ import {
   bookingParameters,
   toAddonLine,
 } from '../bookings/booking.service';
-import type { PackageOption } from '../packages/package.service';
+import type { PublicPackage } from '../packages/package.service';
 
 /** One of the signed-in customer's bookings. */
 export interface OwnBooking {
@@ -68,11 +68,16 @@ interface OwnBookingRow {
 interface PublicPackageRow {
   id: string;
   name: string;
+  description: string;
   recommended_for: string;
   price_sen: number;
   promo_price_sen: number | null;
   upload_days: number;
   retention_days: number;
+  features: PublicPackage['features'];
+  themes: PublicPackage['themes'];
+  photo_filters: PublicPackage['photoFilters'];
+  badge: 'recommended' | 'popular' | null;
 }
 
 /**
@@ -90,15 +95,15 @@ export class OwnBookingService {
       : { ok: true, value: (data as OwnBookingRow[]).map(toOwnBooking) };
   }
 
-  /** Packages on sale. */
-  async listPackages(): Promise<OwnBookingResult<PackageOption[]>> {
+  /** Packages on sale. Visitors may read them too. */
+  async listPackages(): Promise<OwnBookingResult<PublicPackage[]>> {
     const { data, error, status } = await this.client.rpc('list_public_packages');
     return error
       ? { ok: false, error: loadErrorKind(status) }
-      : { ok: true, value: (data as PublicPackageRow[]).map(toPackageOption) };
+      : { ok: true, value: (data as PublicPackageRow[]).map(toPublicPackage) };
   }
 
-  /** Add-ons on sale. */
+  /** Add-ons on sale. Visitors may read them too. */
   async listAddons(): Promise<OwnBookingResult<AddonOption[]>> {
     const { data, error, status } = await this.client.rpc('list_public_addons');
     return error
@@ -164,15 +169,20 @@ function sendErrorKind(
   }
 }
 
-function toPackageOption(row: PublicPackageRow): PackageOption {
+function toPublicPackage(row: PublicPackageRow): PublicPackage {
   return {
     id: row.id,
     name: row.name,
+    description: row.description,
     recommendedFor: row.recommended_for,
     priceSen: row.price_sen,
     promoPriceSen: row.promo_price_sen ?? undefined,
     uploadDays: row.upload_days,
     retentionDays: row.retention_days,
+    features: row.features,
+    themes: row.themes,
+    photoFilters: row.photo_filters,
+    badge: row.badge ?? undefined,
     status: 'active',
   };
 }

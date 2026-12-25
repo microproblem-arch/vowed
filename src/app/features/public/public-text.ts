@@ -1,10 +1,16 @@
 import { Signal, computed, inject } from '@angular/core';
 import { Language, LanguageService } from '../../core/i18n/language.service';
+import type { PackageFeature } from '../packages/package.service';
+
+/** Videos and downloads are not built yet, so the website does not mention them. */
+export type AdvertisedFeature = Exclude<PackageFeature, 'video' | 'download'>;
+
+const enDays = (days: number): string => (days === 1 ? '1 day' : `${days} days`);
 
 /**
  * Public website text in English and Bahasa Melayu. `PublicText` is derived from the English
  * dictionary, so the compiler rejects a Malay dictionary with a missing or extra entry.
- * Prices and capacities are open business decisions and stay as placeholders.
+ * Packages, add-ons and prices come from the database, in the language the Admin typed them.
  */
 const EN = {
   nav: {
@@ -44,7 +50,7 @@ const EN = {
   steps: {
     eyebrow: 'How it works',
     title: 'From invitation',
-    titleEnd: 'to keepsake',
+    titleEnd: 'to shared album',
     items: [
       {
         title: 'Create your event',
@@ -56,7 +62,7 @@ const EN = {
         body: 'They open the camera in their browser. No app, no sign-up.',
       },
       { title: 'Memories upload', body: 'Photos and wishes arrive in your private album.' },
-      { title: 'Keep them', body: 'Download your wedding memories after the day.' },
+      { title: 'Look back', body: 'See the photos of each guest and read their wishes.' },
     ],
   },
   features: {
@@ -69,10 +75,12 @@ const EN = {
       },
       { title: 'QR code sharing', body: 'One link and one QR code for every table.' },
       { title: 'Guest camera', body: 'Guests shoot straight from their phone browser.' },
-      { title: 'Photo styles', body: 'Eight wedding styles to choose before each upload.' },
+      {
+        title: 'Photo styles',
+        body: 'Wedding styles to choose before each upload. Your package sets which ones.',
+      },
       { title: 'Wedding album', body: 'Every guest photo in one private album.' },
       { title: 'Guest wishes', body: 'Written doa and notes, kept with the photos.' },
-      { title: 'Secure downloads', body: 'Download your memories when you are ready.' },
       { title: 'No app to install', body: 'Works in any modern phone browser.' },
     ],
   },
@@ -90,23 +98,41 @@ const EN = {
   },
   packages: {
     eyebrow: 'Packages',
-    title: 'Tailored to your wedding',
-    body: 'Tell us your date and how many guests you expect. We’ll recommend a package for each event, whether a nikah, sanding or tandang, each with its own guest capacity.',
+    title: 'Choose your package',
+    body: 'Every price is for one event, whether a nikah, sanding or tandang. Message us with your date and we’ll help you choose.',
     whatsapp: 'Enquire on WhatsApp',
     whatsappMessage: 'Hello Dua Dara, I would like to ask about Vowed for our wedding.',
     whatsappUnavailable:
       'Our WhatsApp contact is not available at the moment. Please check back soon.',
-    capacity: 'Guest capacity',
-    photos: 'Photos per guest',
-    toBeConfirmed: 'To be confirmed',
-    included: [
-      'Digital invitation',
-      'QR code',
-      'Guest camera & styles',
-      'Private album',
-      'Guest wishes',
-      'Downloads',
-    ],
+    packageMessage: (name: string) =>
+      `Hello Dua Dara, I would like to ask about the ${name} package of Vowed.`,
+    ask: (name: string) => `Ask about ${name}`,
+    sample: 'Sample packages',
+    loading: 'Loading packages…',
+    failed: 'Packages could not be loaded. Check your connection and try again.',
+    retry: 'Try again',
+    empty: 'No packages are listed at the moment. Please ask us.',
+    badges: { recommended: 'Recommended', popular: 'Popular' },
+    perEvent: 'per event',
+    normalPrice: (price: string) => `Normally ${price}`,
+    uploads: 'Guests can share',
+    uploadPeriod: (days: number) =>
+      days === 0 ? 'On the event day' : `Until ${enDays(days)} after`,
+    album: 'Album kept',
+    albumPeriod: (days: number) => `${enDays(days)} after the event`,
+    themes: 'Themes',
+    photoStyles: 'Photo styles',
+    addonsTitle: 'Add-ons',
+    addonsBody: 'Add these to any package. We confirm availability for your date.',
+    eachUpTo: (quantity: number) => `each, up to ${quantity}`,
+    features: {
+      invitation: 'Digital invitation',
+      qr: 'QR code',
+      camera: 'Guest camera',
+      gallery_upload: 'Photos from the phone gallery',
+      wishes: 'Guest wishes',
+      guest_album: 'Personal album for each guest',
+    } satisfies Record<AdvertisedFeature, string>,
   },
   faq: {
     eyebrow: 'FAQ',
@@ -130,7 +156,7 @@ const EN = {
       {
         question: 'How are photos uploaded?',
         answer:
-          'Straight from the guest’s browser to your album. Each guest has a photo allowance set by your package, and the camera shows how many they have left.',
+          'Straight from the guest’s browser to your album. There is no fixed number of photos per guest, subject to fair use.',
       },
       {
         question: 'Who can see the wedding album?',
@@ -140,7 +166,7 @@ const EN = {
       {
         question: 'How long are photos stored?',
         answer:
-          'For the album period in your package. Download your memories before it ends. Retention periods are still being confirmed.',
+          'For the album period of your package, counted from the event date. After that, the album is no longer available.',
       },
       {
         question: 'How do we get support?',
@@ -151,7 +177,7 @@ const EN = {
   closing: {
     title: 'Let your guests',
     titleEnd: 'capture the day',
-    body: 'A digital invitation, a camera for every guest and one album to keep.',
+    body: 'A digital invitation, a camera for every guest and one private album.',
     contact: 'Contact Dua Dara',
     demo: 'View demo',
   },
@@ -210,7 +236,7 @@ const MS: PublicText = {
   steps: {
     eyebrow: 'Cara ia berfungsi',
     title: 'Dari jemputan',
-    titleEnd: 'ke kenangan',
+    titleEnd: 'ke album bersama',
     items: [
       {
         title: 'Cipta majlis anda',
@@ -225,7 +251,7 @@ const MS: PublicText = {
         body: 'Mereka membuka kamera dalam pelayar. Tiada aplikasi, tiada pendaftaran.',
       },
       { title: 'Kenangan dimuat naik', body: 'Gambar dan ucapan masuk ke album peribadi anda.' },
-      { title: 'Simpan selamanya', body: 'Muat turun kenangan perkahwinan anda selepas majlis.' },
+      { title: 'Imbas kembali', body: 'Lihat gambar setiap tetamu dan baca ucapan mereka.' },
     ],
   },
   features: {
@@ -238,10 +264,12 @@ const MS: PublicText = {
       },
       { title: 'Perkongsian kod QR', body: 'Satu pautan dan satu kod QR untuk setiap meja.' },
       { title: 'Kamera tetamu', body: 'Tetamu merakam terus dari pelayar telefon mereka.' },
-      { title: 'Gaya gambar', body: 'Lapan gaya perkahwinan untuk dipilih sebelum muat naik.' },
+      {
+        title: 'Gaya gambar',
+        body: 'Gaya perkahwinan untuk dipilih sebelum muat naik, mengikut pakej anda.',
+      },
       { title: 'Album perkahwinan', body: 'Setiap gambar tetamu dalam satu album peribadi.' },
       { title: 'Ucapan tetamu', body: 'Doa dan pesanan bertulis, disimpan bersama gambar.' },
-      { title: 'Muat turun selamat', body: 'Muat turun kenangan anda apabila anda bersedia.' },
       { title: 'Tiada aplikasi', body: 'Berfungsi dalam mana-mana pelayar telefon moden.' },
     ],
   },
@@ -259,24 +287,41 @@ const MS: PublicText = {
   },
   packages: {
     eyebrow: 'Pakej',
-    title: 'Disesuaikan untuk majlis anda',
-    body: 'Beritahu kami tarikh dan anggaran bilangan tetamu. Kami akan mencadangkan pakej untuk setiap majlis, sama ada nikah, sanding atau tandang, masing-masing dengan had tetamu tersendiri.',
+    title: 'Pilih pakej anda',
+    body: 'Setiap harga adalah untuk satu majlis, sama ada nikah, sanding atau tandang. Hantar mesej dengan tarikh anda dan kami akan membantu anda memilih.',
     whatsapp: 'Tanya melalui WhatsApp',
     whatsappMessage:
       'Hai Dua Dara, saya ingin bertanya tentang Vowed untuk majlis perkahwinan kami.',
     whatsappUnavailable:
       'WhatsApp kami tidak tersedia buat masa ini. Sila semak semula tidak lama lagi.',
-    capacity: 'Had tetamu',
-    photos: 'Gambar setiap tetamu',
-    toBeConfirmed: 'Akan disahkan',
-    included: [
-      'Jemputan digital',
-      'Kod QR',
-      'Kamera & gaya tetamu',
-      'Album peribadi',
-      'Ucapan tetamu',
-      'Muat turun',
-    ],
+    packageMessage: (name) => `Hai Dua Dara, saya ingin bertanya tentang pakej ${name} Vowed.`,
+    ask: (name) => `Tanya tentang ${name}`,
+    sample: 'Contoh pakej',
+    loading: 'Memuatkan pakej…',
+    failed: 'Pakej tidak dapat dimuatkan. Semak sambungan anda dan cuba lagi.',
+    retry: 'Cuba lagi',
+    empty: 'Tiada pakej disenaraikan buat masa ini. Sila tanya kami.',
+    badges: { recommended: 'Disyorkan', popular: 'Popular' },
+    perEvent: 'setiap majlis',
+    normalPrice: (price) => `Harga biasa ${price}`,
+    uploads: 'Tetamu boleh berkongsi',
+    uploadPeriod: (days) => (days === 0 ? 'Pada hari majlis' : `Hingga ${days} hari selepas`),
+    album: 'Album disimpan',
+    albumPeriod: (days) => `${days} hari selepas majlis`,
+    themes: 'Tema',
+    photoStyles: 'Gaya gambar',
+    addonsTitle: 'Perkhidmatan tambahan',
+    addonsBody:
+      'Boleh ditambah pada mana-mana pakej. Kami akan mengesahkan ketersediaan untuk tarikh anda.',
+    eachUpTo: (quantity) => `seunit, hingga ${quantity}`,
+    features: {
+      invitation: 'Jemputan digital',
+      qr: 'Kod QR',
+      camera: 'Kamera tetamu',
+      gallery_upload: 'Gambar dari galeri telefon',
+      wishes: 'Ucapan tetamu',
+      guest_album: 'Album peribadi setiap tetamu',
+    },
   },
   faq: {
     eyebrow: 'Soalan lazim',
@@ -300,7 +345,7 @@ const MS: PublicText = {
       {
         question: 'Bagaimana gambar dimuat naik?',
         answer:
-          'Terus dari pelayar tetamu ke album anda. Setiap tetamu mempunyai had gambar mengikut pakej anda, dan kamera menunjukkan baki gambar mereka.',
+          'Terus dari pelayar tetamu ke album anda. Tiada had tetap bilangan gambar bagi setiap tetamu, tertakluk kepada penggunaan berpatutan.',
       },
       {
         question: 'Siapa boleh melihat album perkahwinan?',
@@ -310,7 +355,7 @@ const MS: PublicText = {
       {
         question: 'Berapa lama gambar disimpan?',
         answer:
-          'Sepanjang tempoh album dalam pakej anda. Muat turun kenangan anda sebelum tempoh itu tamat. Tempoh simpanan masih dalam pengesahan.',
+          'Sepanjang tempoh album dalam pakej anda, dikira dari tarikh majlis. Selepas itu, album tidak lagi tersedia.',
       },
       {
         question: 'Bagaimana untuk mendapatkan bantuan?',
@@ -321,7 +366,7 @@ const MS: PublicText = {
   closing: {
     title: 'Biar tetamu anda',
     titleEnd: 'merakam hari bahagia',
-    body: 'Jemputan digital, kamera untuk setiap tetamu dan satu album untuk disimpan.',
+    body: 'Jemputan digital, kamera untuk setiap tetamu dan satu album peribadi.',
     contact: 'Hubungi Dua Dara',
     demo: 'Lihat demo',
   },

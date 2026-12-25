@@ -13,13 +13,13 @@ values
     ),
     (
         '00000000-0000-4000-8000-000000000002', 'Signature', 'For a full majlis', 'Up to 500 guests',
-        7900, 7, 30, '{invitation,qr,camera,gallery_upload,video,wishes,guest_album,download}',
+        7900, 7, 30, '{invitation,qr,camera,gallery_upload,wishes,guest_album,download}',
         '{ivory,glasshouse}', '{original,signature,heritage,editorial,monochrome,golden_hour}',
         30, 'active', 'recommended', 2
     ),
     (
         '00000000-0000-4000-8000-000000000003', 'Ultimate', 'For a large celebration', 'Any number of guests',
-        14900, 30, 90, enum_range(null::public.package_feature), enum_range(null::public.wedding_theme),
+        14900, 30, 90, '{invitation,qr,camera,gallery_upload,wishes,guest_album,download}', enum_range(null::public.wedding_theme),
         enum_range(null::public.photo_filter), 60, 'active', null, 3
     )
 on conflict (name) do nothing;

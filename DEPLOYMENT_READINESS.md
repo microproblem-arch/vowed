@@ -37,10 +37,10 @@ In the new project, turn off preview deployments for other branches. A Pages pro
 
 Built and tested locally on the branch `vowed-manual-booking`. **Staging still has the simulated FPX bank.** Deploy only after approval, all parts from the same commit, because the old website cannot work with the new database:
 
-1. Apply `20261225100000`, `20261225110000` and `20261225120000`. They end open test payments, switch the test bank off, and add the QR code and downloads to packages that lack them. Bookings, events and purchases stay.
+1. Apply `20261225100000`, `20261225110000`, `20261225120000` and `20261225130000`. They end open test payments, switch the test bank off, and add the QR code and downloads to packages that lack them. The last one removes videos from every package. Bookings, events and purchases stay.
 2. Deploy the website.
 3. Delete the old function: `npx supabase functions delete payment`.
-4. As an Admin, enter the WhatsApp number at **Settings**, and create the add-ons. The seed file never runs on staging.
+4. As an Admin, enter the WhatsApp number at **Settings**, create the packages and add-ons, and make them active. The homepage shows them to everyone at once, so enter approved prices only. The seed file never runs on staging.
 5. On a phone and a computer, open the WhatsApp links on the homepage and on a booking. Check that they reach the business account with the message filled in.
 
 An unpaid booking from before this release has no phone number. An Admin adds one with **Correct details**.
@@ -215,6 +215,6 @@ It must return two rows. A missing row means that the email is wrong or the user
 
 - The Admin dashboard and Storage monitoring show sample data, labelled as such.
 - Payments are simulated until the next release above. Do not record real payments there.
-- Videos and album downloads are not built, although a package can list them.
+- Videos and album downloads are not built. After the next release no package can include videos, and the website does not mention either.
 - There is no password recovery. An Admin can resend an invitation.
 - Expired photos are hidden but not deleted.

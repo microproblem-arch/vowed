@@ -24,17 +24,20 @@ import {
 } from './package-validation';
 import {
   PackageService,
+  PAUSED_FEATURE,
   STANDARD_FEATURES,
   type PackageErrorKind,
   type PackageFeature,
   type PackageStatus,
 } from './package.service';
 
-const FEATURES = (Object.keys(FEATURE_LABELS) as PackageFeature[]).map((id) => ({
-  id,
-  label: FEATURE_LABELS[id],
-  isStandard: STANDARD_FEATURES.includes(id),
-}));
+const FEATURES = (Object.keys(FEATURE_LABELS) as PackageFeature[])
+  .filter((id) => id !== PAUSED_FEATURE)
+  .map((id) => ({
+    id,
+    label: FEATURE_LABELS[id],
+    isStandard: STANDARD_FEATURES.includes(id),
+  }));
 
 const THEMES: readonly { id: WeddingTheme; label: string; background: string; accent: string }[] = [
   { id: 'glasshouse', label: 'Glasshouse', background: '#dce5d6', accent: '#2e4a2b' },
@@ -235,7 +238,10 @@ type EditState = { status: 'loading' | 'ready' } | { status: 'error'; error: Pac
                 </label>
               }
             </div>
-            <span class="vw-hint">The QR code and album download are always included.</span>
+            <span class="vw-hint"
+              >The QR code and album download are always included. The website does not mention
+              downloads until they work.</span
+            >
             @if (issues.features) {
               <span class="problem">{{ issues.features }}</span>
             }
@@ -339,7 +345,7 @@ type EditState = { status: 'loading' | 'ready' } | { status: 'error'; error: Pac
             </label>
             <p class="muted small">
               Guests can’t upload once the event reaches this limit. As a guide, 1 GB holds about
-              650 photos of 1.5 MB. Videos use much more.
+              650 photos of 1.5 MB.
             </p>
             <span class="vw-hint">Never shown to couples.</span>
           </section>

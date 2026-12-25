@@ -152,11 +152,15 @@ test('local package management', async (t) => {
     }
   });
 
-  await t.test('a higher package can include video, but not without a source', async () => {
-    const withVideo = packageNamed('Video', { features: ['qr', 'camera', 'video', 'download'] });
-    assert.equal((await create(admin.client, withVideo)).error, null);
-    const noSource = packageNamed('Bad', { features: ['qr', 'video', 'download'] });
-    assert.equal((await create(admin.client, noSource)).error?.code, '23514');
+  await t.test('no package can offer videos until they are built', async () => {
+    const features = ['qr', 'camera', 'video', 'download'];
+    const withVideo = packageNamed('Video', { features });
+    assert.equal((await create(admin.client, withVideo)).error?.code, '23514');
+    const update = await admin.client
+      .from('cfg_package')
+      .update({ features })
+      .eq('id', photoPackage.id);
+    assert.equal(update.error?.code, '23514');
   });
 
   await t.test('PostgreSQL rejects inconsistent packages', async () => {

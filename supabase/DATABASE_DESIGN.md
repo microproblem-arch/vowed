@@ -18,7 +18,7 @@ Nothing is on staging or production. Branch, commits and test results are in [PR
 ### Approved decisions
 
 - Guest capacity is advisory only.
-- Basic packages support photos only. Higher packages may include video.
+- Basic packages support photos only. Higher packages may include video, once it is built. Until then the database refuses it in any package.
 - Videos are limited to 30 seconds in every package. **The server does not check duration in the MVP.**
 - Guests can upload once an event is published, and couples can switch uploads off.
 - Photo quality is the same in every package.
