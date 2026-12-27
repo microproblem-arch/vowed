@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { createEventFixtures, dateFromToday } from './event-fixtures.mjs';
-import { queryLocalDatabase } from './local-supabase.mjs';
+import { changeLocalDatabase, queryLocalDatabase } from './local-supabase.mjs';
 
 const PRICE = 7900;
 const QR_PRICE = 200;
@@ -725,5 +725,150 @@ test('local bookings, add-ons and manual payments', async (t) => {
       const { error } = await rpc(name, {}, { client: trusted });
       assert.equal(error?.code, 'PGRST202', name);
     }
+  });
+
+  await t.test('every booking gets its own permanent reference', async () => {
+    const ids = await Promise.all([submit(), submit(), record(), record(), submit()]);
+    const references = await Promise.all(ids.map(async (id) => (await readRequest(id)).reference));
+    assert.equal(new Set(references).size, 5);
+    const year = dateFromToday(0).slice(0, 4);
+    for (const reference of references) {
+      assert.match(reference, new RegExp(`^VWD-${year}-\\d{6,}$`));
+    }
+
+    // Also the database owner cannot change what a reference is made of.
+    for (const change of [
+      "created_at = '2020-01-01'",
+      'booking_number = default',
+      'id = gen_random_uuid()',
+    ]) {
+      await assert.rejects(
+        changeLocalDatabase([
+          `update public.trn_booking_request set ${change} where id = '${ids[0]}'`,
+        ]),
+        /cannot change/,
+        change,
+      );
+    }
+    for (const { client } of [couple, admin, { client: trusted }]) {
+      const attempt = await client
+        .from('trn_booking_request')
+        .update({ reference: 'VWD-2026-000001' })
+        .eq('id', ids[0]);
+      assert.notEqual(attempt.error, null);
+    }
+    assert.equal((await readRequest(ids[0])).reference, references[0]);
+  });
+
+  await t.test('a reference and version survive approval, payment and closing', async () => {
+    const paid = await submit();
+    const { reference, version } = await readRequest(paid);
+    assert.match(reference, /^VWD-/);
+    assert.equal((await approve(paid)).error, null);
+    assert.equal((await readRequest(paid)).version, version);
+    const { data: eventId } = await confirm(paid);
+    const cancel = { target_event_id: eventId, change_reason: 'Called off' };
+    assert.equal((await rpc('cancel_event', cancel)).error, null);
+    assert.equal((await readRequest(paid)).reference, reference);
+
+    const declined = await record();
+    const before = (await readRequest(declined)).reference;
+    const decline = { target_request_id: declined, change_reason: 'Not available' };
+    assert.equal((await rpc('decline_booking_request', decline)).error, null);
+    assert.equal((await readRequest(declined)).reference, before);
+
+    const withdrawn = await submit();
+    const own = (await readRequest(withdrawn)).reference;
+    const withdraw = { target_request_id: withdrawn };
+    assert.equal((await rpc('withdraw_booking_request', withdraw, couple)).error, null);
+    assert.equal((await readRequest(withdrawn)).reference, own);
+  });
+
+  await t.test('an Admin finds a booking by its reference, and nobody else can', async () => {
+    const id = await submit();
+    const { reference } = await readRequest(id);
+    const find = async (reference_search) =>
+      (await rpc('list_booking_requests', { reference_search, page_limit: 100 })).data;
+    for (const term of [
+      reference,
+      ` ${reference.toLowerCase()} `,
+      reference.replaceAll('-', ' '),
+    ]) {
+      assert.deepEqual(
+        (await find(term)).map((request) => request.id),
+        [id],
+        term,
+      );
+    }
+    assert.ok((await find(reference.slice(-6))).some((request) => request.id === id));
+    for (const nothing of ['%', '_', '--', 'VWD-1999-000001']) {
+      assert.deepEqual(await find(nothing), [], nothing);
+    }
+    assert.ok((await find('  ')).length > 1, 'An empty search lists everything');
+
+    // A search obeys the same paging and filters as the list.
+    const year = reference.slice(0, 8);
+    const page = async (page_offset, filter = {}) =>
+      (
+        await rpc('list_booking_requests', {
+          reference_search: year,
+          page_limit: 1,
+          page_offset,
+          ...filter,
+        })
+      ).data;
+    const [first, second] = [await page(0), await page(1)];
+    assert.deepEqual([first.length, second.length], [1, 1]);
+    assert.notEqual(first[0].id, second[0].id);
+    const ofCustomer = { reference_search: reference, target_customer_id: otherCouple.id };
+    assert.deepEqual((await rpc('list_booking_requests', ofCustomer)).data, []);
+    const booked = { reference_search: reference, request_status: 'booked' };
+    assert.deepEqual((await rpc('list_booking_requests', booked)).data, []);
+
+    const search = { reference_search: reference };
+    for (const account of [{ client: anonymous }, couple, { client: trusted }]) {
+      assert.equal((await rpc('list_booking_requests', search, account)).error?.code, '42501');
+    }
+    const own = await rpc('list_own_bookings', {}, couple);
+    assert.equal(own.data.find((booking) => booking.id === id).reference, reference);
+    const foreign = await otherCouple.client
+      .from('trn_booking_request')
+      .select('id')
+      .eq('reference', reference);
+    assert.deepEqual(foreign.data, []);
+  });
+
+  await t.test('a booking reference is never accepted as a payment reference', async () => {
+    const id = await record();
+    const { reference } = await readRequest(id);
+    for (const paid_reference of [
+      reference,
+      ` ${reference.toLowerCase()} `,
+      reference.replaceAll('-', ' '),
+    ]) {
+      assert.equal(detailsCode(await confirm(id, { paid_reference })), 'BOOKING_REFERENCE_GIVEN');
+    }
+    assert.deepEqual(await eventsOf(id), []);
+    // Banks can put the customer's text next to their own reference.
+    const booked = await confirm(id, { paid_reference: `MBB-${randomUUID()} ${reference}` });
+    assert.equal(booked.error, null);
+
+    const [purchase] = (await readEvent(booked.data)).trn_event_purchase;
+    const corrected = await rpc('correct_payment', {
+      target_purchase_id: purchase.id,
+      new_reference: reference,
+      new_paid_on: purchase.purchased_on,
+      change_reason: 'Typing mistake',
+    });
+    assert.equal(detailsCode(corrected), 'BOOKING_REFERENCE_GIVEN');
+    const larger = await createPackage('Larger', { storage_allocation_gb: 60 });
+    const upgrade = await rpc('upgrade_event', {
+      target_event_id: booked.data,
+      target_package_id: larger.id,
+      paid_amount_sen: 3000,
+      paid_reference: reference,
+      paid_on: dateFromToday(0),
+    });
+    assert.equal(detailsCode(upgrade), 'BOOKING_REFERENCE_GIVEN');
   });
 });
