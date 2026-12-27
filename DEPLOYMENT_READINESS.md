@@ -1,6 +1,6 @@
 # Vowed staging deployment
 
-**23 December 2026. Status: the database, functions and website are on `vowed-staging`,** at https://vowed-staging.pages.dev. The domain `vowed.duadara.com` still shows the demo.
+**27 December 2026. Status: Stage 1 is released to `vowed-staging` and awaits acceptance,** at https://vowed-staging.pages.dev. The domain `vowed.duadara.com` still shows the demo.
 
 ## What is live today
 
@@ -33,20 +33,42 @@ The app needs **no environment variables** in Cloudflare. The staging URL and pu
 
 In the new project, turn off preview deployments for other branches. A Pages project serves Angular routes after a refresh without extra settings.
 
-## Stage 1 release plan for staging (not approved, not deployed)
+## Stage 1 release on staging (27 December 2026)
 
-Everything in Stage 1 that can be tested without a production environment: manual payment, add-ons, WhatsApp links, real packages on the homepage, Bookings as the Admin start page, the publishing switch, stronger passwords, and no reuse of payments. It is on the local branch `vowed-manual-booking`, on top of `staging` at `59cd455`.
+**Released from commit `d471be3`. Not accepted yet:** the [acceptance checklist](ACCEPTANCE_CHECKLIST.md) is still to be done.
 
-**Do not start before this revision is approved.** The plan was approved in principle on 27 December, and the sixth migration was added after that. Staging still has the simulated FPX bank. The database and website must be released together, because neither works with the old version of the other. Bookings are unavailable for the few minutes between steps 4 and 5.
+| Part                                             | Result                                                                                |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| Backup                                           | Structure and data saved outside the repository before the release                    |
+| Migrations                                       | All six applied. No seed data                                                         |
+| Website                                          | https://vowed-staging.pages.dev, built from the same commit before the migrations ran |
+| Function `payment`                               | Still there, and unused. Delete it after acceptance (step 9)                          |
+| Auth password rules, WhatsApp number, publishing | **Open.** See steps 6 and 7                                                           |
+
+| Check on staging                                                                                                                | Result                                  |
+| ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Events, purchases, storage, profiles and logins are identical to before. The package only lost videos, and the test bank is off | Passed                                  |
+| The database structure equals the tested local one, except for a row-security helper that Supabase added earlier                | Passed                                  |
+| Visitors see active packages only, and cannot read other tables or confirm a payment                                            | Passed                                  |
+| All four functions refuse signed-out or invalid calls, and sign-up is refused                                                   | Passed                                  |
+| Homepage, protected pages, refused login and an unknown invitation, in headless Edge                                            | Passed                                  |
+| Booking to event: 29 checks with temporary accounts, in one transaction that was undone. All tables were identical afterwards   | Passed                                  |
+| Pages after signing in                                                                                                          | Not run. No test password was available |
+
+The plan below is kept for the open steps and for the next release.
+
+Everything in Stage 1 that can be tested without a production environment: manual payment, add-ons, WhatsApp links, real packages on the homepage, Bookings as the Admin start page, the publishing switch, stronger passwords, and no reuse of payments. Before it, `staging` was at `59cd455`.
+
+The database and website must be released together, because neither works with the old version of the other.
 
 ### What changes
 
 | Part           | Change                                                                                                                                   |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Database       | Six migrations, in the order below. Staging is at `20261222170000`, with one event and no rebookings, checked on 27 December             |
+| Database       | Six migrations, in the order below. Staging was at `20261222170000`, with one event and no rebookings                                    |
 | Edge Functions | Delete `payment`. `create-customer`, `resend-invitation` and `guest-media` did not change, so do not deploy them                         |
 | Website        | New build of the Pages project `vowed-staging`. The build command, URL and publishable key stay the same, and there are no new variables |
-| Auth           | Password rules and Site URL, by hand in the dashboard                                                                                    |
+| Auth           | Password rules, by hand in the dashboard. The Site URL is already right                                                                  |
 
 | Migration        | Effect on existing records                                                                                                      |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -59,9 +81,8 @@ Everything in Stage 1 that can be tested without a production environment: manua
 
 ### Before the release
 
-- [ ] The release plan is approved, and `vowed-manual-booking` is merged into `staging` and pushed.
-- [ ] Nobody is testing on staging.
-- [ ] Email: **the provider is still an open decision.** Until then, Supabase's built-in email reaches only members of the Supabase project, so part 3 of the acceptance checklist needs the address of a member. It also has a low hourly limit.
+- [x] The release plan is approved, and `vowed-manual-booking` is merged into `staging` and pushed.
+- [ ] Email: **the provider is still an open decision.** Staging sends through a personal Gmail account for now, so invitations can reach any address. This is for testing only.
 
 ### Steps
 
@@ -88,7 +109,7 @@ Everything in Stage 1 that can be tested without a production environment: manua
    npx wrangler pages deploy dist/vowed/browser --project-name vowed-staging --branch staging
    ```
 
-6. In the Supabase dashboard, set the password rules and the Site URL from the [Auth table](#3-set-up-auth-in-the-supabase-dashboard). Existing passwords keep working.
+6. In the Supabase dashboard, set the password rules from the [Auth table](#3-set-up-auth-in-the-supabase-dashboard). Existing passwords keep working.
 7. As an Admin, open **Settings**, turn publishing on and enter the WhatsApp number. Create the packages and add-ons. The homepage shows active ones to everyone at once.
 8. Check that login, the homepage, **Bookings** and an existing invitation work. Then do the [acceptance checklist](ACCEPTANCE_CHECKLIST.md).
 9. When it is accepted, delete the old function: `npx supabase functions delete payment`. Until then it only returns errors, and keeping it makes a rollback easier.
@@ -121,7 +142,7 @@ The password rules can stay after a rollback. The old activation page asks for 6
 
 ### Rehearsed locally on 27 December
 
-On a separate, temporary Supabase stack. The commands against the hosted project were not run, except listing its migrations and functions and counting its events.
+On a separate, temporary Supabase stack. This was done before the release.
 
 | Check                                                                                                                   | Result |
 | ----------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -160,9 +181,7 @@ Commit `55c933b`: Admin packages, bookings, simulated payments, Admin events and
 | Public pages, refused login, protected pages and an unknown invitation in headless Edge. Requests went only to the website and `vowed-staging`           | Passed                                  |
 | Pages after signing in, and a photo upload                                                                                                               | Not run. No test password was available |
 
-**Before testing:** staging has no packages. An Admin creates one first.
-
-**Manual test:** use the [acceptance checklist](ACCEPTANCE_CHECKLIST.md) after the next release.
+**Manual test:** use the [acceptance checklist](ACCEPTANCE_CHECKLIST.md) for Stage 1.
 
 ## Customer accounts release (20 December 2026)
 
@@ -212,18 +231,18 @@ Both functions read `SUPABASE_PUBLISHABLE_KEYS` and `SUPABASE_SECRET_KEYS`, whic
 
 ### 3. Set up Auth in the Supabase dashboard
 
-Do not run `supabase config push` from the repository, because its file holds local addresses. Sign-up and anonymous sign-ins are already off. The other rows are open.
+Do not run `supabase config push` from the repository, because its file holds local addresses. `npx supabase config diff --remote` only compares. The state below was read with it on 27 December.
 
-| Setting                    | Value                                                                                        |
-| -------------------------- | -------------------------------------------------------------------------------------------- |
-| Site URL                   | `https://vowed-staging.pages.dev`. Invitation links are built from it                        |
-| Redirect URLs              | None needed. The invitation link is built from the Site URL                                  |
-| Allow new users to sign up | Off (done)                                                                                   |
-| Anonymous sign-ins         | Off (done). Guests do not use them                                                           |
-| Minimum password length    | 10. Existing shorter passwords keep working                                                  |
-| Password requirements      | Letters and digits                                                                           |
-| SMTP                       | A custom provider, still to be chosen. The built-in one sends only to the project's own team |
-| Invite email               | Subject and content of [`supabase/templates/invite.html`](supabase/templates/invite.html)    |
+| Setting                    | Value                                                                                                                                                                            |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Site URL                   | `https://vowed-staging.pages.dev` (done). Invitation links are built from it                                                                                                     |
+| Redirect URLs              | None needed. The invitation link is built from the Site URL                                                                                                                      |
+| Allow new users to sign up | Off (done)                                                                                                                                                                       |
+| Anonymous sign-ins         | Off (done). Guests do not use them                                                                                                                                               |
+| Minimum password length    | 10. **Open: it is still 6.** Existing shorter passwords keep working                                                                                                             |
+| Password requirements      | Letters and digits. **Open: none is set**                                                                                                                                        |
+| SMTP                       | A personal Gmail account for testing. The provider for production is still to be chosen                                                                                          |
+| Invite email               | Subject `Set up your Vowed account`, and the content of [`supabase/templates/invite.html`](supabase/templates/invite.html). **Open: the subject differs.** Check the content too |
 
 Without the custom invite email, an invitation signs the customer in without asking for a password.
 
@@ -286,8 +305,8 @@ It must return two rows. A missing row means that the email is wrong or the user
 
 ## Known limits on staging
 
-- The Admin dashboard and Storage monitoring show sample data, labelled as such. The next release hides both, and Admins land on **Bookings**.
-- Payments are simulated until the next release above. Do not record real payments there.
-- Videos and album downloads are not built. After the next release no package can include videos, and the website does not mention either.
+- The Admin dashboard and Storage monitoring show sample data, labelled as such. They are hidden, and Admins land on **Bookings**.
+- Payments are only recorded, for testing. Do not record real payments there.
+- Videos and album downloads are not built. No package can include videos, and the website does not mention either.
 - There is no password recovery. An Admin can resend an invitation.
 - Expired photos are hidden but not deleted.

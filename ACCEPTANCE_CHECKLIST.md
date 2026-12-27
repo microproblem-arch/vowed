@@ -32,10 +32,12 @@ Write **Pass** or **Fail** for every step. For a failure, note the step number, 
 
 ## 3. The customer account (Admin, then customer on a phone)
 
+The email provider is not chosen yet. Staging sends from a temporary Gmail account, so this part can be tested, except for the final sender in 3.2 and whether emails from it reach the inbox instead of spam. Repeat 3.1 and 3.2 once the provider is set up. If no email arrives, note 3.2 to 3.6 as **Not tested**, and continue from part 4 with an existing customer account.
+
 | #   | Do this                                                                | Expected                                                                 | Result |
 | --- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------ |
 | 3.1 | Admin: create the customer with the test email address                 | The status is **Invitation sent**                                        |        |
-| 3.2 | Customer: open the email and its link                                  | "Set your password" opens. The email comes from the expected sender      |        |
+| 3.2 | Customer: open the email and its link                                  | "Set your password" opens. Note the sender and whether it was in spam    |        |
 | 3.3 | Try the passwords `short1`, `0123456789` and `onlyletters`             | Each is refused, with the reason                                         |        |
 | 3.4 | Choose a password of at least 10 characters with a letter and a number | The Couple portal opens, without events                                  |        |
 | 3.5 | Log out, then log in with the new password                             | The Couple portal opens                                                  |        |

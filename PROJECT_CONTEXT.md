@@ -13,9 +13,9 @@ Status labels used below:
 
 ## Current state
 
-Snapshot from 25 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
+Snapshot from 27 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
 
-**Branch:** `vowed-manual-booking`, created from `staging`. It holds items 1 to 5 of [Stage 1](#development-roadmap), and the publishing switch of item 6, which are approved and committed. The stronger password rules are committed too. The [staging release plan](DEPLOYMENT_READINESS.md#stage-1-release-plan-for-staging-not-approved-not-deployed) is approved in principle. Its revision with the payment rule below awaits approval. Local only: not pushed, merged or deployed. `staging` includes the customer account changes from `vowed-customer-management`, which are deployed to staging but not merged into `dev`.
+**Branch:** `vowed-manual-booking`. The deployed commit is `d471be3`, on `staging`. Later commits on this branch only update documents and are not pushed. The release holds items 1 to 5 of [Stage 1](#development-roadmap), and the publishing switch, password rules and payment rule. **[Released to staging](DEPLOYMENT_READINESS.md#stage-1-release-on-staging-27-december-2026) on 27 December. Stage 1 is not accepted until the manual acceptance test is done.** Nothing is merged into `dev` or `main`.
 
 | Commit    | Contents                                                        |
 | --------- | --------------------------------------------------------------- |
@@ -32,31 +32,31 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Admin packages:** the package pages create, view, edit, activate and deactivate real packages. Tested manually and **approved**. On staging. It needed no migration.
 
-**Admin bookings:** Admins record, approve, correct, decline and cancel bookings, and confirm the full payment, which creates the event. The rules are in the [bookings section](supabase/README.md#bookings-and-events). The current version is local only.
+**Admin bookings:** Admins record, approve, correct, decline and cancel bookings, and confirm the full payment, which creates the event. The rules are in the [bookings section](supabase/README.md#bookings-and-events). On staging.
 
-**Add-ons and settings:** Admins manage add-ons at `/admin/addons` and the business WhatsApp number at `/admin/settings`. Local only.
+**Add-ons and settings:** Admins manage add-ons at `/admin/addons` and the business WhatsApp number at `/admin/settings`. On staging.
 
-**WhatsApp:** the homepage, its footer and the customer's bookings open a chat with the business number, and the Admin booking page opens a chat with the customer. The rules are in the [settings section](supabase/README.md#business-settings). It needed no migration. Local only.
+**WhatsApp:** the homepage, its footer and the customer's bookings open a chat with the business number, and the Admin booking page opens a chat with the customer. The rules are in the [settings section](supabase/README.md#business-settings). It needed no migration. On staging.
 
-**Homepage:** it shows the active packages and add-ons with their prices, and each package has its own WhatsApp link. It no longer mentions downloads or videos, and no package can include videos. The rules are in the [package section](supabase/README.md#packages). Local only.
+**Homepage:** it shows the active packages and add-ons with their prices, and each package has its own WhatsApp link. It no longer mentions downloads or videos, and no package can include videos. The rules are in the [package section](supabase/README.md#packages). On staging.
 
-**Admin portal start page:** Admins land on Bookings. The dashboard and storage monitoring only had sample data, so they have no route or link, and their old addresses lead to Bookings. The components stay in the repository. **Approved.** Local only.
+**Admin portal start page:** Admins land on Bookings. The dashboard and storage monitoring only had sample data, so they have no route or link, and their old addresses lead to Bookings. The components stay in the repository. **Approved.** On staging.
 
-**Publishing switch:** an Admin pauses or allows publishing for all events at **Settings**. The database enforces it and records each change. It starts paused in a new database. It is on locally, and stays off in production until Stage 2 is accepted. The rules are in the [settings section](supabase/README.md#business-settings). **Approved.** Local only.
+**Publishing switch:** an Admin pauses or allows publishing for all events at **Settings**. The database enforces it and records each change. It starts paused in a new database. It is on locally, and stays off in production until Stage 2 is accepted. The rules are in the [settings section](supabase/README.md#business-settings). **Approved.** On staging.
 
-**Passwords:** a new password needs at least 10 characters, with a letter and a number. Existing passwords keep working. **Approved.** Local only.
+**Passwords:** a new password needs at least 10 characters, with a letter and a number. Existing passwords keep working. **Approved.** On staging.
 
-**Cancelled events:** a payment can never be used for a second booking. The [rules](#cancellations-and-refunds) are enforced in the database. Local only, awaits review.
+**Cancelled events:** a payment can never be used for a second booking. The [rules](#cancellations-and-refunds) are enforced in the database. On staging, awaits acceptance.
 
-**Payments:** customers pay Dua Dara directly, and an Admin confirms it. The [payments section](supabase/README.md#payments) has the workflow. The simulated FPX bank is removed on this branch, and is still on staging.
+**Payments:** customers pay Dua Dara directly, and an Admin confirms it. The [payments section](supabase/README.md#payments) has the workflow. The simulated FPX bank is removed.
 
-**Customer bookings:** customers send a booking for approval at `/couple/bookings/new`, with a package, add-ons, phone number and total, and can withdraw an unpaid one. The [bookings section](supabase/README.md#bookings-and-events) has the rules. The version with add-ons is local only.
+**Customer bookings:** customers send a booking for approval at `/couple/bookings/new`, with a package, add-ons, phone number and total, and can withdraw an unpaid one. The [bookings section](supabase/README.md#bookings-and-events) has the rules. On staging.
 
 **Admin events:** a list of paid events, and one page per event with its customer, purchases, storage and history. Admins correct details, move the date, extend, upgrade and cancel there. The rules are in the [bookings and events section](supabase/README.md#bookings-and-events). On staging, awaits review.
 
 **Couple portal:** customers see their real events, complete the details, choose a theme from their package, preview, publish, share the link or QR code, and switch photos and wishes on or off. It needed no migration. The rules are in the [couple section](supabase/README.md#couples-set-up-and-publish-an-event). On staging, awaits review.
 
-**Database:** the migrations up to `20261222170000` are applied on the hosted project `vowed-staging`. The six from 25 and 27 December are applied locally only. Staging had no packages when it was last checked. The local database has example packages and add-ons.
+**Database:** all migrations up to `20261227100000` are applied on the hosted project `vowed-staging`. This includes the six from 25 and 27 December. Staging has one package and no add-ons. The local database has example packages and add-ons.
 
 **Last test results**, on the local Supabase stack:
 
@@ -83,10 +83,11 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 | All migrations and the seed file on an empty database, then all database suites     | Passed            |
 | Booking to event, with a refused payment of a cancelled event, in headless Edge     | Passed            |
 | Upgrade and rollback of the staging version, with existing records                  | Passed            |
+| Booking to event on hosted staging, 29 checks, undone afterwards                    | Passed            |
 
 **Next steps**
 
-1. Approve the revised [staging release plan](DEPLOYMENT_READINESS.md#stage-1-release-plan-for-staging-not-approved-not-deployed), then release Stage 1 to staging.
+1. Finish the open [dashboard and settings steps](DEPLOYMENT_READINESS.md#stage-1-release-on-staging-27-december-2026) on staging.
 2. Do the [acceptance checklist](ACCEPTANCE_CHECKLIST.md) on staging with real phones.
 3. Review the photo module, then test it on real phones with the list below.
 4. Build deleting media, retention and cleanup. The order and drafts are in the [migration sequence](supabase/DATABASE_DESIGN.md#migration-sequence). Ask before running `db reset`, because it erases local data.
@@ -364,6 +365,8 @@ Do not build these without explicit scope approval:
 6. Production: its own Supabase project and website, domain, account emails, stronger password rules, and publishing switched off. The publishing switch and password rules are built. The rest starts after Stage 1 is accepted on staging.
 
 Done when a customer that an Admin created books with add-ons in production, an Admin confirms the payment, and the draft event appears.
+
+**Upcoming enhancement, separate from the stages and not approved for building yet:** packages with physical invitations, and a redesigned way to choose add-ons in a booking.
 
 **Stage 2: host real weddings.** Its deadline is the day the first couple wants to send invitations or print QR codes.
 
