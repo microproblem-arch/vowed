@@ -161,19 +161,38 @@ Payment reuse passed on staging in a database test that was undone afterwards. I
 
 ## Ended sessions and Admin access
 
-**Released to staging on 27 December 2026. Not accepted yet.** The website looks the same. Only the rules behind it changed.
+**Released to staging on 27 December 2026. The project owner reported that E1 to E9 passed, on the same day.** The staging records confirm all of them except E1, which leaves no record, and **E7: no customer was invited after the release**, so E7 stays open. E6 found the [missing photo frame](#defect-photo-frame), which is a separate defect.
 
-| #   | Do this                                                                                                     | Expected                                                                                                                     | Result |
-| --- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------ |
-| E1  | Open the Admin portal in a browser where you were already logged in                                         | Bookings, events and customers open without a new login                                                                      |        |
-| E2  | Log out, and log in again with the password                                                                 | The Admin portal opens                                                                                                       |        |
-| E3  | Open a booking and its history, then save a small change, such as a package description, and change it back | It is saved both times                                                                                                       |        |
-| E4  | Log in as a customer                                                                                        | They see their own bookings and event, and nothing of the Admin portal                                                       |        |
-| E5  | Send a booking as the test customer, then withdraw it                                                       | It is sent and withdrawn. It uses up one booking reference                                                                   |        |
-| E6  | Open a published invitation on a phone without logging in, join, and send a photo and a wish                | It works as before, and the customer sees both                                                                               |        |
-| E7  | Invite a new customer with an email address of your own                                                     | The email arrives, and the activation link works                                                                             |        |
-| E8  | Deactivate that customer while they are logged in on another device, and reload their page there            | They no longer see any bookings. The page may look empty instead of asking for a login. That message comes with a later task |        |
-| E9  | Compare the existing bookings, references and events with those from before                                 | Nothing changed                                                                                                              |        |
+| #   | Do this                                                                                                     | Expected                                                                                                                     | Result                                                          |
+| --- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| E1  | Open the Admin portal in a browser where you were already logged in                                         | Bookings, events and customers open without a new login                                                                      | Pass, reported. Leaves no record                                |
+| E2  | Log out, and log in again with the password                                                                 | The Admin portal opens                                                                                                       | Pass                                                            |
+| E3  | Open a booking and its history, then save a small change, such as a package description, and change it back | It is saved both times                                                                                                       | Pass. The description was not changed back                      |
+| E4  | Log in as a customer                                                                                        | They see their own bookings and event, and nothing of the Admin portal                                                       | Pass                                                            |
+| E5  | Send a booking as the test customer, then withdraw it                                                       | It is sent and withdrawn. It uses up one booking reference                                                                   | Pass                                                            |
+| E6  | Open a published invitation on a phone without logging in, join, and send a photo and a wish                | It works as before, and the customer sees both                                                                               | Pass, except for the [photo frame](#defect-photo-frame)         |
+| E7  | Invite a new customer with an email address of your own                                                     | The email arrives, and the activation link works                                                                             | Reported as pass, **but no invitation since the release. Open** |
+| E8  | Deactivate that customer while they are logged in on another device, and reload their page there            | They no longer see any bookings. The page may look empty instead of asking for a login. That message comes with a later task | Pass                                                            |
+| E9  | Compare the existing bookings, references and events with those from before                                 | Nothing changed                                                                                                              | Pass                                                            |
+
+<a id="defect-photo-frame"></a>
+
+### Defect: the frame is missing from camera photos
+
+**Found by the project owner in E6 on 27 December 2026. Fixed locally, not deployed.** A guest chose a style with a frame, but the saved photo only had its colours.
+
+It is older than the release above. The first camera page of 17 December did not save the frame either, and it was listed as an open decision. The frame was only drawn over the camera view, so it was lost when the photo was taken. On short screens, the preview also cut off the bottom of the frame.
+
+After the fix is deployed, check it on an **iPhone in Safari** and an **Android phone in Chrome**:
+
+| #   | Do this                                                 | Expected                                                                          | Result |
+| --- | ------------------------------------------------------- | --------------------------------------------------------------------------------- | ------ |
+| F1  | Take and upload a photo with Signature                  | The whole frame, with both names and the date, is in the preview and in the photo |        |
+| F2  | Repeat it with each other style                         | Each photo matches its preview                                                    |        |
+| F3  | Take a photo with Original                              | It has no frame                                                                   |        |
+| F4  | Take a photo with the front camera, and one at 2×       | The names are readable, not mirrored, and the picture matches the preview         |        |
+| F5  | Upload an upright and a sideways photo from the gallery | Both are the right way up, without a frame                                        |        |
+| F6  | Customer: open the guest album, then a photo            | The small and the large picture show the same photo with its frame                |        |
 
 ## After the test
 

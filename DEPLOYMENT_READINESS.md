@@ -71,7 +71,7 @@ Two migrations, `20261227110000_booking_references.sql` and `20261227120000_rest
 
 ## Ended sessions and Admin access release
 
-**Released to `vowed-staging` on 27 December 2026** from commit `333f155`. **Not accepted yet:** the [manual steps](ACCEPTANCE_CHECKLIST.md#ended-sessions-and-admin-access) are open. One migration, `20261227170000`. The website, functions and Auth settings did not change.
+**Released to `vowed-staging` on 27 December 2026** from commit `333f155`. **Not accepted yet:** the [manual steps](ACCEPTANCE_CHECKLIST.md#ended-sessions-and-admin-access) passed, but staging has no record of E7. One migration, `20261227170000`. The website, functions and Auth settings did not change.
 
 | Check on staging                                                                                                                                                                                                            | Result   |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
