@@ -73,7 +73,7 @@ const NOTE_MAX_LENGTH = 500;
         <h1>{{ current.status === 'ready' ? current.event.eventName : 'Event' }}</h1>
         @if (current.status === 'ready' && current.bookingReference) {
           <div class="muted">
-            Booking reference <b>{{ current.bookingReference }}</b>
+            Booking reference <b class="vw-reference">{{ current.bookingReference }}</b>
           </div>
         }
       </div>

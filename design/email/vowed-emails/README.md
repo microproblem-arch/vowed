@@ -27,18 +27,18 @@ Each page must exchange `token_hash` with `verifyOtp` only when the customer pre
 | `02-booking-approved.html`  | An Admin approved it                | Your booking is approved               |
 | `03-payment-confirmed.html` | An Admin confirmed the full payment | Your wedding event is ready to prepare |
 
-| Placeholder                                             | Value                                                                                   |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `{{site_url}}`                                          | Address of the environment, without a slash at the end                                  |
-| `{{customer_name}}`                                     | Name of the account. A booking has no bride and groom names yet                         |
-| `{{event_name}}`, `{{wedding_date}}`, `{{venue}}`       | From the booking. It has no reference number, so its name and date identify it          |
-| `{{phone}}`                                             | Phone number of the booking                                                             |
-| `{{package_name}}`, `{{package_price}}`                 | As agreed in the booking, not from the current package                                  |
-| `{{package_detail}}`                                    | Optional line about what is included, such as printed invitations if a package has them |
-| `{{addon_name}}`, `{{addon_detail}}`, `{{addon_price}}` | One row per add-on, for example "Printed cards", "30 × RM 3", "RM 90"                   |
-| `{{booking_summary}}`                                   | Short text such as "Photo booth, 30 printed cards", or empty                            |
-| `{{total}}`                                             | Total of the booking at that moment. For 02 and 03, the approved amount                 |
-| `{{whatsapp_url}}`                                      | `https://wa.me/<business number from Settings>?text=<encoded message>`                  |
+| Placeholder                                             | Value                                                                                                      |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `{{site_url}}`                                          | Address of the environment, without a slash at the end                                                     |
+| `{{customer_name}}`                                     | Name of the account. A booking has no bride and groom names yet                                            |
+| `{{event_name}}`, `{{wedding_date}}`, `{{venue}}`       | From the booking. Every booking also has a reference, such as `VWD-2026-000123`. Add it before using these |
+| `{{phone}}`                                             | Phone number of the booking                                                                                |
+| `{{package_name}}`, `{{package_price}}`                 | As agreed in the booking, not from the current package                                                     |
+| `{{package_detail}}`                                    | Optional line about what is included, such as printed invitations if a package has them                    |
+| `{{addon_name}}`, `{{addon_detail}}`, `{{addon_price}}` | One row per add-on, for example "Printed cards", "30 × RM 3", "RM 90"                                      |
+| `{{booking_summary}}`                                   | Short text such as "Photo booth, 30 printed cards", or empty                                               |
+| `{{total}}`                                             | Total of the booking at that moment. For 02 and 03, the approved amount                                    |
+| `{{whatsapp_url}}`                                      | `https://wa.me/<business number from Settings>?text=<encoded message>`                                     |
 
 - Escape every value for HTML, because customers type some of them.
 - Never add bank details, payment deadlines, photo limits, or text that says payments are non-refundable.

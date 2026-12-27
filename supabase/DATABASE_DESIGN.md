@@ -45,6 +45,7 @@ Nothing is on staging or production. Branch, commits and test results are in [PR
 - A published event keeps its deadlines in two columns when it moves earlier. Adding the lost days to `upload_days` would have inflated the entitlement each time the date moved.
 - A booking request can name a package, so an Admin can correct it before confirming the purchase. The couple may leave it empty.
 - Invitations have no table. An Admin needs only the current status, so it is on `mst_profile`. Whether a customer is deactivated is not copied there, because Auth already stores it.
+- A booking has a `booking_number` from one sequence and a `reference` that the database calculates from it. The year is the year of booking in Malaysia, not of the wedding, because a wedding date can move and a reference cannot. The number never restarts, so it stays unique without the year. A trigger refuses changes to `id`, `booking_number` and `created_at`, also by the database owner. Couples can read `reference`, and nobody can read `booking_number` through the API.
 - The audit log stores the event, the account and a reason. The customer and role are found through those.
 - `trn_media` has a `storage_folder`, calculated from the event and media IDs. It holds the files `original` and `thumbnail`.
 - One Edge Function, `guest-media`, reserves, confirms and lists. Separate functions would repeat the same code.
@@ -145,6 +146,7 @@ erDiagram
 | `trn_booking_addon`: `addon_name`, `unit_price_sen`                                                 | Copied when agreed, so add-on edits cannot change a booking                                     |
 | `trn_booking_addon`: `total_sen`                                                                    | Calculated, so it always matches price and quantity                                             |
 | `trn_booking_request`: `contact_phone`                                                              | Payment instructions go there. Digits only, so a WhatsApp link works                            |
+| `trn_booking_request`: `booking_number`, `reference`                                                | For people to name a booking. Links and functions use `id`                                      |
 | `mst_event`: `replaces_event_id`                                                                    | History only. Linked a rebooking to a cancelled event before payments could no longer be reused |
 | `trn_booking_request`: `package_id`, `quoted_price_sen`, `package_snapshot`                         | The package that was chosen, if any, with its price and contents at that moment                 |
 | `mst_event`: `uploads_enabled`, `wishes_enabled`                                                    | Switches for the couple during the upload period                                                |
@@ -197,6 +199,8 @@ Promotional prices and badges could also be left out of the first release. They 
 | An open request keeps the agreed price and contents                                                     | Trigger on `trn_booking_request`                         | Enforced            |
 | A deactivated customer gets no booking                                                                  | `lock_customer_for_booking`                              | Enforced            |
 | One open request per customer, event name and date                                                      | Unique index                                             | Enforced            |
+| A booking reference is unique and never changes                                                         | Constraints, generated column, trigger                   | Enforced            |
+| A booking reference is not accepted as a payment reference                                              | Trigger on `trn_event_purchase`                          | Enforced            |
 | A payment reference is recorded once, also after its event was cancelled                                | Trigger on `trn_event_purchase`                          | Enforced            |
 | Only an approved request is paid or booked                                                              | `confirm_booking_payment`                                | Enforced            |
 | Simulated purchases are not revenue                                                                     | Trigger on `trn_event_purchase`, `revenue_purchase` view | Enforced            |

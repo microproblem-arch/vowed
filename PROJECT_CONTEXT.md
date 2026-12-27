@@ -15,7 +15,7 @@ Status labels used below:
 
 Snapshot from 27 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
 
-**Branch:** `vowed-manual-booking`. Staging runs the website of commit `8370b8c` and the database of `d471be3`, both on `staging`. Later commits on this branch only update documents. The release holds items 1 to 5 of [Stage 1](#development-roadmap), and the publishing switch, password rules and payment rule. **[Released to staging](DEPLOYMENT_READINESS.md#stage-1-release-on-staging-27-december-2026) on 27 December.** Nothing is merged into `dev` or `main`.
+**Branch:** `vowed-booking-references`, created from `vowed-manual-booking`. It adds [booking references](#booking-references) and is **not pushed, merged or released**. Staging runs the website of commit `8370b8c` and the database of `d471be3`, both on `staging`. Later commits on `vowed-manual-booking` only update documents. The release holds items 1 to 5 of [Stage 1](#development-roadmap), and the publishing switch, password rules and payment rule. **[Released to staging](DEPLOYMENT_READINESS.md#stage-1-release-on-staging-27-december-2026) on 27 December.** Nothing is merged into `dev` or `main`.
 
 **The core Stage 1 workflow is accepted, on 27 December 2026,** from the project owner's manual test on staging:
 
@@ -24,6 +24,12 @@ Snapshot from 27 December 2026. Check it against `git status`, `git log` and `np
 - Publishing, and opening the invitation with its QR code on a real iPhone.
 - Guests joining without an account, camera and gallery photos, wishes, and the couple seeing them.
 - Cancelling: the Couple portal shows Cancelled, and guests see that the event is not available.
+
+<a id="booking-references"></a>**Booking references:** every booking has a permanent reference, such as `VWD-2026-000123`. Couples see it on their bookings, Admins on bookings and events, and WhatsApp messages contain it. Admins search it at `/admin/bookings`. A booking reference is refused as a payment reference. The rules are in the [bookings section](supabase/README.md#bookings-and-events). Built and applied locally, with migration `20261227110000`. Release steps are in [DEPLOYMENT_READINESS.md](DEPLOYMENT_READINESS.md#booking-references-release-not-released).
+
+On 27 December 2026, 472 frontend tests and 118 database and function tests passed, and all three builds. In Edge, the website that is on staging and the new one both sent, approved and paid a booking against the migrated local database.
+
+**Next steps of the new customer journey:** this is part 1 of the [approved direction](docs/superpowers/specs/2026-12-27-customer-onboarding-design.md). Parts 2 to 6 are not built: printed invitations and service options, registration, the new booking pages, booking emails, and Stage 2 readiness. Each needs its own approval.
 
 **Not verified by hand yet:** Android, refusing the payment of a cancelled event in the app, WhatsApp links on staging, add-ons, and the other steps in [still to verify](ACCEPTANCE_CHECKLIST.md#still-to-verify). They are required before production. New product requirements wait until this checkpoint is saved.
 

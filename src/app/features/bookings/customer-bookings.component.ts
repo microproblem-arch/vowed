@@ -83,7 +83,7 @@ type PageState =
               @for (item of current.unpaid.requests; track item.id) {
                 <tr>
                   <td>
-                    <div class="vw-hint">{{ item.reference }}</div>
+                    <div class="vw-hint vw-reference">{{ item.reference }}</div>
                     <b>{{ item.eventName }}</b>
                   </td>
                   <td>{{ item.eventDate | date: 'd MMM y' }}</td>

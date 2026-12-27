@@ -105,7 +105,7 @@ type ListState =
               @for (item of current.page.requests; track item.id) {
                 <tr>
                   <td>
-                    <div class="vw-hint">{{ item.reference }}</div>
+                    <div class="vw-hint vw-reference">{{ item.reference }}</div>
                     <b>{{ item.eventName }}</b>
                     <div class="vw-hint">{{ item.venueName }}</div>
                   </td>

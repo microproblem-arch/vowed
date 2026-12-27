@@ -127,6 +127,21 @@ These are required before production, in this order. The first two were asked fo
 
 Payment reuse passed on staging in a database test that was undone afterwards. It still needs this check in the app.
 
+## Booking references
+
+For after their release to staging. **Do not do these before.**
+
+| #   | Do this                                                                                                 | Expected                                                                       | Result |
+| --- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------ |
+| R1  | Open a booking from before the release, as the Admin and as the customer                                | Both show the same reference                                                   |        |
+| R2  | Send a new booking as the customer                                                                      | Its reference appears at once                                                  |        |
+| R3  | Press **Continue on WhatsApp** on a real phone                                                          | The message contains the reference. Nothing is sent by itself                  |        |
+| R4  | Send another booking without opening WhatsApp                                                           | The Admin still finds it on **Bookings**                                       |        |
+| R5  | Search as the Admin with the whole reference, in lower case, with spaces, and with only the last digits | The booking is found, also when it is cancelled or paid                        |        |
+| R6  | Enter the booking reference as the payment reference                                                    | Refused with an explanation. The form keeps its values                         |        |
+| R7  | Confirm the payment with the bank's reference                                                           | The event shows the booking reference. Its purchase shows the bank's reference |        |
+| R8  | Look at the pages on a small phone, and use them with only a keyboard                                   | Everything is readable and can be reached                                      |        |
+
 ## After the test
 
 - [ ] Deactivate the test package and add-ons, so that nobody books them.

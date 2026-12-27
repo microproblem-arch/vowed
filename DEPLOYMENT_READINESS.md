@@ -33,6 +33,29 @@ The app needs **no environment variables** in Cloudflare. The staging URL and pu
 
 In the new project, turn off preview deployments for other branches. A Pages project serves Angular routes after a refresh without extra settings.
 
+## Booking references release (not released)
+
+**Needs separate approval.** One migration, `20261227110000_booking_references.sql`, and the website. No function or Auth change.
+
+1. Save a backup, as in the [Stage 1 steps](#steps). Count the bookings, purchases and events.
+2. Build the website first: `npm run build:staging`.
+3. Apply the migration. The website that is on staging keeps working with it. This was tested locally.
+4. Before anyone makes a new booking, check the references. `bookings` must equal `refs` and the count from step 1, and `wrong_order` must be 0:
+
+   ```sql
+   select count(*) as bookings, count(distinct reference) as refs,
+       count(*) filter (where booking_number <> expected) as wrong_order
+   from (
+       select reference, booking_number, row_number() over (order by created_at, id) as expected
+       from public.trn_booking_request
+   ) as numbered;
+   ```
+
+5. Deploy the website. Admins reload open booking pages. A page from before the migration answers "This booking was changed meanwhile" once.
+6. Do the steps in [booking references](ACCEPTANCE_CHECKLIST.md#booking-references) by hand.
+
+**To go back, deploy the previous website and keep the database.** Never drop the two columns, because adding them again gives bookings other references than customers were told. Correct database problems with a new migration. The rollback script of Stage 1 no longer fits a database with this migration.
+
 ## Stage 1 release on staging (27 December 2026)
 
 **Released from commit `d471be3`. The website was updated from `25041c8` and then `8370b8c`. The core workflow is accepted.** The [remaining steps](ACCEPTANCE_CHECKLIST.md#still-to-verify) are required before production.

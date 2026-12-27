@@ -82,7 +82,7 @@ const WHATSAPP_GREETING = 'Hello, this is Dua Dara about your Vowed booking.';
         <h1>{{ current.status === 'ready' ? current.request.eventName : 'Booking' }}</h1>
         @if (current.status === 'ready') {
           <div class="muted">
-            Booking reference <b>{{ current.request.reference }}</b>
+            Booking reference <b class="vw-reference">{{ current.request.reference }}</b>
           </div>
         }
       </div>

@@ -311,6 +311,11 @@ body {
   font-size: 12px;
 }
 
+/* A booking reference stays on one line, so its hyphens do not break it. */
+.vw-reference {
+  white-space: nowrap;
+}
+
 .vw-pane {
   background: var(--v-glass);
   border: 1px solid var(--v-glass-border);

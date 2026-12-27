@@ -39,7 +39,7 @@ const WHATSAPP_GREETING = 'Hello Dua Dara, this is about my Vowed booking.';
         <p>
           <b>Your booking is saved.</b>
           @if (sentBooking(); as sent) {
-            Its reference is <b>{{ sent.reference }}</b>.
+            Its reference is <b class="vw-reference">{{ sent.reference }}</b>.
           }
           Dua Dara can see it and will check it. You do not need to do anything else now.
         </p>
@@ -72,7 +72,7 @@ const WHATSAPP_GREETING = 'Hello Dua Dara, this is about my Vowed booking.';
               <app-status-chip [kind]="chips[item.status].kind" [label]="label(item)" />
             </div>
             <p class="muted">
-              Booking reference <b>{{ item.reference }}</b>
+              Booking reference <b class="vw-reference">{{ item.reference }}</b>
             </p>
             <p class="muted">
               {{ item.eventDate | date: 'EEEE, d MMMM y' }} · {{ item.venueName }}
