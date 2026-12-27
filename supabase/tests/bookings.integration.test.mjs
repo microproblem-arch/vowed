@@ -784,6 +784,68 @@ test('local bookings, add-ons and manual payments', async (t) => {
     assert.equal((await readRequest(withdrawn)).reference, own);
   });
 
+  await t.test('the year in a reference changes at midnight in Malaysia', async () => {
+    const insert = (name, createdAt) =>
+      `insert into public.trn_booking_request
+         (customer_id, event_name, event_date, venue_name, expected_attendance, created_at)
+       values ('${couple.id}', '${name}', '2090-01-01', 'Dewan', 1, '${createdAt}')`;
+    await changeLocalDatabase([
+      insert('Last second of 2025', '2025-12-31T15:59:59Z'),
+      insert('First second of 2026', '2025-12-31T16:00:00Z'),
+    ]);
+    const { data } = await rpc('list_own_bookings', {}, couple);
+    const yearOf = (name) =>
+      data.find((booking) => booking.event_name === name).reference.slice(0, 9);
+    assert.equal(yearOf('Last second of 2025'), 'VWD-2025-');
+    assert.equal(yearOf('First second of 2026'), 'VWD-2026-');
+  });
+
+  await t.test('corrections never change a reference', async () => {
+    const id = await submit();
+    const { reference } = await readRequest(id);
+    assert.match(reference, /^VWD-/);
+    const other = await createPackage('Other', { status: 'active', price_sen: 9900 });
+    const target_request_id = id;
+    for (const [name, parameters] of [
+      [
+        'correct_booking_request',
+        {
+          target_request_id,
+          new_event_name: `Resepsi ${randomUUID().slice(0, 8)}`,
+          new_event_date: dateFromToday(400),
+          new_venue_name: 'Dewan Baru',
+          attendance: 500,
+          new_contact_phone: '60198765432',
+        },
+      ],
+      ['correct_request_package', { target_request_id, new_package_id: other.id }],
+      ['correct_booking_addons', { target_request_id, chosen_addons: bothAddons }],
+    ]) {
+      const before = await readRequest(id);
+      assert.equal((await rpc(name, parameters)).error, null, name);
+      const after = await readRequest(id);
+      assert.notEqual(after.version, before.version, `${name} changed the booking`);
+      assert.equal(after.reference, reference, name);
+    }
+  });
+
+  await t.test(
+    'no API role can use or move the number sequence, and bookings still work',
+    async () => {
+      const granted = await queryLocalDatabase(
+        `select role, privilege
+       from unnest(array['anon', 'authenticated', 'service_role']) as role,
+         unnest(array['USAGE', 'SELECT', 'UPDATE']) as privilege
+       where has_sequence_privilege(
+         role, pg_get_serial_sequence('public.trn_booking_request', 'booking_number'), privilege)`,
+      );
+      assert.deepEqual(granted, []);
+      for (const id of [await submit(), await record()]) {
+        assert.match((await readRequest(id)).reference, /^VWD-/);
+      }
+    },
+  );
+
   await t.test('an Admin finds a booking by its reference, and nobody else can', async () => {
     const id = await submit();
     const { reference } = await readRequest(id);

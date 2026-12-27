@@ -35,11 +35,11 @@ In the new project, turn off preview deployments for other branches. A Pages pro
 
 ## Booking references release (not released)
 
-**Needs separate approval.** One migration, `20261227110000_booking_references.sql`, and the website. No function or Auth change.
+**Needs separate approval.** Two migrations, `20261227110000_booking_references.sql` and `20261227120000_restrict_booking_number_sequence.sql`, and the website. No function or Auth change.
 
 1. Save a backup, as in the [Stage 1 steps](#steps). Count the bookings, purchases and events, and the events without a booking: `select count(*) from public.mst_event where booking_request_id is null`. Those events correctly show no booking reference.
 2. Build the website first: `npm run build:staging`.
-3. Apply the migration. The website that is on staging keeps working with it. This was tested locally.
+3. Apply the migrations. The website that is on staging keeps working with it. This was tested locally.
 4. Before anyone makes a new booking, check the references. `bookings` must equal `refs` and the count from step 1, and `wrong_order` must be 0:
 
    ```sql
