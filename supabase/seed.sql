@@ -39,3 +39,6 @@ values
         'active'
     )
 on conflict (name) do nothing;
+
+-- Publishing starts paused in every new database. Local testing needs it.
+update public.cfg_business_setting set publishing_enabled = true;

@@ -7,11 +7,15 @@ describe('Admin settings', () => {
   const service = {
     getWhatsappNumber: vi.fn<SettingsService['getWhatsappNumber']>(),
     saveWhatsappNumber: vi.fn<SettingsService['saveWhatsappNumber']>(),
+    isPublishingEnabled: vi.fn<SettingsService['isPublishingEnabled']>(),
+    savePublishingEnabled: vi.fn<SettingsService['savePublishingEnabled']>(),
   };
 
   beforeEach(() => {
     service.getWhatsappNumber.mockReset().mockResolvedValue({ ok: true, value: '60123456789' });
     service.saveWhatsappNumber.mockReset().mockResolvedValue({ ok: true, value: undefined });
+    service.isPublishingEnabled.mockReset().mockResolvedValue({ ok: true, value: false });
+    service.savePublishingEnabled.mockReset().mockResolvedValue({ ok: true, value: undefined });
     TestBed.configureTestingModule({
       providers: [{ provide: SettingsService, useValue: service }],
     });
@@ -24,6 +28,11 @@ describe('Admin settings', () => {
     return {
       text: () => view.textContent ?? '',
       field: () => view.querySelector<HTMLInputElement>('[name="whatsappNumber"]'),
+      async click(label: string) {
+        const buttons = [...view.querySelectorAll('button')];
+        buttons.find((button) => button.textContent?.trim() === label)!.click();
+        await fixture.whenStable();
+      },
       async save(value: string) {
         this.field()!.value = value;
         this.field()!.dispatchEvent(new Event('input'));
@@ -52,10 +61,34 @@ describe('Admin settings', () => {
     expect(page.text()).not.toContain('number saved');
   });
 
-  it('never shows an empty field when loading failed', async () => {
-    service.getWhatsappNumber.mockResolvedValue({ ok: false, error: 'unavailable' });
+  it('turns publishing on and pauses it again', async () => {
     const page = await open();
-    expect(page.field()).toBeNull();
-    expect(page.text()).toContain('Try again');
+    expect(page.text()).toContain('Paused.');
+    await page.click('Turn publishing on');
+    expect(service.savePublishingEnabled).toHaveBeenLastCalledWith(true);
+    expect(page.text()).toContain('Publishing is on.');
+    await page.click('Pause publishing');
+    expect(service.savePublishingEnabled).toHaveBeenLastCalledWith(false);
+    expect(page.text()).toContain('Publishing is paused.');
+    expect(service.saveWhatsappNumber).not.toHaveBeenCalled();
   });
+
+  it('keeps showing the stored state when changing publishing fails', async () => {
+    service.savePublishingEnabled.mockResolvedValue({ ok: false, error: 'forbidden' });
+    const page = await open();
+    await page.click('Turn publishing on');
+    expect(page.text()).toContain('does not have administrator access');
+    expect(page.text()).toContain('Paused.');
+  });
+
+  it.each(['getWhatsappNumber', 'isPublishingEnabled'] as const)(
+    'never shows a guess when %s fails',
+    async (method) => {
+      service[method].mockResolvedValue({ ok: false, error: 'unavailable' });
+      const page = await open();
+      expect(page.field()).toBeNull();
+      expect(page.text()).not.toContain('Invitation publishing');
+      expect(page.text()).toContain('Try again');
+    },
+  );
 });

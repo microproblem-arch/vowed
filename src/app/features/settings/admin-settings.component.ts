@@ -22,8 +22,8 @@ const ERROR_MESSAGES: Record<SettingsErrorKind, string> = {
         <h1>Settings</h1>
       </div>
     </div>
-    @if (saved()) {
-      <p class="vw-card info" role="status">WhatsApp number saved.</p>
+    @if (saved(); as message) {
+      <p class="vw-card info" role="status">{{ message }}</p>
     }
     @if (error(); as failure) {
       <div class="vw-card box" role="alert">
@@ -63,6 +63,30 @@ const ERROR_MESSAGES: Record<SettingsErrorKind, string> = {
           {{ saving() ? 'Saving…' : 'Save number' }}
         </button>
       </form>
+
+      <section class="vw-card box" aria-labelledby="publishing-title">
+        <h2 id="publishing-title">Invitation publishing</h2>
+        <p>
+          @if (publishing()) {
+            <b>On.</b> Couples can publish their invitations.
+          } @else {
+            <b>Paused.</b> Couples can prepare and preview their invitations, but cannot publish
+            them.
+          }
+        </p>
+        <p class="vw-hint">
+          This applies to every event. Invitations that are already published keep working either
+          way.
+        </p>
+        <button
+          type="button"
+          class="vw-btn vw-btn--line start"
+          [disabled]="saving()"
+          (click)="setPublishing(!publishing())"
+        >
+          {{ publishing() ? 'Pause publishing' : 'Turn publishing on' }}
+        </button>
+      </section>
     }
   `,
   styles: [ADMIN_PAGE_STYLES, 'p { margin: 0; }'],
@@ -73,8 +97,10 @@ export class AdminSettingsComponent {
 
   protected readonly status = signal<'loading' | 'ready' | 'failed'>('loading');
   protected readonly number = signal('');
+  protected readonly publishing = signal(false);
   protected readonly saving = signal(false);
-  protected readonly saved = signal(false);
+  /** What was just saved. */
+  protected readonly saved = signal('');
   protected readonly error = signal<SettingsErrorKind | null>(null);
   protected readonly problem = computed(() =>
     this.submitted() && !toPhoneDigits(this.number()) ? 'Enter a valid phone number.' : '',
@@ -88,12 +114,16 @@ export class AdminSettingsComponent {
   protected async load(): Promise<void> {
     this.status.set('loading');
     this.error.set(null);
-    const result = await this.settings.getWhatsappNumber();
-    if (result.ok) {
-      this.number.set(result.value ? formatPhone(result.value) : '');
+    const [number, publishing] = await Promise.all([
+      this.settings.getWhatsappNumber(),
+      this.settings.isPublishingEnabled(),
+    ]);
+    if (number.ok && publishing.ok) {
+      this.number.set(number.value ? formatPhone(number.value) : '');
+      this.publishing.set(publishing.value);
       this.status.set('ready');
     } else {
-      this.error.set(result.error);
+      this.error.set(!number.ok ? number.error : !publishing.ok ? publishing.error : null);
       this.status.set('failed');
     }
   }
@@ -104,7 +134,7 @@ export class AdminSettingsComponent {
       return;
     }
     this.submitted.set(true);
-    this.saved.set(false);
+    this.saved.set('');
     this.error.set(null);
     const digits = toPhoneDigits(this.number());
     if (!digits) {
@@ -114,7 +144,21 @@ export class AdminSettingsComponent {
     const result = await this.settings.saveWhatsappNumber(digits);
     if (result.ok) {
       this.number.set(formatPhone(digits));
-      this.saved.set(true);
+      this.saved.set('WhatsApp number saved.');
+    } else {
+      this.error.set(result.error);
+    }
+    this.saving.set(false);
+  }
+
+  protected async setPublishing(enabled: boolean): Promise<void> {
+    this.saved.set('');
+    this.error.set(null);
+    this.saving.set(true);
+    const result = await this.settings.savePublishingEnabled(enabled);
+    if (result.ok) {
+      this.publishing.set(enabled);
+      this.saved.set(enabled ? 'Publishing is on.' : 'Publishing is paused.');
     } else {
       this.error.set(result.error);
     }

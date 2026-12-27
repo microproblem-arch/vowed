@@ -5,6 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { OwnBookingService } from '../payments/own-booking.service';
+import { SettingsService } from '../settings/settings.service';
 import { CoupleDashboardComponent } from './couple-dashboard.component';
 import { CoupleEventDetailsComponent } from './couple-event-details.component';
 import { CoupleEventService, type CoupleEvent } from './couple-event.service';
@@ -67,8 +68,11 @@ describe('Couple event pages', () => {
     listWishes: vi.fn<CoupleEventService['listWishes']>(),
   };
 
+  const isPublishingEnabled = vi.fn<SettingsService['isPublishingEnabled']>();
+
   beforeEach(() => {
     sessionStorage.clear();
+    isPublishingEnabled.mockReset().mockResolvedValue(ok(true));
     Object.values(service).forEach((method) => method.mockReset());
     service.listEvents.mockImplementation(async () => ok(stored));
     service.save.mockImplementation(async (id, changes) => {
@@ -101,6 +105,7 @@ describe('Couple event pages', () => {
           },
         ]),
         { provide: CoupleEventService, useValue: service },
+        { provide: SettingsService, useValue: { isPublishingEnabled } },
         { provide: AuthService, useValue: { state: () => ({ status: 'signed-out' }) } },
         { provide: OwnBookingService, useValue: { listBookings: async () => ok([]) } },
       ],
@@ -212,6 +217,44 @@ describe('Couple event pages', () => {
     await page.click('Yes, publish');
     expect(service.publish).not.toHaveBeenCalled();
     expect(page.text()).toContain('can no longer be changed');
+  });
+
+  it('lets a couple prepare and save, but not publish, while publishing is paused', async () => {
+    isPublishingEnabled.mockResolvedValue(ok(false));
+    const page = await open('invitation', [draft]);
+    expect(page.text()).toContain('Publishing is temporarily unavailable');
+    expect(page.text()).toContain('Choose a theme');
+    await page.click('Ivory');
+    await page.type('welcomeMessage', 'Jemput datang');
+    await page.click('Save invitation');
+    expect(service.save.mock.lastCall?.[1]).toMatchObject({ theme: 'ivory' });
+    expect(page.view().querySelector('.phone')?.textContent).toContain('Jemput datang');
+    expect(page.text()).toContain('Publishing is temporarily unavailable');
+    expect(page.button('Publish invitation')).toBeUndefined();
+  });
+
+  it('explains a pause that started after the page was opened', async () => {
+    const page = await open('invitation', [{ ...draft, theme: 'ivory', welcomeMessage: 'Hi' }]);
+    service.publish.mockResolvedValue({ ok: false, error: 'publishing-paused' });
+    await page.click('Publish invitation');
+    await page.click('Yes, publish');
+    expect(page.text()).toContain('Publishing is temporarily unavailable');
+    expect(page.button('Yes, publish')).toBeUndefined();
+    expect(page.button('Publish invitation')).toBeUndefined();
+  });
+
+  it('still offers publishing when the setting cannot be read, because the database decides', async () => {
+    isPublishingEnabled.mockResolvedValue({ ok: false, error: 'unavailable' });
+    const page = await open('invitation', [{ ...draft, theme: 'ivory', welcomeMessage: 'Hi' }]);
+    expect(page.button('Publish invitation')?.disabled).toBe(false);
+  });
+
+  it('keeps the link and QR code of a published invitation while publishing is paused', async () => {
+    isPublishingEnabled.mockResolvedValue(ok(false));
+    const page = await open('invitation', [published]);
+    expect(page.button('Copy link')).toBeTruthy();
+    expect(page.view().querySelector('app-qr-code')).toBeTruthy();
+    expect(page.text()).not.toContain('temporarily unavailable');
   });
 
   it('shows no QR code when the package has none', async () => {

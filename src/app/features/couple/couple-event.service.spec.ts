@@ -72,6 +72,7 @@ describe('CoupleEventService', () => {
   it.each([
     [409, { details: 'EVENT_NOT_READY' }, 'not-ready'],
     [409, { details: 'UPLOAD_PERIOD_ENDED' }, 'too-late'],
+    [409, { details: 'PUBLISHING_PAUSED' }, 'publishing-paused'],
     [409, { details: 'EVENT_CANCELLED' }, 'closed'],
     [404, { details: 'EVENT_NOT_FOUND' }, 'closed'],
     [400, { code: '23514' }, 'invalid-input'],

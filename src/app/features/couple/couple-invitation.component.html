@@ -58,6 +58,9 @@
           @if (tooLate()) {
             <p>{{ messages['too-late'] }}</p>
           } @else if (missingSteps().length) {
+            @if (paused.value()) {
+              <p role="status">{{ messages['publishing-paused'] }}</p>
+            }
             <p class="vw-hint">Before you can publish:</p>
             <ul class="missing">
               @for (step of missingSteps(); track step.label) {
@@ -69,6 +72,9 @@
                 </li>
               }
             </ul>
+          } @else if (paused.value()) {
+            <p role="status">{{ messages['publishing-paused'] }}</p>
+            <p class="vw-hint">Your details are complete.</p>
           } @else if (confirming()) {
             <p>
               Publish now? Anyone with the link can then open the invitation and join. You can still
@@ -98,7 +104,7 @@
               <button
                 class="vw-btn vw-btn--primary"
                 type="button"
-                [disabled]="busy()"
+                [disabled]="busy() || paused.isLoading()"
                 (click)="confirming.set(true)"
               >
                 Publish invitation

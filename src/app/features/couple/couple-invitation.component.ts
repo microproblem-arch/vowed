@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   linkedSignal,
+  resource,
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -16,6 +17,7 @@ import {
   type EventLanguage,
 } from '../../core/models/wedding-event.model';
 import { formatEventDate } from '../guest/guest-text';
+import { SettingsService } from '../settings/settings.service';
 import {
   COUPLE_EVENT_ERROR_MESSAGES,
   CoupleEventService,
@@ -55,6 +57,7 @@ const CALL_TO_ACTION: Record<EventLanguage, string> = {
 })
 export class CoupleInvitationComponent {
   private readonly service = inject(CoupleEventService);
+  private readonly settings = inject(SettingsService);
   private readonly origin = inject(DOCUMENT).location.origin;
   protected readonly store = inject(CoupleEventStore);
 
@@ -102,6 +105,14 @@ export class CoupleInvitationComponent {
     return !!event && event.uploadsEndOn < todayInMalaysia();
   });
 
+  /** Whether an Admin has paused publishing. When it cannot be read, the database decides on publishing. */
+  protected readonly paused = resource({
+    loader: async () => {
+      const result = await this.settings.isPublishingEnabled();
+      return result.ok && !result.value;
+    },
+  });
+
   protected change(changes: Partial<Design>): void {
     this.draft.update((draft) => ({ ...draft, ...changes }));
   }
@@ -138,6 +149,10 @@ export class CoupleInvitationComponent {
     if (result.ok) {
       this.confirming.set(false);
       await this.store.load();
+    } else if (result.error === 'publishing-paused') {
+      // An Admin paused it after this page was opened. The Publish section explains it.
+      this.confirming.set(false);
+      this.paused.set(true);
     } else {
       this.error.set(result.error);
     }

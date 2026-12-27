@@ -63,7 +63,13 @@ export interface GuestWishPage {
 }
 
 export type CoupleEventError =
-  'signed-out' | 'closed' | 'not-ready' | 'too-late' | 'invalid-input' | 'unavailable';
+  | 'signed-out'
+  | 'closed'
+  | 'not-ready'
+  | 'too-late'
+  | 'publishing-paused'
+  | 'invalid-input'
+  | 'unavailable';
 
 export type CoupleEventResult<T> = { ok: true; value: T } | { ok: false; error: CoupleEventError };
 
@@ -73,6 +79,8 @@ export const COUPLE_EVENT_ERROR_MESSAGES: Record<CoupleEventError, string> = {
   'not-ready': 'Some details are still missing. Complete them before you publish.',
   'too-late':
     'The time for guests to share has already ended, so this event cannot be published. Contact Dua Dara.',
+  'publishing-paused':
+    'Publishing is temporarily unavailable. You can still prepare your event details, theme and preview, and publish later. Contact Dua Dara if you have a question.',
   'invalid-input': 'Some details were not accepted. Check them and try again.',
   unavailable: 'No answer was received. Check your connection and try again.',
 };
@@ -279,6 +287,7 @@ const KIND_BY_DETAIL: Record<string, CoupleEventError> = {
   EVENT_CANCELLED: 'closed',
   EVENT_NOT_READY: 'not-ready',
   UPLOAD_PERIOD_ENDED: 'too-late',
+  PUBLISHING_PAUSED: 'publishing-paused',
 };
 
 function errorKind(error: { details: string }, status: number): CoupleEventError {

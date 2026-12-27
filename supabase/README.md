@@ -243,7 +243,15 @@ A booking keeps its own copy of the name and price in `trn_booking_addon`, so ch
 
 `cfg_business_setting` has one row. `whatsapp_number` is the number that customers contact, as digits with the country code, such as `60123456789`. Admins change it at `/admin/settings`, and every change is recorded. Everyone can read it with `rpc('get_whatsapp_number')`, which returns `null` until it is set. Never put the number in code or in a migration.
 
+`publishing_enabled` decides whether couples can publish invitations, for all events at once. Admins change it on the same page. Signed-in users read it with `rpc('is_publishing_enabled')`, only to explain the pause. `publish_event` enforces it.
+
+- **It starts off in every new database,** so production stays closed until an Admin turns it on. The local seed file turns it on. On staging, an Admin does.
+- **While it is off,** `publish_event` returns `409` with `PUBLISHING_PAUSED`. Couples can still edit and preview their events.
+- **Published invitations are not affected.** Their links, guests, uploads and later edits keep working.
+
 The homepage, its footer and the customer's bookings link to a WhatsApp chat with this number, with a message filled in. Without a number, or when it cannot be read, they show no link and everything else keeps working. Vowed never sends a message itself: the person presses send in WhatsApp.
+
+Run this suite on its own, because it pauses publishing for a few seconds and other suites publish events:
 
 ```bash
 node --test supabase/tests/settings.integration.test.mjs
@@ -287,9 +295,9 @@ Visitors and the server key have no access to these tables. Nobody can delete fr
 | Couple | `withdraw_booking_request` | Closes their own unpaid request                                                                                                                                                                                                                                                                                 |
 | Couple | `submit_booking_request`   | Sends a booking for approval. Takes the wedding details, phone, package, add-ons and total. Needs a package on sale and a date from today onwards. Returns its ID                                                                                                                                               |
 | Couple | `list_own_bookings`        | Their 50 newest bookings, with package name, price, add-ons and total                                                                                                                                                                                                                                           |
-| Couple | `publish_event`            | Returns the link name. Needs names, start time, venue, theme and welcome message. Publishing again returns the same name                                                                                                                                                                                        |
+| Couple | `publish_event`            | Returns the link name. Needs names, start time, venue, theme and welcome message. Publishing again returns the same name. An Admin can pause it in the [settings](#business-settings)                                                                                                                           |
 
-Calling an Admin function without the Admin role returns `42501`. Other errors have a stable code in `details`: `EVENT_NOT_FOUND`, `CUSTOMER_NOT_FOUND`, `CUSTOMER_DEACTIVATED`, `REQUEST_NOT_FOUND`, `PAYMENT_ALREADY_RECORDED`, `EVENT_COMPLETED`, `EVENT_CANCELLED`, `PACKAGE_UNAVAILABLE`, `REPLACEMENT_REQUIRED`, `EVENT_NOT_REPLACEABLE`, `REQUEST_NOT_OPEN`, `REQUEST_NOT_APPROVED`, `REQUEST_CHANGED`, `PRICE_CHANGED`, `ADDON_UNAVAILABLE`, `ADDON_QUANTITY_EXCEEDED`, `AMOUNT_MISMATCH`, `PAYMENT_NOT_FOUND`, `NOTHING_TO_UPGRADE`, `NOTHING_TO_CHANGE`, `CANNOT_REDUCE`, `EVENT_NOT_READY` and `UPLOAD_PERIOD_ENDED`. A second open request for the same customer, event name and date returns `23505`. Invalid values return `23514` or `22023`.
+Calling an Admin function without the Admin role returns `42501`. Other errors have a stable code in `details`: `EVENT_NOT_FOUND`, `CUSTOMER_NOT_FOUND`, `CUSTOMER_DEACTIVATED`, `REQUEST_NOT_FOUND`, `PAYMENT_ALREADY_RECORDED`, `EVENT_COMPLETED`, `EVENT_CANCELLED`, `PACKAGE_UNAVAILABLE`, `REPLACEMENT_REQUIRED`, `EVENT_NOT_REPLACEABLE`, `REQUEST_NOT_OPEN`, `REQUEST_NOT_APPROVED`, `REQUEST_CHANGED`, `PRICE_CHANGED`, `ADDON_UNAVAILABLE`, `ADDON_QUANTITY_EXCEEDED`, `AMOUNT_MISMATCH`, `PAYMENT_NOT_FOUND`, `NOTHING_TO_UPGRADE`, `NOTHING_TO_CHANGE`, `CANNOT_REDUCE`, `EVENT_NOT_READY`, `UPLOAD_PERIOD_ENDED` and `PUBLISHING_PAUSED`. A second open request for the same customer, event name and date returns `23505`. Invalid values return `23514` or `22023`.
 
 - **The agreed package** is a copy that a trigger takes when a package is chosen, with the price of a promotion that is running. Clients cannot send it. It holds internal storage, so `package_snapshot` is not granted, and `select *` on the table fails.
 - **Status of a request:** `submitted` waits for an Admin, `approved` waits for payment. Then it is `booked`, `declined`, `cancelled` or `withdrawn`. `list_booking_requests` also takes `open` (the first two).

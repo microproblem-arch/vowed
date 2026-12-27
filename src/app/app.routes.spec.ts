@@ -98,7 +98,10 @@ describe('Vowed application routes', () => {
         },
         {
           provide: SettingsService,
-          useValue: { getWhatsappNumber: async () => ({ ok: true, value: whatsappNumber }) },
+          useValue: {
+            getWhatsappNumber: async () => ({ ok: true, value: whatsappNumber }),
+            isPublishingEnabled: async () => ({ ok: true, value: true }),
+          },
         },
         {
           provide: PackageService,

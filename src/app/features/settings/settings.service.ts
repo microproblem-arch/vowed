@@ -15,10 +15,26 @@ export class SettingsService {
     return error ? { ok: false, error: errorKind(status) } : { ok: true, value: data };
   }
 
-  async saveWhatsappNumber(digits: string): Promise<SettingsResult<void>> {
+  saveWhatsappNumber(digits: string): Promise<SettingsResult<void>> {
+    return this.save({ whatsapp_number: digits });
+  }
+
+  /** Whether couples can publish invitations. Every signed-in user may read it, and publish_event decides. */
+  async isPublishingEnabled(): Promise<SettingsResult<boolean>> {
+    const { data, error, status } = await this.client.rpc('is_publishing_enabled');
+    return error ? { ok: false, error: errorKind(status) } : { ok: true, value: data };
+  }
+
+  savePublishingEnabled(enabled: boolean): Promise<SettingsResult<void>> {
+    return this.save({ publishing_enabled: enabled });
+  }
+
+  private async save(
+    changes: { whatsapp_number: string } | { publishing_enabled: boolean },
+  ): Promise<SettingsResult<void>> {
     const { data, error, status } = await this.client
       .from('cfg_business_setting')
-      .update({ whatsapp_number: digits })
+      .update(changes)
       .eq('id', true)
       .select('id');
     if (error) {

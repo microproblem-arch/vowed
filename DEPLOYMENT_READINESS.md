@@ -37,11 +37,12 @@ In the new project, turn off preview deployments for other branches. A Pages pro
 
 Built and tested locally on the branch `vowed-manual-booking`. **Staging still has the simulated FPX bank.** Deploy only after approval, all parts from the same commit, because the old website cannot work with the new database:
 
-1. Apply `20261225100000`, `20261225110000`, `20261225120000` and `20261225130000`. They end open test payments, switch the test bank off, and add the QR code and downloads to packages that lack them. The last one removes videos from every package. Bookings, events and purchases stay.
+1. Apply `20261225100000`, `20261225110000`, `20261225120000`, `20261225130000` and `20261225140000`. They end open test payments, switch the test bank off, and add the QR code and downloads to packages that lack them. `20261225130000` removes videos from every package. `20261225140000` pauses publishing. Bookings, events and purchases stay.
 2. Deploy the website.
 3. Delete the old function: `npx supabase functions delete payment`.
-4. As an Admin, enter the WhatsApp number at **Settings**, create the packages and add-ons, and make them active. The homepage shows them to everyone at once, so enter approved prices only. The seed file never runs on staging.
-5. On a phone and a computer, open the WhatsApp links on the homepage and on a booking. Check that they reach the business account with the message filled in.
+4. As an Admin, open **Settings** and **turn publishing on**, because the migration pauses it and staging needs it for testing.
+5. Enter the WhatsApp number there. Then create the packages and add-ons, and make them active. The homepage shows them to everyone at once, so enter approved prices only. The seed file never runs on staging.
+6. On a phone and a computer, open the WhatsApp links on the homepage and on a booking. Check that they reach the business account with the message filled in.
 
 An unpaid booking from before this release has no phone number. An Admin adds one with **Correct details**.
 
@@ -51,7 +52,7 @@ Not configured. Production deployment needs separate approval.
 
 - The intended address is `vowed.duadara.com`, and `vowed-staging.pages.dev` stays the staging address. Confirm both before changing DNS. This replaces the earlier plan to move `vowed.duadara.com` to staging.
 - Production gets its own Supabase project, Pages project and build configuration.
-- **Publishing stays off in production until Stage 2 of the [roadmap](PROJECT_CONTEXT.md#development-roadmap) is released.** Couples can fill in their event before that. Enforce this in the database, not only in the app.
+- **Publishing stays off in production until Stage 2 of the [roadmap](PROJECT_CONTEXT.md#development-roadmap) is released.** Couples can prepare their event before that. A new database starts with publishing paused, and the database enforces it, so do nothing at setup. Turn it on at **Settings** only after Stage 2 is accepted. Never run the seed file there, because it turns publishing on.
 
 ## Booking to wedding release (23 December 2026)
 
