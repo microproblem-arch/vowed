@@ -416,55 +416,97 @@ test('guest pages in a browser', async (t) => {
   });
 
   await t.test(
-    'a camera photo is saved with its style, and only the package is offered',
+    'a camera photo is saved as the guest saw it, with its style and frame',
     async () => {
       const guest = await openTab();
       await joinAs(guest, `/e/${cameraEvent.slug}`, 'Kamera');
       assert.equal(await guest.has('Muat naik dari galeri'), false);
-      await guest.click('Ambil gambar');
-      await waitFor(
-        () =>
-          guest.run(
-            `!!document.querySelector('.shutter') && !document.querySelector('.shutter').disabled`,
-          ),
-        'the camera to start',
-      );
-      const styles = await guest.run(
-        `[...document.querySelectorAll('.preset .label')].map((label) => label.textContent)`,
-      );
-      assert.deepEqual(styles, ['Original', 'Cinema']);
-      assert.equal(await guest.run(`!!document.querySelector('input[type="file"]')`), false);
-      await guest.click('Cinema');
-      await guest.run(`document.querySelector('.shutter').click()`);
-      await guest.shows('Gaya · Cinema');
 
-      // Compares the saved photo with the browser's own rendering of the preview.
-      await guest.run(`(async () => {
-      const preview = document.querySelector('img.media');
-      const image = await createImageBitmap(await (await fetch(preview.src)).blob());
-      const canvas = new OffscreenCanvas(60, 100);
-      const context = canvas.getContext('2d');
-      context.filter = preview.style.filter;
-      context.drawImage(image, 0, 0, 60, 100);
-      window.expectedPixels = context.getImageData(0, 0, 60, 100).data;
-    })()`);
-      await guest.click('Muat naik gambar');
-      await guest.shows('1 daripada 1 dimuat naik');
-      await guest.click('Lihat album saya');
-      const url = await waitFor(
-        () => guest.run(`document.querySelector('a.photo')?.href`),
-        'the camera photo in the album',
+      // Compares small copies, so only visible differences count.
+      const readPixels = (url) =>
+        guest.run(`(async () => {
+        const image = await createImageBitmap(await (await fetch(${JSON.stringify(url)})).blob());
+        const context = new OffscreenCanvas(60, 100).getContext('2d');
+        context.drawImage(image, 0, 0, 60, 100);
+        return [...context.getImageData(0, 0, 60, 100).data];
+      })()`);
+      const differenceOf = (first, second) =>
+        first.reduce((sum, value, index) => sum + Math.abs(value - second[index]), 0) /
+        first.length;
+      const isBlack = (pixels, row) =>
+        pixels
+          .slice(row * 240, (row + 1) * 240)
+          .every((value, index) => index % 4 === 3 || value < 40);
+
+      // Original has no frame. Cinema has black bars at the top and bottom.
+      for (const [style, hasBars] of [
+        ['Original', false],
+        ['Cinema', true],
+      ]) {
+        await guest.click(hasBars ? 'Tambah gambar' : 'Ambil gambar');
+        await waitFor(
+          () =>
+            guest.run(
+              `!!document.querySelector('.shutter') && !document.querySelector('.shutter').disabled`,
+            ),
+          'the camera to start',
+        );
+        const styles = await guest.run(
+          `[...document.querySelectorAll('.preset .label')].map((label) => label.textContent)`,
+        );
+        assert.deepEqual(styles, ['Original', 'Cinema']);
+        assert.equal(await guest.run(`!!document.querySelector('input[type="file"]')`), false);
+        await guest.click(style);
+        await guest.run(`document.querySelector('.shutter').click()`);
+        await guest.shows(`Gaya · ${style}`);
+
+        // The preview as the guest sees it, without the buttons on top.
+        const clip = await guest.run(`(async () => {
+        const sheet = document.head.appendChild(document.createElement('style'));
+        sheet.textContent = '.topbar, .bottom { opacity: 0 } .stage { border-radius: 0 !important }';
+        await document.querySelector('img.media').decode();
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        const { x, y, width, height } = document.querySelector('.stage').getBoundingClientRect();
+        return { x, y, width, height, scale: 1 };
+      })()`);
+        const { data } = await guest.call('Page.captureScreenshot', { format: 'png', clip });
+        const seen = await readPixels(`data:image/png;base64,${data}`);
+
+        await guest.click('Muat naik gambar');
+        await guest.shows('1 daripada 1 dimuat naik');
+        await guest.click('Lihat album saya');
+        const [image, thumbnail] = await waitFor(
+          () =>
+            guest.run(`(() => {
+            const photo = document.querySelector('a.photo');
+            return photo && [photo.href, photo.querySelector('img').src];
+          })()`),
+          'the camera photo in the album',
+        );
+        for (const [name, url, longestSide] of [
+          ['photo', image, 0],
+          ['thumbnail', thumbnail, 480],
+        ]) {
+          const [width, height] = await sizeOf(guest, url);
+          assert.ok(Math.abs(width / height - 390 / 640) < 0.01, `${name}: ${width} x ${height}`);
+          assert.ok(!longestSide || height <= longestSide);
+          const saved = await readPixels(url);
+          const difference = differenceOf(saved, seen);
+          assert.ok(
+            difference < 4,
+            `${style} ${name} differs from the preview by ${difference} of 255`,
+          );
+          assert.deepEqual([isBlack(saved, 2), isBlack(saved, 97)], [hasBars, hasBars]);
+        }
+      }
+      const photos = await photosOf(couple, cameraEvent.id);
+      assert.deepEqual(
+        photos.map((photo) => [photo.source, photo.photo_filter]),
+        [
+          ['camera', 'original'],
+          ['camera', 'cinema'],
+        ],
       );
-      const difference = await guest.run(`(async () => {
-      const image = await createImageBitmap(await (await fetch(${JSON.stringify(url)})).blob());
-      const context = new OffscreenCanvas(60, 100).getContext('2d');
-      context.drawImage(image, 0, 0, 60, 100);
-      const saved = context.getImageData(0, 0, 60, 100).data;
-      return saved.reduce((sum, value, index) => sum + Math.abs(value - expectedPixels[index]), 0) / saved.length;
-    })()`);
-      assert.ok(difference < 4, `The saved style differs from the preview by ${difference} of 255`);
-      const [photo] = await photosOf(couple, cameraEvent.id);
-      assert.deepEqual([photo.source, photo.photo_filter], ['camera', 'cinema']);
 
       await guest.goTo(`/e/${cameraEvent.slug}/gallery`);
       await guest.isAt(`/e/${cameraEvent.slug}/camera`);

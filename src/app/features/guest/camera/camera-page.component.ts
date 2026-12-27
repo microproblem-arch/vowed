@@ -16,14 +16,13 @@ import { GuestSessionService } from '../guest-session.service';
 import { PhotoUploadService } from '../photo-upload.service';
 import { CameraError, injectGuestText } from '../guest-text';
 import { DEFAULT_PRESET, PRESETS, Preset } from './camera-presets';
+import { FRAME_HEIGHT, FRAME_WIDTH, type FrameDetails } from './photo-frame';
 import { PresetOverlayComponent } from './preset-overlay.component';
 
 type CameraState = 'starting' | 'live' | 'preview' | 'error';
 const ZOOMS = [1, 2, 3] as const;
 type Zoom = (typeof ZOOMS)[number];
-/** Width of the capture area the preset overlays are laid out for (390 × 640). */
-const OVERLAY_WIDTH = 390;
-const CAPTURE_ASPECT = 390 / 640;
+const CAPTURE_ASPECT = FRAME_WIDTH / FRAME_HEIGHT;
 const THUMBNAIL_DELAY_MS = 400;
 
 /**
@@ -65,7 +64,13 @@ export class CameraPageComponent {
   protected readonly rawUrl = signal<string | null>(null);
   /** Still frame used for the preset thumbnails. */
   protected readonly thumbUrl = signal<string | null>(null);
-  protected readonly overlayScale = signal(1);
+  protected readonly stageWidth = signal(0);
+  protected readonly frameDetails = computed<FrameDetails>(() => ({
+    bride: this.session.bride(),
+    groom: this.session.groom(),
+    city: this.session.event()?.city ?? '',
+    date: this.session.date(),
+  }));
   private readonly hardwareZoom = signal(false);
 
   protected readonly presetNote = computed(() => this.text().camera.presetNotes[this.preset().id]);
@@ -75,7 +80,7 @@ export class CameraPageComponent {
   });
 
   private stream: MediaStream | null = null;
-  /** The captured frame without its preset, which is applied when the photo is prepared. */
+  /** The captured picture without its style, which is applied when the photo is prepared. */
   private rawPhoto: Blob | null = null;
 
   constructor() {
@@ -87,7 +92,7 @@ export class CameraPageComponent {
 
     afterNextRender(() => {
       const observer = new ResizeObserver(([entry]) =>
-        this.overlayScale.set(entry.contentRect.width / OVERLAY_WIDTH),
+        this.stageWidth.set(entry.contentRect.width),
       );
       observer.observe(this.stage().nativeElement);
       this.destroyRef.onDestroy(() => observer.disconnect());
@@ -248,12 +253,19 @@ export class CameraPageComponent {
     this.state.set('live');
   }
 
-  /** Queues the photo with its preset and opens the upload. The decorative frame is not saved. */
+  /** Queues the photo with its style, both colours and frame, and opens the upload. */
   protected usePhoto(): void {
     if (!this.rawPhoto) {
       return;
     }
-    this.uploads.add([{ file: this.rawPhoto, source: 'camera', filter: this.preset().key }]);
+    this.uploads.add([
+      {
+        file: this.rawPhoto,
+        source: 'camera',
+        filter: this.preset().key,
+        frame: this.frameDetails(),
+      },
+    ]);
     void this.router.navigate(this.session.path('upload'));
   }
 

@@ -82,7 +82,7 @@ import { COUPLE_PAGE_STYLES } from './couple-page.styles';
         background: var(--v-secondary);
         display: block;
         inline-size: 100%;
-        object-fit: cover;
+        object-fit: contain;
       }
 
       .photo span {

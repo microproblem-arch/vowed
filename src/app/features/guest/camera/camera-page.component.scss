@@ -18,9 +18,10 @@
 
 .stage {
   position: relative;
-  width: 100%;
+  // Short screens get a narrower view, so guests always see the whole photo and its frame.
+  width: min(100%, calc((100dvh - 204px) * 390 / 640));
   aspect-ratio: 390 / 640;
-  max-height: calc(100dvh - 190px);
+  margin-inline: auto;
   overflow: hidden;
   border-radius: 0 0 28px 28px;
   background: #000;
@@ -131,7 +132,6 @@
   padding: 12px 0 max(16px, env(safe-area-inset-bottom));
 }
 .is-preview .bottom {
-  margin-top: -20px;
   border-radius: 26px 26px 0 0;
   background: var(--v-bg);
   color: var(--v-text);

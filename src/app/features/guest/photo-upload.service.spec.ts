@@ -8,7 +8,13 @@ import { NewPhoto, PhotoUploadService } from './photo-upload.service';
 
 const DONE: GuestResult = { ok: true, value: undefined };
 const failure = (problem: GuestProblem): GuestResult => ({ ok: false, problem });
-const PHOTO: NewPhoto = { file: new Blob(['raw']), source: 'camera', filter: 'cinema' };
+const FRAME = { bride: 'Sofea', groom: 'Irfan', city: 'Ipoh', date: new Date(2027, 0, 9) };
+const PHOTO: NewPhoto = {
+  file: new Blob(['raw']),
+  source: 'camera',
+  filter: 'cinema',
+  frame: FRAME,
+};
 const FILES = { image: new Blob(['image']), thumbnail: new Blob(['tn']) };
 const ALL_RETRIES_MS = 22_000;
 
@@ -45,7 +51,7 @@ describe('PhotoUploadService', () => {
     return leaving.defaultPrevented;
   };
 
-  it('sends photos one at a time with their style, and reports progress', async () => {
+  it('sends photos one at a time with their style and frame, and reports progress', async () => {
     let finishFirst: (result: GuestResult) => void = () => undefined;
     uploadPhoto.mockImplementationOnce((_slug, _photo, onProgress) => {
       onProgress(0.5);
@@ -55,7 +61,7 @@ describe('PhotoUploadService', () => {
     await settle();
 
     expect(process).toHaveBeenCalledTimes(1);
-    expect(process.mock.calls[0][1]).toContain('hue-rotate');
+    expect(process).toHaveBeenCalledWith(PHOTO.file, 'cinema', FRAME);
     expect(uploads.current().map(({ state, percent }) => [state, percent])).toEqual([
       ['uploading', 50],
       ['waiting', 0],

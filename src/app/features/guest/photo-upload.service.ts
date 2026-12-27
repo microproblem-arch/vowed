@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { PhotoFilter, cssFilterOf } from './camera/camera-presets';
+import type { PhotoFilter } from './camera/camera-presets';
+import type { FrameDetails } from './camera/photo-frame';
 import type { GuestProblem, PhotoSource, PreparedPhoto } from './guest-api';
 import { GuestSessionService } from './guest-session.service';
 import { PhotoProcessor, UnreadablePhotoError } from './photo-processor.service';
@@ -8,6 +9,8 @@ export interface NewPhoto {
   readonly file: Blob;
   readonly source: PhotoSource;
   readonly filter: PhotoFilter;
+  /** Set for camera photos, which are saved with the frame of their style. */
+  readonly frame?: FrameDetails;
 }
 
 export interface PhotoUpload {
@@ -137,9 +140,9 @@ export class PhotoUploadService {
     if (ready) {
       return ready;
     }
-    const { file, source, filter } = this.originals.get(id)!;
+    const { file, source, filter, frame } = this.originals.get(id)!;
     try {
-      const files = await this.processor.process(file, cssFilterOf(filter));
+      const files = await this.processor.process(file, filter, frame);
       const photo = { id, source, filter, ...files };
       this.prepared.set(id, photo);
       return photo;

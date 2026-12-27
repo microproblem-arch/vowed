@@ -73,6 +73,14 @@ describe('GuestGalleryComponent', () => {
     expect(pageText()).toContain('30 selected');
   });
 
+  it('sends gallery photos unchanged, without a style or frame', () => {
+    choose(1);
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.foot button')!.click();
+    expect(uploads.add.mock.lastCall?.[0]).toEqual([
+      { file: expect.any(File), source: 'gallery', filter: 'original' },
+    ]);
+  });
+
   it('accepts the remaining photos as further batches', () => {
     for (const [chosen, sent, hasNotice] of [
       [75, 30, true],

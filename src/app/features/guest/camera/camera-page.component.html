@@ -23,8 +23,9 @@
 
     @if (state() !== 'error') {
       <app-preset-overlay
-        [preset]="preset().id"
-        [style.transform]="'scale(' + overlayScale() + ')'"
+        [preset]="preset().key"
+        [details]="frameDetails()"
+        [width]="stageWidth()"
       />
     }
 

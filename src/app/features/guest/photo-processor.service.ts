@@ -1,5 +1,7 @@
 import { Injectable } from '@angular/core';
+import { type PhotoFilter, cssFilterOf } from './camera/camera-presets';
 import { applyPhotoFilter } from './camera/photo-filter';
+import { type FrameDetails, drawPhotoFrame } from './camera/photo-frame';
 
 interface OutputSettings {
   readonly longestSide: number;
@@ -34,14 +36,19 @@ export class UnreadablePhotoError extends Error {}
  */
 @Injectable({ providedIn: 'root' })
 export class PhotoProcessor {
-  async process(file: Blob, cssFilter: string): Promise<ProcessedPhoto> {
+  /** Applies the colours of the style, and its frame when `frame` is given. */
+  async process(file: Blob, style: PhotoFilter, frame?: FrameDetails): Promise<ProcessedPhoto> {
     const source = await openPhoto(file);
     const photo = draw(source, source.naturalWidth, source.naturalHeight, PHOTO.longestSide);
+    const cssFilter = cssFilterOf(style);
     if (cssFilter !== 'none') {
       const context = contextOf(photo);
-      const frame = context.getImageData(0, 0, photo.width, photo.height);
-      applyPhotoFilter(frame.data, cssFilter);
-      context.putImageData(frame, 0, 0);
+      const pixels = context.getImageData(0, 0, photo.width, photo.height);
+      applyPhotoFilter(pixels.data, cssFilter);
+      context.putImageData(pixels, 0, 0);
+    }
+    if (frame) {
+      await addFrame(photo, style, frame);
     }
     const thumbnail = draw(photo, photo.width, photo.height, THUMBNAIL.longestSide);
     const processed = {
@@ -53,6 +60,20 @@ export class PhotoProcessor {
     thumbnail.width = 0;
     return processed;
   }
+}
+
+/** Draws the frame on its own layer first, as in the camera preview, so its colours blend alike. */
+async function addFrame(
+  photo: HTMLCanvasElement,
+  style: PhotoFilter,
+  details: FrameDetails,
+): Promise<void> {
+  const layer = document.createElement('canvas');
+  layer.width = photo.width;
+  layer.height = photo.height;
+  await drawPhotoFrame(layer, style, details);
+  contextOf(photo).drawImage(layer, 0, 0);
+  layer.width = 0;
 }
 
 /** An `<img>` opens every format the browser can show, and applies the photo's rotation. */

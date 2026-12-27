@@ -260,7 +260,7 @@ Test these values on real phones before finalising them. The server's types and 
 
 **Photo input:** guests may choose JPEG, PNG, WebP, HEIC or HEIF. The browser converts every photo to JPEG, so the server accepts only JPEG. It uses its own decoder, so HEIC works in Safari and not in most other browsers. A photo that cannot be opened is marked on the gallery page with advice to choose a JPEG or PNG copy. Converting HEIC everywhere needs a decoder library of about 1 MB or more, so decide that after testing on real phones.
 
-**Photo filters** are calculated per pixel in [`photo-filter.ts`](../src/app/features/guest/camera/photo-filter.ts), because Safari does not reliably support filters on a canvas. The decorative frame of a style (names, date, border) is shown in the camera but is not part of the saved photo.
+**Photo filters** are calculated per pixel in [`photo-filter.ts`](../src/app/features/guest/camera/photo-filter.ts), because Safari does not reliably support filters on a canvas. The decorative frame of a style (names, date, border) is drawn by [`photo-frame.ts`](../src/app/features/guest/camera/photo-frame.ts), both in the camera preview and into the saved photo and its thumbnail. Photos from the gallery get neither.
 
 **Video duration:** a modified browser could send a longer video, but never one above 50 MB. Checking duration on the server needs a service that decodes every video. Add it only if the limit becomes mandatory.
 
