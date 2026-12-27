@@ -129,7 +129,7 @@ Payment reuse passed on staging in a database test that was undone afterwards. I
 
 ## Booking references
 
-For after their release to staging. **Do not do these before.**
+On staging since 27 December 2026, so these can be done now.
 
 | #   | Do this                                                                                                 | Expected                                                                       | Result |
 | --- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------ |

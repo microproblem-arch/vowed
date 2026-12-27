@@ -15,7 +15,7 @@ Status labels used below:
 
 Snapshot from 27 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
 
-**Branch:** `vowed-booking-references`, created from `vowed-manual-booking`. It adds [booking references](#booking-references) and is **not pushed, merged or released**. Staging runs the website of commit `8370b8c` and the database of `d471be3`, both on `staging`. Later commits on `vowed-manual-booking` only update documents. The release holds items 1 to 5 of [Stage 1](#development-roadmap), and the publishing switch, password rules and payment rule. **[Released to staging](DEPLOYMENT_READINESS.md#stage-1-release-on-staging-27-december-2026) on 27 December.** Nothing is merged into `dev` or `main`.
+**Branch:** `vowed-booking-references`, created from `vowed-manual-booking`. It adds [booking references](#booking-references). Staging runs the website and database of commit `f6f78ff`, on `staging`. Later commits on this branch only update documents. Later commits on `vowed-manual-booking` only update documents. The release holds items 1 to 5 of [Stage 1](#development-roadmap), and the publishing switch, password rules and payment rule. **[Released to staging](DEPLOYMENT_READINESS.md#stage-1-release-on-staging-27-december-2026) on 27 December.** Nothing is merged into `dev` or `main`.
 
 **The core Stage 1 workflow is accepted, on 27 December 2026,** from the project owner's manual test on staging:
 
@@ -25,9 +25,9 @@ Snapshot from 27 December 2026. Check it against `git status`, `git log` and `np
 - Guests joining without an account, camera and gallery photos, wishes, and the couple seeing them.
 - Cancelling: the Couple portal shows Cancelled, and guests see that the event is not available.
 
-<a id="booking-references"></a>**Booking references:** every booking has a permanent reference, such as `VWD-2026-000123`. Couples see it on their bookings, Admins on bookings and events, and WhatsApp messages contain it. Admins search it at `/admin/bookings`. A booking reference is refused as a payment reference. The rules are in the [bookings section](supabase/README.md#bookings-and-events). Built and applied locally, with migrations `20261227110000` and `20261227120000`. Release steps are in [DEPLOYMENT_READINESS.md](DEPLOYMENT_READINESS.md#booking-references-release-not-released).
+<a id="booking-references"></a>**Booking references:** every booking has a permanent reference, such as `VWD-2026-000123`. Couples see it on their bookings, Admins on bookings and events, and WhatsApp messages contain it. Admins search it at `/admin/bookings`. A booking reference is refused as a payment reference. The rules are in the [bookings section](supabase/README.md#bookings-and-events). **On staging** since 27 December, with migrations `20261227110000` and `20261227120000`. The results are in [DEPLOYMENT_READINESS.md](DEPLOYMENT_READINESS.md#booking-references-release-27-december-2026). The [manual steps R1 to R8](ACCEPTANCE_CHECKLIST.md#booking-references) are open, and part 2 waits for their review.
 
-On 27 December 2026, 472 frontend tests and 121 database and function tests passed, and all three builds. In Edge, the website that is on staging and the new one both sent, approved and paid a booking against the migrated local database.
+On 27 December 2026, 472 frontend tests and 121 database and function tests passed, and all three builds. In Edge, the previous website and the new one both sent, approved and paid a booking against the migrated local database.
 
 **Next steps of the new customer journey:** this is part 1 of the [approved direction](docs/superpowers/specs/2026-12-27-customer-onboarding-design.md). Parts 2 to 6 are not built: printed invitations and service options, registration, the new booking pages, booking emails, and Stage 2 readiness. Each needs its own approval.
 

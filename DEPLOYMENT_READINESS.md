@@ -33,9 +33,22 @@ The app needs **no environment variables** in Cloudflare. The staging URL and pu
 
 In the new project, turn off preview deployments for other branches. A Pages project serves Angular routes after a refresh without extra settings.
 
-## Booking references release (not released)
+## Booking references release (27 December 2026)
 
-**Needs separate approval.** Two migrations, `20261227110000_booking_references.sql` and `20261227120000_restrict_booking_number_sequence.sql`, and the website. No function or Auth change.
+**Released to `vowed-staging`** from commit `f6f78ff`, both the database and the website. The manual steps R1 to R8 are open.
+
+| Check on staging                                                                                    | Result                    |
+| --------------------------------------------------------------------------------------------------- | ------------------------- |
+| Backup of structure and data, outside the repository, before the migrations                         | Done                      |
+| The 3 bookings got `VWD-2026-000001` to `VWD-2026-000003`, in the order they were created           | Passed                    |
+| Bookings, add-ons, purchases, events, profiles, packages, media and history are identical to before | Passed                    |
+| Events without a booking                                                                            | None                      |
+| Only the database owner can use the number sequence                                                 | Passed                    |
+| Visitors cannot search bookings or read references                                                  | Passed                    |
+| The homepage and login open, and the portals ask for a login                                        | Passed                    |
+| Anything that needs a login                                                                         | **Not tested on staging** |
+
+Two migrations, `20261227110000_booking_references.sql` and `20261227120000_restrict_booking_number_sequence.sql`, and the website. No function or Auth change.
 
 1. Save a backup, as in the [Stage 1 steps](#steps). Count the bookings, purchases and events, and the events without a booking: `select count(*) from public.mst_event where booking_request_id is null`. Those events correctly show no booking reference.
 2. Build the website first: `npm run build:staging`.
