@@ -10,7 +10,7 @@
 
 **Spec:** [Customer onboarding design](../specs/2026-12-27-customer-onboarding-design.md), sections 5 to 8, 11 and 12.
 
-**Status: waiting for approval. Nothing is built.**
+**Status: approved on 27 December 2026,** with the addition below.
 
 ## Global Constraints
 
@@ -27,9 +27,20 @@
 - Commit messages end with the attribution line of the session.
 - Nothing from parts 3 to 6: no registration, `/book` journey, emails, or storage usage.
 
+## Added with the approval
+
+"Ensure changes to selected services are communicated to the customer, including replacements that do not change the total."
+
+- A second column, `trn_booking_request.customer_update_needed boolean not null default false`, is set by every correction of the package or add-ons, before and after an approval. `booking_version` leaves it out too.
+- While it is set, the next approval **or** payment needs `customer_informed := true`, otherwise `PT409` with detail `CUSTOMER_NOT_INFORMED`. This replaces `TOTAL_CHANGE_NOT_CONFIRMED` in the tasks below, so one rule covers totals and services. `confirm_booking_payment` gets the same last parameter, `customer_informed boolean default false`.
+- Confirming clears it and is recorded with the Admin. A same-total replacement keeps the approval.
+- `list_own_bookings` and `vw_booking_request` return it. The customer sees a notice, and the WhatsApp message to the customer lists the package and add-ons as they are now.
+- Existing bookings start with `false`, so they stay payable. The function `end_changed_approval` below is called `mark_booking_changed`, because it now does both.
+- On the old website, a corrected booking cannot be approved or paid until the new website is live. Publish the website directly after the migrations.
+
 ## Decisions made while planning
 
-These add detail to the design. Approving the plan approves them.
+These add detail to the design. All are approved.
 
 | Decision                                                                                                         | Reason                                                                                                                                                       |
 | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
