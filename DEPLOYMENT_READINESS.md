@@ -37,7 +37,7 @@ In the new project, turn off preview deployments for other branches. A Pages pro
 
 **Needs separate approval.** One migration, `20261227110000_booking_references.sql`, and the website. No function or Auth change.
 
-1. Save a backup, as in the [Stage 1 steps](#steps). Count the bookings, purchases and events.
+1. Save a backup, as in the [Stage 1 steps](#steps). Count the bookings, purchases and events, and the events without a booking: `select count(*) from public.mst_event where booking_request_id is null`. Those events correctly show no booking reference.
 2. Build the website first: `npm run build:staging`.
 3. Apply the migration. The website that is on staging keeps working with it. This was tested locally.
 4. Before anyone makes a new booking, check the references. `bookings` must equal `refs` and the count from step 1, and `wrong_order` must be 0:
@@ -51,7 +51,7 @@ In the new project, turn off preview deployments for other branches. A Pages pro
    ) as numbered;
    ```
 
-5. Deploy the website. Admins reload open booking pages. A page from before the migration answers "This booking was changed meanwhile" once.
+5. Deploy the website at once. Until then, the previous website refuses a booking reference typed as a payment reference with the wrong message, "No answer was received". No payment is recorded. Admins reload open booking pages. A page from before the migration answers "This booking was changed meanwhile" once.
 6. Do the steps in [booking references](ACCEPTANCE_CHECKLIST.md#booking-references) by hand.
 
 **To go back, deploy the previous website and keep the database.** Never drop the two columns, because adding them again gives bookings other references than customers were told. Correct database problems with a new migration. The rollback script of Stage 1 no longer fits a database with this migration.
