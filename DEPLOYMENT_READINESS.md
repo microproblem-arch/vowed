@@ -35,7 +35,7 @@ In the new project, turn off preview deployments for other branches. A Pages pro
 
 ## Stage 1 release on staging (27 December 2026)
 
-**Released from commit `d471be3`. The website was updated from `25041c8`. The core workflow is accepted.** The [remaining steps](ACCEPTANCE_CHECKLIST.md#still-to-verify) are required before production.
+**Released from commit `d471be3`. The website was updated from `25041c8` and then `8370b8c`. The core workflow is accepted.** The [remaining steps](ACCEPTANCE_CHECKLIST.md#still-to-verify) are required before production.
 
 | Part                                              | Result                                                                                |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------- |
