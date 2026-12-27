@@ -1,6 +1,6 @@
 # Vowed staging deployment
 
-**27 December 2026. Status: Stage 1 is released to `vowed-staging` and awaits acceptance,** at https://vowed-staging.pages.dev. The domain `vowed.duadara.com` still shows the demo.
+**27 December 2026. Status: Stage 1 is released to `vowed-staging`, and its core workflow is accepted,** at https://vowed-staging.pages.dev. The domain `vowed.duadara.com` still shows the demo.
 
 ## What is live today
 
@@ -35,26 +35,27 @@ In the new project, turn off preview deployments for other branches. A Pages pro
 
 ## Stage 1 release on staging (27 December 2026)
 
-**Released from commit `d471be3`. Not accepted yet:** the [acceptance checklist](ACCEPTANCE_CHECKLIST.md) is still to be done.
+**Released from commit `d471be3`. The website was updated from `25041c8`. The core workflow is accepted.** The [remaining steps](ACCEPTANCE_CHECKLIST.md#still-to-verify) are required before production.
 
-| Part                                             | Result                                                                                |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| Backup                                           | Structure and data saved outside the repository before the release                    |
-| Migrations                                       | All six applied. No seed data                                                         |
-| Website                                          | https://vowed-staging.pages.dev, built from the same commit before the migrations ran |
-| Website update, same day                         | Adds the logo of the new invitation email. No database, function or booking change    |
-| Function `payment`                               | Still there, and unused. Delete it after acceptance (step 9)                          |
-| Auth password rules, WhatsApp number, publishing | **Open.** See steps 6 and 7                                                           |
+| Part                                              | Result                                                                                |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Backup                                            | Structure and data saved outside the repository before the release                    |
+| Migrations                                        | All six applied. No seed data                                                         |
+| Website                                           | https://vowed-staging.pages.dev, built from the same commit before the migrations ran |
+| Website update, same day                          | Adds the logo of the new invitation email. No database, function or booking change    |
+| Function `payment`                                | Still there, and unused. Delete it only when approved (step 9)                        |
+| Auth password rules, invitation email, publishing | Done. Publishing is on                                                                |
+| WhatsApp number, add-ons                          | **Open.** None on staging yet. See step 7                                             |
 
-| Check on staging                                                                                                                | Result                                  |
-| ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| Events, purchases, storage, profiles and logins are identical to before. The package only lost videos, and the test bank is off | Passed                                  |
-| The database structure equals the tested local one, except for a row-security helper that Supabase added earlier                | Passed                                  |
-| Visitors see active packages only, and cannot read other tables or confirm a payment                                            | Passed                                  |
-| All four functions refuse signed-out or invalid calls, and sign-up is refused                                                   | Passed                                  |
-| Homepage, protected pages, refused login and an unknown invitation, in headless Edge                                            | Passed                                  |
-| Booking to event: 29 checks with temporary accounts, in one transaction that was undone. All tables were identical afterwards   | Passed                                  |
-| Pages after signing in                                                                                                          | Not run. No test password was available |
+| Check on staging                                                                                                                | Result                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Events, purchases, storage, profiles and logins are identical to before. The package only lost videos, and the test bank is off | Passed                                                             |
+| The database structure equals the tested local one, except for a row-security helper that Supabase added earlier                | Passed                                                             |
+| Visitors see active packages only, and cannot read other tables or confirm a payment                                            | Passed                                                             |
+| All four functions refuse signed-out or invalid calls, and sign-up is refused                                                   | Passed                                                             |
+| Homepage, protected pages, refused login and an unknown invitation, in headless Edge                                            | Passed                                                             |
+| Booking to event: 29 checks with temporary accounts, in one transaction that was undone. All tables were identical afterwards   | Passed                                                             |
+| Pages after signing in, by hand                                                                                                 | Core workflow passed. See the [checklist](ACCEPTANCE_CHECKLIST.md) |
 
 The plan below is kept for the open steps and for the next release.
 
@@ -113,7 +114,7 @@ The database and website must be released together, because neither works with t
 6. In the Supabase dashboard, set the password rules from the [Auth table](#3-set-up-auth-in-the-supabase-dashboard). Existing passwords keep working.
 7. As an Admin, open **Settings**, turn publishing on and enter the WhatsApp number. Create the packages and add-ons. The homepage shows active ones to everyone at once.
 8. Check that login, the homepage, **Bookings** and an existing invitation work. Then do the [acceptance checklist](ACCEPTANCE_CHECKLIST.md).
-9. When it is accepted, delete the old function: `npx supabase functions delete payment`. Until then it only returns errors, and keeping it makes a rollback easier.
+9. When the remaining steps have passed and the deletion is approved, delete the old function: `npx supabase functions delete payment`. Until then it only returns errors, and keeping it makes a rollback easier.
 
 ### Rollback
 
@@ -234,16 +235,16 @@ Both functions read `SUPABASE_PUBLISHABLE_KEYS` and `SUPABASE_SECRET_KEYS`, whic
 
 Do not run `supabase config push` from the repository, because its file holds local addresses. `npx supabase config diff --remote` only compares. The state below was read with it on 27 December.
 
-| Setting                    | Value                                                                                                                                                                                                                                      |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Site URL                   | `https://vowed-staging.pages.dev` (done). Invitation links are built from it                                                                                                                                                               |
-| Redirect URLs              | None needed. The invitation link is built from the Site URL                                                                                                                                                                                |
-| Allow new users to sign up | Off (done)                                                                                                                                                                                                                                 |
-| Anonymous sign-ins         | Off (done). Guests do not use them                                                                                                                                                                                                         |
-| Minimum password length    | 10. **Open: it is still 6.** Existing shorter passwords keep working                                                                                                                                                                       |
-| Password requirements      | Letters and digits. **Open: none is set**                                                                                                                                                                                                  |
-| SMTP                       | A personal Gmail account for testing. The provider for production is still to be chosen                                                                                                                                                    |
-| Invite email               | Subject `Set up your Vowed account`, and the content of [`supabase/templates/invite.html`](supabase/templates/invite.html). **Open.** Deploy the website first, because the logo loads from `/images/vowed-logo-email.png` on the Site URL |
+| Setting                    | Value                                                                                                                                                                                                 |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Site URL                   | `https://vowed-staging.pages.dev` (done). Invitation links are built from it                                                                                                                          |
+| Redirect URLs              | None needed. The invitation link is built from the Site URL                                                                                                                                           |
+| Allow new users to sign up | Off (done)                                                                                                                                                                                            |
+| Anonymous sign-ins         | Off (done). Guests do not use them                                                                                                                                                                    |
+| Minimum password length    | 10 (done). Existing shorter passwords keep working                                                                                                                                                    |
+| Password requirements      | Letters and digits (done)                                                                                                                                                                             |
+| SMTP                       | A personal Gmail account for testing. The provider for production is still to be chosen                                                                                                               |
+| Invite email               | Subject `Set up your Vowed account`, and the content of [`supabase/templates/invite.html`](supabase/templates/invite.html) (done). The logo loads from `/images/vowed-logo-email.png` on the Site URL |
 
 Without the custom invite email, an invitation signs the customer in without asking for a password.
 

@@ -15,7 +15,17 @@ Status labels used below:
 
 Snapshot from 27 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
 
-**Branch:** `vowed-manual-booking`. The deployed commit is `d471be3`, on `staging`. Later commits on this branch only update documents and are not pushed. The release holds items 1 to 5 of [Stage 1](#development-roadmap), and the publishing switch, password rules and payment rule. **[Released to staging](DEPLOYMENT_READINESS.md#stage-1-release-on-staging-27-december-2026) on 27 December. Stage 1 is not accepted until the manual acceptance test is done.** Nothing is merged into `dev` or `main`.
+**Branch:** `vowed-manual-booking`. Staging runs the website of commit `25041c8` and the database of `d471be3`, both on `staging`. Later commits on this branch only update documents. The release holds items 1 to 5 of [Stage 1](#development-roadmap), and the publishing switch, password rules and payment rule. **[Released to staging](DEPLOYMENT_READINESS.md#stage-1-release-on-staging-27-december-2026) on 27 December.** Nothing is merged into `dev` or `main`.
+
+**The core Stage 1 workflow is accepted, on 27 December 2026,** from the project owner's manual test on staging:
+
+- Creating a customer, the branded invitation email, activation and the Couple portal.
+- Booking, manual payment confirmation, and the event it creates.
+- Publishing, and opening the invitation with its QR code on a real iPhone.
+- Guests joining without an account, camera and gallery photos, wishes, and the couple seeing them.
+- Cancelling: the Couple portal shows Cancelled, and guests see that the event is not available.
+
+**Not verified by hand yet:** Android, refusing the payment of a cancelled event in the app, WhatsApp links on staging, add-ons, and the other steps in [still to verify](ACCEPTANCE_CHECKLIST.md#still-to-verify). They are required before production. New product requirements wait until this checkpoint is saved.
 
 | Commit    | Contents                                                        |
 | --------- | --------------------------------------------------------------- |
@@ -26,9 +36,11 @@ Snapshot from 27 December 2026. Check it against `git status`, `git log` and `np
 | `ecfc1fd` | The reviewed business rules for events, as a forward migration  |
 | `7b26565` | Guests and wishes in the database                               |
 
-The later commits link rebookings to cancelled events, connect the guest pages to the database, and add guest photos. The events rules, guest sessions and connected guest pages are **approved**. Guest photos await review.
+The later commits link rebookings to cancelled events, connect the guest pages to the database, and add guest photos. The events rules, guest sessions and connected guest pages are **approved**. Guest photos work on staging. Android and the phone checks below are open.
 
-**Customer accounts:** Admins can see the invitation status, resend invitations, and deactivate, reactivate or delete customers. The rules are in the [customer section](supabase/README.md#invitation-status). This awaits review.
+**Photos per selection:** the gallery page takes up to 30 photos at a time, because it shows full-size previews and must stay usable on a phone. This is **not a limit per guest**: guests can send more batches, up to 300 files an hour as protection against abuse, while the event has storage left. Three batches (30, 30 and 15 of 75 chosen photos) passed in a local browser test. **Known gap:** the page only says "Up to 30 photos at a time". It does not say that the other photos were left out.
+
+**Customer accounts:** Admins can see the invitation status, resend invitations, and deactivate, reactivate or delete customers. The rules are in the [customer section](supabase/README.md#invitation-status). Creating and activating a customer is accepted. The other actions await review.
 
 **Admin packages:** the package pages create, view, edit, activate and deactivate real packages. Tested manually and **approved**. On staging. It needed no migration.
 
@@ -46,7 +58,7 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Passwords:** a new password needs at least 10 characters, with a letter and a number. Existing passwords keep working. **Approved.** On staging.
 
-**Cancelled events:** a payment can never be used for a second booking. The [rules](#cancellations-and-refunds) are enforced in the database. On staging, awaits acceptance.
+**Cancelled events:** a payment can never be used for a second booking. The [rules](#cancellations-and-refunds) are enforced in the database. On staging. Cancelling is accepted, and refusing the payment is still to be checked by hand.
 
 **Payments:** customers pay Dua Dara directly, and an Admin confirms it. The [payments section](supabase/README.md#payments) has the workflow. The simulated FPX bank is removed.
 
@@ -84,12 +96,13 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 | Booking to event, with a refused payment of a cancelled event, in headless Edge     | Passed            |
 | Upgrade and rollback of the staging version, with existing records                  | Passed            |
 | Booking to event on hosted staging, 29 checks, undone afterwards                    | Passed            |
+| 75 photos in three batches of up to 30, in headless Edge                            | Passed            |
 
 **Next steps**
 
-1. Finish the open [dashboard and settings steps](DEPLOYMENT_READINESS.md#stage-1-release-on-staging-27-december-2026) on staging.
-2. Do the [acceptance checklist](ACCEPTANCE_CHECKLIST.md) on staging with real phones.
-3. Review the photo module, then test it on real phones with the list below.
+1. Save the WhatsApp number at **Settings** on staging, and create test add-ons.
+2. Do the steps [still to verify](ACCEPTANCE_CHECKLIST.md#still-to-verify), starting with Android and the refused payment.
+3. Decide whether the gallery page should say how many photos were left out. Finish the phone checks below.
 4. Build deleting media, retention and cleanup. The order and drafts are in the [migration sequence](supabase/DATABASE_DESIGN.md#migration-sequence). Ask before running `db reset`, because it erases local data.
 5. Build [downloads](supabase/DATABASE_DESIGN.md#downloads) and videos as separate tasks.
 
@@ -109,7 +122,8 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 - [x] **Temporary publishing restriction.** Built and tested locally. A new database starts with publishing paused. Turn it on in production only after Stage 2 is accepted.
 - [x] **WhatsApp integration** with the number from **Settings**: checked by hand and accepted. Enter the client's number before launch.
 - [ ] **No sale of unavailable features.** Customers must not be able to buy a package that advertises something that does not work yet. Videos are paused in the database and downloads are not advertised. Purchased packages keep the download entitlement, which starts working in Stage 2. Tell customers who ask, because albums end with their retention period.
-- [ ] **Manual acceptance testing** of the complete workflow on staging, on real phones too, with the [checklist](ACCEPTANCE_CHECKLIST.md).
+- [x] **Manual test of the core workflow** on staging, accepted on 27 December.
+- [ ] **Remaining acceptance steps**, with Android and the refused payment of a cancelled event: [still to verify](ACCEPTANCE_CHECKLIST.md#still-to-verify).
 
 **Known issues**
 
@@ -349,7 +363,7 @@ Do not build these without explicit scope approval:
 - VOW-8: customer management backend.
 - VOW-9: customer management frontend.
 
-**Merged, acceptance outstanding:** VOW-10, customer account activation and first-password setup. A browser check of activation passed locally. The manual acceptance checks have not been recorded as done.
+**Merged, core accepted:** VOW-10, customer account activation and first-password setup. Activation passed by hand on staging on 27 December. Weak passwords and used links are [still to verify](ACCEPTANCE_CHECKLIST.md#still-to-verify).
 
 **In progress:** the Admin portal. See [Current state](#current-state).
 
@@ -362,7 +376,7 @@ Do not build these without explicit scope approval:
 3. WhatsApp links on the homepage and on bookings. **Accepted** on 25 December 2026 after a manual check of the links.
 4. Real packages and add-ons on the homepage. Remove claims about videos and downloads, and stop offering videos in packages. Built. A later forward migration allows videos again when they work. Purchased entitlements never change.
 5. Hide the sample dashboard and storage pages. Admins land on Bookings. Built.
-6. Production: its own Supabase project and website, domain, account emails, stronger password rules, and publishing switched off. The publishing switch and password rules are built. The rest starts after Stage 1 is accepted on staging.
+6. Production: its own Supabase project and website, domain, account emails, stronger password rules, and publishing switched off. The publishing switch and password rules are built. The rest starts after the [remaining steps](ACCEPTANCE_CHECKLIST.md#still-to-verify) pass on staging, and needs separate approval.
 
 Done when a customer that an Admin created books with add-ons in production, an Admin confirms the payment, and the draft event appears.
 

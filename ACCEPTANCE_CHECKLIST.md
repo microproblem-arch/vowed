@@ -2,7 +2,9 @@
 
 For the person who tests Stage 1 on staging, https://vowed-staging.pages.dev. No technical knowledge is needed. Do the parts in order, because each one uses the result of the previous part. It takes about an hour.
 
-Write **Pass** or **Fail** for every step. For a failure, note the step number, the time, the device, and what you saw, with a screenshot. Hide private details in screenshots.
+**The core workflow is accepted, on 27 December 2026.** The project owner reported these results from staging. Steps without a result are [still to verify](#still-to-verify).
+
+Write **Pass**, **Partial** or **Fail** for every step. **Partial** means that only the part described was confirmed. For a failure, note the step number, the time, the device, and what you saw, with a screenshot. Hide private details in screenshots.
 
 ## Before you start
 
@@ -13,13 +15,13 @@ Write **Pass** or **Fail** for every step. For a failure, note the step number, 
 
 ## 1. Prepare the business settings (Admin, computer)
 
-| #   | Do this                                                                                        | Expected                                                                                      | Result |
-| --- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------ |
-| 1.1 | Log in as the Admin                                                                            | **Bookings** opens. The menu has no Dashboard or Storage monitoring                           |        |
-| 1.2 | Open **Settings** and enter the WhatsApp number                                                | "WhatsApp number saved."                                                                      |        |
-| 1.3 | Under **Invitation publishing**, make sure that it is **On**                                   | "Couples can publish their invitations."                                                      |        |
-| 1.4 | Create an active package, "Test package", for RM 79, with camera, gallery and wishes           | It is in the package list. Videos cannot be chosen. QR code and downloads are always included |        |
-| 1.5 | Create two active add-ons: "Test cards", RM 2, maximum 50, and "Test booth", RM 450, maximum 1 | Both are in the add-on list                                                                   |        |
+| #   | Do this                                                                                        | Expected                                                                                      | Result         |
+| --- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------- |
+| 1.1 | Log in as the Admin                                                                            | **Bookings** opens. The menu has no Dashboard or Storage monitoring                           |                |
+| 1.2 | Open **Settings** and enter the WhatsApp number                                                | "WhatsApp number saved."                                                                      |                |
+| 1.3 | Under **Invitation publishing**, make sure that it is **On**                                   | "Couples can publish their invitations."                                                      | Pass: it is on |
+| 1.4 | Create an active package, "Test package", for RM 79, with camera, gallery and wishes           | It is in the package list. Videos cannot be chosen. QR code and downloads are always included |                |
+| 1.5 | Create two active add-ons: "Test cards", RM 2, maximum 50, and "Test booth", RM 450, maximum 1 | Both are in the add-on list                                                                   |                |
 
 ## 2. The website (visitor, phone)
 
@@ -34,76 +36,96 @@ Write **Pass** or **Fail** for every step. For a failure, note the step number, 
 
 The email provider is not chosen yet. Staging sends from a temporary Gmail account, so this part can be tested, except for the final sender in 3.2 and whether emails from it reach the inbox instead of spam. Repeat 3.1 and 3.2 once the provider is set up. If no email arrives, note 3.2 to 3.6 as **Not tested**, and continue from part 4 with an existing customer account.
 
-| #   | Do this                                                                | Expected                                                                 | Result |
-| --- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------ |
-| 3.1 | Admin: create the customer with the test email address                 | The status is **Invitation sent**                                        |        |
-| 3.2 | Customer: open the email and its link                                  | "Set your password" opens. Note the sender and whether it was in spam    |        |
-| 3.3 | Try the passwords `short1`, `0123456789` and `onlyletters`             | Each is refused, with the reason                                         |        |
-| 3.4 | Choose a password of at least 10 characters with a letter and a number | The Couple portal opens, without events                                  |        |
-| 3.5 | Log out, then log in with the new password                             | The Couple portal opens                                                  |        |
-| 3.6 | Open the link in the email again                                       | "This link cannot be used"                                               |        |
-| 3.7 | Log in as someone who had an account before this release               | The old password still works, also when it is shorter than 10 characters |        |
+| #   | Do this                                                                | Expected                                                                                                | Result                                                                            |
+| --- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 3.1 | Admin: create the customer with the test email address                 | The status is **Invitation sent**                                                                       | Pass                                                                              |
+| 3.2 | Customer: open the email and its link                                  | "Set your password" opens. Note the sender and whether it was in spam                                   | Partial: the branded email arrived and its link worked. Sender and spam not noted |
+| 3.3 | Try the passwords `short1`, `0123456789` and `onlyletters`             | Each is refused, with the reason                                                                        |                                                                                   |
+| 3.4 | Choose a password of at least 10 characters with a letter and a number | The Couple portal opens, without events                                                                 | Pass                                                                              |
+| 3.5 | Log out, then log in with the new password                             | The Couple portal opens                                                                                 |                                                                                   |
+| 3.6 | Log out, open the link in the email again, and enter another password  | "This link cannot be used" appears after you press **Activate account**. The first password still works |                                                                                   |
+| 3.7 | Log in as someone who had an account before this release               | The old password still works, also when it is shorter than 10 characters                                |                                                                                   |
 
 ## 4. The booking (customer, phone)
 
-| #   | Do this                                                                        | Expected                                                            | Result |
-| --- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------- | ------ |
-| 4.1 | Start a booking. Choose the test package, 20 cards and 1 booth                 | The total is **RM 569**                                             |        |
-| 4.2 | Enter 51 cards                                                                 | Refused: from 0 to 50                                               |        |
-| 4.3 | Set 20 cards again, complete the wedding details and phone number, and send it | The booking is listed as **Waiting for approval**, with RM 569      |        |
-| 4.4 | Tap the WhatsApp link of the booking                                           | WhatsApp opens with the booking details filled in. Send the message |        |
-| 4.5 | Send a second booking and withdraw it                                          | It shows as withdrawn. The first one is unchanged                   |        |
+| #   | Do this                                                                        | Expected                                                            | Result                                        |
+| --- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------- | --------------------------------------------- |
+| 4.1 | Start a booking. Choose the test package, 20 cards and 1 booth                 | The total is **RM 569**                                             |                                               |
+| 4.2 | Enter 51 cards                                                                 | Refused: from 0 to 50                                               |                                               |
+| 4.3 | Set 20 cards again, complete the wedding details and phone number, and send it | The booking is listed as **Waiting for approval**, with RM 569      | Partial: booked and approved, without add-ons |
+| 4.4 | Tap the WhatsApp link of the booking                                           | WhatsApp opens with the booking details filled in. Send the message |                                               |
+| 4.5 | Send a second booking and withdraw it                                          | It shows as withdrawn. The first one is unchanged                   |                                               |
 
 ## 5. Approval and payment (Admin, computer)
 
-| #   | Do this                                                                       | Expected                                                         | Result |
-| --- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------ |
-| 5.1 | Open the booking                                                              | Package, add-ons, phone number and total match part 4            |        |
-| 5.2 | Correct the add-ons to 30 cards                                               | The total becomes **RM 589**                                     |        |
-| 5.3 | Approve the booking                                                           | It waits for payment. The customer sees the new total            |        |
-| 5.4 | Open the chat with the customer                                               | WhatsApp opens with the customer's number                        |        |
-| 5.5 | Confirm a payment of RM 79                                                    | Refused: it must be exactly RM 589                               |        |
-| 5.6 | Confirm RM 589 with the reference `TEST-001`                                  | "The event was created."                                         |        |
-| 5.7 | Open the event                                                                | It shows the purchase, the add-ons to deliver, and the deadlines |        |
-| 5.8 | Record another booking for the customer, and confirm it with `TEST-001` again | Refused: this payment is already recorded                        |        |
-| 5.9 | Change the price of the test package                                          | The booked event and its purchase keep RM 589                    |        |
+| #   | Do this                                                                       | Expected                                                         | Result                                       |
+| --- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------- |
+| 5.1 | Open the booking                                                              | Package, add-ons, phone number and total match part 4            |                                              |
+| 5.2 | Correct the add-ons to 30 cards                                               | The total becomes **RM 589**                                     |                                              |
+| 5.3 | Approve the booking                                                           | It waits for payment. The customer sees the new total            | Partial: approved, without a corrected total |
+| 5.4 | Open the chat with the customer                                               | WhatsApp opens with the customer's number                        |                                              |
+| 5.5 | Confirm a payment of RM 79                                                    | Refused: it must be exactly RM 589                               |                                              |
+| 5.6 | Confirm RM 589 with the reference `TEST-001`                                  | "The event was created."                                         | Pass, with RM 60 and no add-ons              |
+| 5.7 | Open the event                                                                | It shows the purchase, the add-ons to deliver, and the deadlines |                                              |
+| 5.8 | Record another booking for the customer, and confirm it with `TEST-001` again | Refused: this payment is already recorded                        |                                              |
+| 5.9 | Change the price of the test package                                          | The booked event and its purchase keep RM 589                    |                                              |
 
 ## 6. Setting up and publishing the event (customer, phone)
 
-| #   | Do this                                                                     | Expected                                                                                                               | Result |
-| --- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------ |
-| 6.1 | Open the Couple portal                                                      | The booking is **Booked**, and the event is ready to set up                                                            |        |
-| 6.2 | Admin: pause publishing at **Settings**                                     | "Publishing is paused."                                                                                                |        |
-| 6.3 | Enter the names, time and venue. Choose a theme and write a welcome message | The preview shows them, and they are saved. "Publishing is temporarily unavailable" is shown, without a Publish button |        |
-| 6.4 | Admin: turn publishing on. Customer: reload and publish                     | The invitation link and a QR code appear                                                                               |        |
-| 6.5 | Admin: pause publishing again, then open the invitation link                | The published invitation still works. Turn publishing on again afterwards                                              |        |
+| #   | Do this                                                                     | Expected                                                                                                               | Result                                          |
+| --- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| 6.1 | Open the Couple portal                                                      | The booking is **Booked**, and the event is ready to set up                                                            | Pass                                            |
+| 6.2 | Admin: pause publishing at **Settings**                                     | "Publishing is paused."                                                                                                |                                                 |
+| 6.3 | Enter the names, time and venue. Choose a theme and write a welcome message | The preview shows them, and they are saved. "Publishing is temporarily unavailable" is shown, without a Publish button | Partial: event set up. The pause was not tested |
+| 6.4 | Admin: turn publishing on. Customer: reload and publish                     | The invitation link and a QR code appear                                                                               | Pass: published, with a QR code                 |
+| 6.5 | Admin: pause publishing again, then open the invitation link                | The published invitation still works. Turn publishing on again afterwards                                              |                                                 |
 
 ## 7. The guests (iPhone and Android)
 
-| #   | Do this                                                         | Expected                                                 | Result |
-| --- | --------------------------------------------------------------- | -------------------------------------------------------- | ------ |
-| 7.1 | Scan the QR code from another screen                            | The invitation opens without an app or account           |        |
-| 7.2 | Open the link inside WhatsApp                                   | It also works there                                      |        |
-| 7.3 | Join with a name and send a wish                                | The wish is accepted                                     |        |
-| 7.4 | Take a photo, and choose one from the gallery                   | Both upload, the right way up                            |        |
-| 7.5 | Customer: open **Guest album** and **Guest wishes**             | The photos and the wish are there, under the right guest |        |
-| 7.6 | Customer: switch photos off in **Guest sharing**. Guest: reload | The guest can no longer add photos                       |        |
-| 7.7 | Customer: change the welcome message                            | The same link shows the new text                         |        |
+| #   | Do this                                                         | Expected                                                                                 | Result                                                                               |
+| --- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 7.1 | Scan the QR code from another screen                            | The invitation opens without an app or account                                           | Pass on iPhone. **Android open**                                                     |
+| 7.2 | Open the link inside WhatsApp                                   | It also works there                                                                      |                                                                                      |
+| 7.3 | Join with a name and send a wish                                | The wish is accepted                                                                     | Pass: two wishes. **Android open**                                                   |
+| 7.4 | Take a photo, and choose one from the gallery                   | Both upload, the right way up                                                            | Partial: camera and gallery photos uploaded. Orientation not noted. **Android open** |
+| 7.5 | Customer: open **Guest album** and **Guest wishes**             | The photos and the wish are there, under the right guest                                 | Pass, with photos of one guest                                                       |
+| 7.6 | Customer: switch photos off in **Guest sharing**. Guest: reload | The guest can no longer add photos                                                       |                                                                                      |
+| 7.7 | Customer: change the welcome message                            | The same link shows the new text                                                         |                                                                                      |
+| 7.8 | Choose more than 30 photos, upload them, then choose the rest   | 30 are added each time. The next batches upload too, because 30 is not a limit per guest | Partial: 75 chosen, 30 uploaded. The next batch is not tested by hand                |
 
 ## 8. Corrections and cancelling (Admin, computer)
 
-| #   | Do this                                                                                                            | Expected                                                                                                                                                    | Result |
-| --- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| 8.1 | Move the wedding date by a week, with a reason                                                                     | The new date is shown, with the same link and payment. Nothing was booked or paid again                                                                     |        |
-| 8.2 | Correct the payment reference of the event, with a reason                                                          | The history shows who changed it, when, and why                                                                                                             |        |
-| 8.3 | Decline an unpaid booking, with a reason                                                                           | The customer sees that it was declined                                                                                                                      |        |
-| 8.4 | Customer: open **Bookings and payment**                                                                            | It says to contact Dua Dara on WhatsApp to move, cancel or ask about a refund, and that cancelling does not refund automatically. There is no cancel button |        |
-| 8.5 | Cancel the event without a reason, then with one                                                                   | It needs a reason. Then guests see that the invitation is not available, and the payment is still shown, unchanged                                          |        |
-| 8.6 | Record a new booking for the same customer and total. Confirm it with the payment reference of the cancelled event | Refused: the payment cannot be used again                                                                                                                   |        |
-| 8.7 | Confirm it with the reference `TEST-002` and the full total                                                        | "The event was created."                                                                                                                                    |        |
-| 8.8 | Deactivate the customer, try to log in, then reactivate the customer                                               | Login is refused, then works again                                                                                                                          |        |
+| #   | Do this                                                                                                            | Expected                                                                                                                                                    | Result                                                                                                                                                    |
+| --- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 8.1 | Move the wedding date by a week, with a reason                                                                     | The new date is shown, with the same link and payment. Nothing was booked or paid again                                                                     |                                                                                                                                                           |
+| 8.2 | Correct the payment reference of the event, with a reason                                                          | The history shows who changed it, when, and why                                                                                                             |                                                                                                                                                           |
+| 8.3 | Decline an unpaid booking, with a reason                                                                           | The customer sees that it was declined                                                                                                                      |                                                                                                                                                           |
+| 8.4 | Customer: open **Bookings and payment**                                                                            | It says to contact Dua Dara on WhatsApp to move, cancel or ask about a refund, and that cancelling does not refund automatically. There is no cancel button |                                                                                                                                                           |
+| 8.5 | Cancel the event without a reason, then with one                                                                   | It needs a reason. Then guests see that the invitation is not available, and the payment is still shown, unchanged                                          | Partial: cancelled, guests see the unavailable message, and the Couple portal shows Cancelled. Cancelling without a reason and the payment were not noted |
+| 8.6 | Record a new booking for the same customer and total. Confirm it with the payment reference of the cancelled event | Refused: the payment cannot be used again                                                                                                                   | **Open**                                                                                                                                                  |
+| 8.7 | Confirm it with the reference `TEST-002` and the full total                                                        | "The event was created."                                                                                                                                    | **Open**                                                                                                                                                  |
+| 8.8 | Deactivate the customer, try to log in, then reactivate the customer                                               | Login is refused, then works again                                                                                                                          |                                                                                                                                                           |
 
 In 8.6, use the corrected reference from 8.2. The rules are in [cancellations and refunds](PROJECT_CONTEXT.md#cancellations-and-refunds).
+
+## Still to verify
+
+These are required before production, in this order. The first two were asked for explicitly.
+
+| #   | What                                                                                       | Steps                                    | Needed first                                                                                                     |
+| --- | ------------------------------------------------------------------------------------------ | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 1   | **Android phone (Chrome)**: the whole guest part, with camera, gallery and several batches | 7.1 to 7.8                               | A published event. Staging has none: the only published one was cancelled. Publish the other event, or a new one |
+| 2   | **A payment of a cancelled event is refused on staging**, and a new payment is accepted    | 8.6, 8.7, 5.8                            | The cancelled event on staging, its payment reference, and a new booking for the same customer and total         |
+| 3   | The WhatsApp number and every WhatsApp link                                                | 1.2, 2.3, 4.4, 5.4                       | No number is saved on staging yet                                                                                |
+| 4   | Add-ons: totals, maximum, correction, exact payment and agreed prices                      | 1.5, 4.1 to 4.3, 5.1, 5.2, 5.5, 5.7, 5.9 | No add-ons exist on staging yet                                                                                  |
+| 5   | Pausing and allowing publishing                                                            | 6.2, 6.3, 6.5                            | An unpublished event. Do this before publishing the event for row 1                                              |
+| 6   | Weak passwords, logging in again, a used link, old passwords, deactivation                 | 3.3, 3.5 to 3.7, 8.8                     | A new customer for 3.3 and 3.6                                                                                   |
+| 7   | Withdraw, decline, move the date, correct a payment reference, cancel without a reason     | 4.5, 8.1 to 8.5                          | An unpaid booking and an active event                                                                            |
+| 8   | Guest sharing switch, later text changes, the link inside WhatsApp, more than one guest    | 7.2, 7.5 to 7.7                          | A published event                                                                                                |
+| 9   | Homepage in both languages, start page and protected pages                                 | 1.1, 1.4, 2.1, 2.2, 2.4                  |                                                                                                                  |
+| 10  | Final sender of the invitation email, and spam                                             | 3.1, 3.2                                 | The email provider, which is still an open decision                                                              |
+
+Payment reuse passed on staging in a database test that was undone afterwards. It still needs this check in the app.
 
 ## After the test
 
@@ -112,6 +134,7 @@ In 8.6, use the corrected reference from 8.2. The rules are in [cancellations an
 
 **Not part of this test,** because it is not built yet: password recovery, album downloads, videos, storage warnings and the redesigned guest pages. Refunds are handled outside Vowed.
 
-| Tested by | Date | Devices | Result: accepted / not accepted |
-| --------- | ---- | ------- | ------------------------------- |
-|           |      |         |                                 |
+| Tested by     | Date             | Devices                                              | Result: accepted / not accepted                      |
+| ------------- | ---------------- | ---------------------------------------------------- | ---------------------------------------------------- |
+| Project owner | 27 December 2026 | iPhone for the QR code. Other devices were not noted | **Core workflow accepted.** Remaining steps are open |
+|               |                  |                                                      |                                                      |
