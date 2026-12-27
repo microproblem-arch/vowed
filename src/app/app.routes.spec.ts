@@ -94,6 +94,7 @@ describe('Vowed application routes', () => {
           provide: AddonService,
           useValue: {
             listAddons: async () => ({ ok: true, value: [] }),
+            listGroups: async () => ({ ok: true, value: [] }),
             getAddon: async () => ({ ok: false, error: 'not-found' }),
           },
         },
