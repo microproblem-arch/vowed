@@ -37,13 +37,18 @@ const WHATSAPP_GREETING = 'Hello Dua Dara, this is about my Vowed booking.';
     @if (sentId()) {
       <div class="vw-pane note sent" role="status">
         <p>
-          <b>Your booking is saved.</b> Dua Dara can see it and will check it. You do not need to do
-          anything else now.
+          <b>Your booking is saved.</b>
+          @if (sentBooking(); as sent) {
+            Its reference is <b>{{ sent.reference }}</b>.
+          }
+          Dua Dara can see it and will check it. You do not need to do anything else now.
         </p>
-        @if (sentBookingUrl(); as url) {
-          <a class="vw-btn vw-btn--primary start" target="_blank" rel="noopener" [href]="url">
-            Continue on WhatsApp
-          </a>
+        @if (sentBooking(); as sent) {
+          @if (whatsappUrl(sent); as url) {
+            <a class="vw-btn vw-btn--primary start" target="_blank" rel="noopener" [href]="url">
+              Continue on WhatsApp
+            </a>
+          }
         }
       </div>
     }
@@ -67,6 +72,9 @@ const WHATSAPP_GREETING = 'Hello Dua Dara, this is about my Vowed booking.';
               <app-status-chip [kind]="chips[item.status].kind" [label]="label(item)" />
             </div>
             <p class="muted">
+              Booking reference <b>{{ item.reference }}</b>
+            </p>
+            <p class="muted">
               {{ item.eventDate | date: 'EEEE, d MMMM y' }} · {{ item.venueName }}
             </p>
             @if (item.packageName && item.priceSen !== null && item.totalSen !== null) {
@@ -86,7 +94,8 @@ const WHATSAPP_GREETING = 'Hello Dua Dara, this is about my Vowed booking.';
             } @else if (item.status === 'approved') {
               <p>
                 <b>Approved.</b> Dua Dara sends you the payment instructions on WhatsApp. Your event
-                is created when they confirm your full payment.
+                is created when they confirm your full payment. Write the booking reference in your
+                payment details if your bank allows it.
               </p>
             } @else if (item.status === 'booked') {
               <p class="vw-hint">
@@ -195,12 +204,12 @@ export class OwnBookingsComponent {
   protected readonly sentId = signal(
     inject(Router).currentNavigation()?.extras.info as string | undefined,
   );
-  /** Only for a booking that was read back, so nobody is sent to WhatsApp with an unsaved one. */
-  protected readonly sentBookingUrl = computed(() => {
+  /** Only once it was read back, so nobody is sent to WhatsApp with an unsaved booking. */
+  protected readonly sentBooking = computed(() => {
     const current = this.state();
-    const sent =
-      current.status === 'ready' && current.bookings.find((item) => item.id === this.sentId());
-    return sent ? this.whatsappUrl(sent) : null;
+    return current.status === 'ready'
+      ? current.bookings.find((item) => item.id === this.sentId())
+      : undefined;
   });
   /** A withdrawal is being sent. */
   protected readonly busy = signal(false);

@@ -105,10 +105,21 @@ describe('Customer booking pages', () => {
     const [approved, submitted] = page.view().querySelectorAll('li');
     expect(approved.textContent).toContain('RM 119');
     expect(approved.textContent).toContain('payment instructions on WhatsApp');
+    expect(approved.textContent).toContain('Write the booking reference in your payment details');
+    expect(submitted.textContent).not.toContain('payment details');
     expect(submitted.textContent).toContain('Waiting for approval');
     expect(submitted.textContent).not.toContain('payment instructions');
     expect(page.text()).not.toContain('FPX');
   });
+
+  it.each(['submitted', 'approved', 'booked', 'declined', 'cancelled', 'withdrawn'] as const)(
+    'shows the booking reference when a booking is %s',
+    async (status) => {
+      payments.listBookings.mockResolvedValue(ok([{ ...booking, status }]));
+      const page = await open('/couple/bookings');
+      expect(page.view().querySelector('li')?.textContent).toContain('VWD-2026-000123');
+    },
+  );
 
   it('sends the customer of a paid booking to Dua Dara to move or cancel it', async () => {
     payments.listBookings.mockResolvedValue(ok([{ ...booking, status: 'booked' }]));
@@ -155,13 +166,15 @@ describe('Customer booking pages', () => {
     const page = await fillBooking();
     expect(page.whatsappLinks()).toEqual([]);
     await page.click('Send booking');
-    expect(page.text()).toContain('Your booking is saved.');
+    expect(page.view().querySelector('[role="status"]')?.textContent).toContain(
+      'Its reference is VWD-2026-000123.',
+    );
     const [link] = page.whatsappLinks();
     expect(link.textContent?.trim()).toBe('Continue on WhatsApp');
     expect(new URL(link.href).pathname).toBe('/60100000000');
     expect(new URL(link.href).searchParams.get('text')).toBe(
-      'Hello Dua Dara, this is about my Vowed booking.\nEvent: Sanding\nDate: 12 September 2090\n' +
-        'Venue: Dewan Seri\nTotal: RM 119',
+      'Hello Dua Dara, this is about my Vowed booking.\nBooking: VWD-2026-000123\nEvent: Sanding\n' +
+        'Date: 12 September 2090\nVenue: Dewan Seri\nTotal: RM 119',
     );
   });
 
@@ -171,6 +184,7 @@ describe('Customer booking pages', () => {
     const page = await fillBooking();
     await page.click('Send booking');
     expect(page.text()).toContain('Your booking is saved.');
+    expect(page.text()).not.toContain('Its reference is');
     expect(page.whatsappLinks()).toEqual([]);
     payments.listBookings.mockResolvedValue(ok([booking]));
     await page.click('Try again');
@@ -189,13 +203,13 @@ describe('Customer booking pages', () => {
 
   it('links each booking to WhatsApp, and claims nothing was just saved', async () => {
     payments.listBookings.mockResolvedValue(
-      ok([booking, { ...booking, id: 'r2', eventName: 'Nikah' }]),
+      ok([booking, { ...booking, id: 'r2', reference: 'VWD-2026-000124' }]),
     );
     const page = await open('/couple/bookings');
     const messages = page
       .whatsappLinks()
       .map((link) => new URL(link.href).searchParams.get('text')?.split('\n')[1]);
-    expect(messages).toEqual(['Event: Sanding', 'Event: Nikah']);
+    expect(messages).toEqual(['Booking: VWD-2026-000123', 'Booking: VWD-2026-000124']);
     expect(page.text()).not.toContain('Your booking is saved.');
   });
 

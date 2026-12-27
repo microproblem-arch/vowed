@@ -3,6 +3,7 @@ import { formatRm } from '../../core/models/booking.model';
 import { whatsappUrl } from '../../core/phone';
 
 interface BookingSummary {
+  reference: string;
   eventName: string;
   eventDate: string;
   venueName: string;
@@ -16,10 +17,11 @@ interface BookingSummary {
 export function bookingWhatsappUrl(
   digits: string,
   greeting: string,
-  { eventName, eventDate, venueName, totalSen }: BookingSummary,
+  { reference, eventName, eventDate, venueName, totalSen }: BookingSummary,
 ): string {
   const lines = [
     greeting,
+    `Booking: ${reference}`,
     `Event: ${eventName}`,
     `Date: ${formatDate(eventDate, 'd MMMM y', 'en-US')}`,
     `Venue: ${venueName}`,

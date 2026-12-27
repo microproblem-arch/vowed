@@ -338,6 +338,7 @@ describe('Admin booking pages', () => {
       page.view().querySelector<HTMLAnchorElement>('a[href^="https://wa.me/"]');
     const url = new URL(link(await open('/admin/bookings/r1'))!.href);
     expect(url.pathname).toBe('/60123456789');
+    expect(url.searchParams.get('text')).toContain('Booking: VWD-2026-000123');
     expect(url.searchParams.get('text')).toContain('Event: Sanding');
     expect(url.searchParams.get('text')).toContain('Total: RM 119');
   });
