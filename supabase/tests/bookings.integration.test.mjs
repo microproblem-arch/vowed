@@ -356,6 +356,7 @@ test('local bookings, add-ons and manual payments', async (t) => {
     // Someone else changed the total after this Admin opened the page.
     const fewer = { target_request_id: id, chosen_addons: [bothAddons[0]] };
     assert.equal((await rpc('correct_booking_addons', fewer)).error, null);
+    assert.equal((await approve(id, { customer_informed: true })).error, null);
     const stale = await confirm(id, { paid_amount_sen: TOTAL });
     assert.equal(detailsCode(stale), 'AMOUNT_MISMATCH');
     assert.deepEqual(await eventsOf(id), []);
@@ -385,7 +386,7 @@ test('local bookings, add-ons and manual payments', async (t) => {
     assert.equal((await readRequest(id)).total_sen, PRICE + BOOTH_PRICE);
     assert.equal(detailsCode(await correct(line(1))), 'ADDON_UNAVAILABLE', 'It was removed');
 
-    assert.equal((await approve(id)).error, null);
+    assert.equal((await approve(id, { customer_informed: true })).error, null);
     const { data: eventId, error } = await confirm(id);
     assert.equal(error, null);
     assert.equal(detailsCode(await correct()), 'REQUEST_NOT_OPEN');
@@ -394,6 +395,7 @@ test('local bookings, add-ons and manual payments', async (t) => {
     const corrections = history.data.filter(({ action }) => action === 'request_addons_corrected');
     assert.deepEqual(corrections.at(-1).changes, [
       { field: 'addons', before: `${board.name} × 2`, after: `${board.name} × 3` },
+      { field: 'total_sen', before: PRICE + 10000, after: PRICE + 15000 },
     ]);
     const sent = history.data.find(({ action }) => action === 'request_created');
     assert.equal(sent.actor_name, 'Test couple');
@@ -448,11 +450,18 @@ test('local bookings, add-ons and manual payments', async (t) => {
     assert.equal((await rpc('correct_request_package', swap)).error, null);
     assert.equal((await readRequest(id)).total_sen, 14900);
 
+    assert.equal((await approve(id, { customer_informed: true })).error, null);
     assert.equal((await confirm(id)).error, null);
     assert.equal(detailsCode(await correct({ attendance: 10 })), 'REQUEST_NOT_OPEN');
     assert.deepEqual(
       (await historyOf(id)).map((row) => row.action),
-      ['request_created', 'request_corrected', 'request_package_corrected', 'event_booked'],
+      [
+        'request_created',
+        'request_corrected',
+        'request_package_corrected',
+        'request_reapproved',
+        'event_booked',
+      ],
     );
   });
 
@@ -900,6 +909,199 @@ test('local bookings, add-ons and manual payments', async (t) => {
       { action: 'addon_group_created', actor_user_id: admin.id, before: null },
       { action: 'addon_group_updated', actor_user_id: admin.id, before: '' },
     ]);
+  });
+
+  const told = { customer_informed: true };
+  const changePackage = (id, { id: new_package_id }) =>
+    rpc('correct_request_package', { target_request_id: id, new_package_id });
+  const recordsOf = async (id, action) =>
+    (
+      await queryLocalDatabase(
+        `select actor_user_id, details::text as details from public.aud_activity_log
+         where booking_request_id = '${id}' and action = '${action}' order by id`,
+      )
+    ).map((row) => ({ ...row, details: JSON.parse(row.details) }));
+
+  await t.test('a changed total ends the approval and blocks the payment', async () => {
+    const bigger = await createPackage('Bigger total', { status: 'active', price_sen: 9900 });
+    for (const [correct, total] of [
+      [(id) => correctAddons(id, one(booth)), PRICE + BOOTH_PRICE],
+      [(id) => changePackage(id, bigger), 9900],
+    ]) {
+      const id = await record();
+      assert.equal((await readRequest(id)).approved_total_sen, PRICE);
+      assert.equal((await correct(id)).error, null);
+      const changed = await readRequest(id);
+      assert.deepEqual(
+        [changed.status, changed.approved_total_sen, changed.total_sen],
+        ['submitted', PRICE, total],
+      );
+      assert.equal(changed.customer_update_needed, true);
+      assert.equal(detailsCode(await confirm(id, told)), 'REQUEST_NOT_APPROVED');
+      assert.deepEqual(await eventsOf(id), []);
+
+      assert.equal(detailsCode(await approve(id)), 'CUSTOMER_NOT_INFORMED');
+      assert.equal((await readRequest(id)).status, 'submitted');
+      assert.equal((await approve(id, told)).error, null);
+      const approved = await readRequest(id);
+      assert.deepEqual(
+        [approved.status, approved.approved_total_sen, approved.customer_update_needed],
+        ['approved', total, false],
+      );
+      assert.deepEqual(await recordsOf(id, 'request_reapproved'), [
+        {
+          actor_user_id: admin.id,
+          details: {
+            customer_informed: true,
+            before: { total_sen: PRICE },
+            after: { total_sen: total },
+          },
+        },
+      ]);
+      const booked = await confirm(id);
+      assert.equal(booked.error, null);
+      const history = await rpc('list_event_history', { target_event_id: booked.data });
+      const again = history.data.find(({ action }) => action === 'request_reapproved');
+      assert.deepEqual(again.changes, [{ field: 'total_sen', before: PRICE, after: total }]);
+    }
+  });
+
+  await t.test('a correction records both packages and totals', async () => {
+    const other = await createPackage('Recorded', { status: 'active', price_sen: 9900 });
+    const id = await record();
+    assert.equal((await changePackage(id, other)).error, null);
+    const [{ details }] = await recordsOf(id, 'request_package_corrected');
+    assert.deepEqual(details, {
+      approval_ended: true,
+      before: { package_id: onSale.id, package_name: onSale.name, total_sen: PRICE },
+      after: { package_id: other.id, package_name: other.name, total_sen: 9900 },
+    });
+    assert.equal((await correctAddons(id, one(booth))).error, null);
+    const [added] = await recordsOf(id, 'request_addons_corrected');
+    assert.equal(added.details.approval_ended, false, 'It had ended before');
+  });
+
+  await t.test('a replacement at the same total still has to reach the customer', async () => {
+    const { options } = await createService('Same price', 30000, 30000);
+    const id = await record({
+      chosen_addons: [one(options[0])],
+      reviewed_total_sen: PRICE + 30000,
+    });
+    assert.equal((await correctAddons(id, one(options[1]))).error, null);
+    const changed = await readRequest(id);
+    assert.deepEqual([changed.status, changed.customer_update_needed], ['approved', true]);
+    const own = (await rpc('list_own_bookings', {}, couple)).data.find((row) => row.id === id);
+    assert.equal(own.customer_update_needed, true);
+    assert.ok(own.addons[0].name.endsWith(options[1].name));
+
+    assert.equal(detailsCode(await confirm(id)), 'CUSTOMER_NOT_INFORMED');
+    assert.equal(
+      detailsCode(await confirm(id, { customer_informed: null })),
+      'CUSTOMER_NOT_INFORMED',
+    );
+    assert.deepEqual(await eventsOf(id), []);
+    assert.equal((await confirm(id, told)).error, null);
+    assert.equal((await readRequest(id)).customer_update_needed, false);
+    const [{ details }] = await recordsOf(id, 'event_booked');
+    assert.equal(details.customer_informed, true);
+  });
+
+  await t.test('a package at the same price also has to reach the customer', async () => {
+    const twin = await createPackage('Twin', { status: 'active', price_sen: PRICE });
+    const id = await record();
+    assert.equal((await changePackage(id, twin)).error, null);
+    assert.equal((await readRequest(id)).status, 'approved');
+    assert.equal(detailsCode(await confirm(id)), 'CUSTOMER_NOT_INFORMED');
+    assert.equal((await confirm(id, told)).error, null);
+  });
+
+  await t.test('a total that returns to the old amount still needs a new approval', async () => {
+    const id = await record();
+    assert.equal((await correctAddons(id, one(booth))).error, null);
+    assert.equal((await correctAddons(id)).error, null);
+    const request = await readRequest(id);
+    assert.deepEqual([request.status, request.total_sen], ['submitted', PRICE]);
+    assert.equal(request.approved_total_sen, PRICE);
+    assert.equal(detailsCode(await approve(id)), 'CUSTOMER_NOT_INFORMED');
+    assert.equal((await approve(id, told)).error, null);
+  });
+
+  await t.test('a confirmation never covers a change that was not seen', async () => {
+    const id = await record();
+    assert.equal((await correctAddons(id, one(booth))).error, null);
+    const { version: reviewed_version } = await readRequest(id);
+    assert.equal((await correctAddons(id, { addon_id: printedQr.id, quantity: 1 })).error, null);
+    assert.equal(detailsCode(await approve(id, { reviewed_version, ...told })), 'REQUEST_CHANGED');
+  });
+
+  await t.test('approving a booking as it was sent needs no confirmation', async () => {
+    const id = await submit(withAddons);
+    const sent = await readRequest(id);
+    assert.deepEqual([sent.approved_total_sen, sent.customer_update_needed], [null, false]);
+    // Only the parameters that the website sent before this change.
+    assert.equal((await approve(id)).error, null);
+    const approved = await readRequest(id);
+    assert.equal(approved.approved_total_sen, TOTAL);
+    assert.equal(approved.version, sent.version, 'Approving does not change the version');
+    assert.equal((await recordsOf(id, 'request_approved')).length, 1);
+    assert.equal((await confirm(id)).error, null);
+  });
+
+  await t.test('changes before the first approval also have to reach the customer', async () => {
+    const id = await submit(withAddons);
+    assert.equal((await correctAddons(id, one(booth))).error, null);
+    assert.equal(detailsCode(await approve(id)), 'CUSTOMER_NOT_INFORMED');
+    assert.equal((await approve(id, told)).error, null);
+    const [{ details }] = await recordsOf(id, 'request_approved');
+    assert.deepEqual(details, { total_sen: PRICE + BOOTH_PRICE, customer_informed: true });
+  });
+
+  await t.test('correcting the wedding details keeps the approval', async () => {
+    const id = await record();
+    const { status, event_name, event_date } = await readRequest(id);
+    const corrected = await rpc('correct_booking_request', {
+      target_request_id: id,
+      new_event_name: event_name,
+      new_event_date: event_date,
+      new_venue_name: 'Dewan Baru',
+      attendance: 300,
+      new_contact_phone: '60123456789',
+    });
+    assert.equal(corrected.error, null);
+    const request = await readRequest(id);
+    assert.deepEqual([request.status, request.customer_update_needed], [status, false]);
+    assert.equal((await confirm(id)).error, null);
+  });
+
+  await t.test('customers see what they booked, but cannot change what was agreed', async () => {
+    const cards = await createPackage('Cards', { status: 'active', printed_invitations: 20 });
+    const id = await submit({ target_package_id: cards.id, reviewed_total_sen: 4900 });
+    const { data } = await rpc('list_own_bookings', {}, couple);
+    const own = data.find((row) => row.id === id);
+    assert.deepEqual(
+      [own.printed_invitations, own.storage_gb, own.approved_total_sen, own.customer_update_needed],
+      [20, 10, null, false],
+    );
+    for (const changes of [{ approved_total_sen: 1 }, { customer_update_needed: false }]) {
+      for (const { client } of [couple, admin, { client: trusted }]) {
+        const { error } = await client.from('trn_booking_request').update(changes).eq('id', id);
+        assert.equal(error?.code, '42501');
+      }
+    }
+    for (const [name, parameters] of [
+      ['approve_booking_request', { target_request_id: id, reviewed_version: 'x', ...told }],
+      ['mark_booking_changed', { target_request_id: id }],
+    ]) {
+      for (const client of [couple.client, anonymous, trusted]) {
+        const { error } = await client.rpc(name, parameters);
+        assert.equal(error?.code, '42501', name);
+      }
+    }
+    assert.equal(
+      (await rpc('mark_booking_changed', { target_request_id: id })).error?.code,
+      '42501',
+      'Not even an Admin calls the inner step',
+    );
   });
 
   await t.test('the simulated bank is gone', async () => {

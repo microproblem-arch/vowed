@@ -490,6 +490,7 @@ test('local bookings, events and upgrades', async (t) => {
     const approval = await admin.client.rpc('approve_booking_request', {
       ...target,
       reviewed_version: payment.reviewed_version,
+      customer_informed: true,
     });
     assert.equal(approval.error, null);
     const booked = await admin.client.rpc('confirm_booking_payment', payment);
@@ -498,7 +499,8 @@ test('local bookings, events and upgrades', async (t) => {
     assert.equal((await correct(chosen.id)).error?.details, 'REQUEST_NOT_OPEN');
 
     const [entry] = await queryLocalDatabase(
-      `select actor_user_id, details->>'before' as before, details->>'after' as after
+      `select actor_user_id, details->'before'->>'package_id' as before,
+         details->'after'->>'package_id' as after
        from public.aud_activity_log
        where booking_request_id = '${requestId}' and action = 'request_package_corrected'`,
     );
