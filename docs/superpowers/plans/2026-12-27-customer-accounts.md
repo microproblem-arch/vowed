@@ -10,7 +10,7 @@
 
 **Spec:** [Customer onboarding design](../specs/2026-12-27-customer-onboarding-design.md), sections 3, 8, 11 and 12.
 
-**Status: approved on 27 December 2026, with the [decisions](#decisions) at the end.** Task 1 is built and tested locally, and waits for approval of its release. **Do not start Task 2 before that.**
+**Status: approved on 27 December 2026, with the [decisions](#decisions) at the end.** Task 1 is released to staging and [waits for acceptance](../../../ACCEPTANCE_CHECKLIST.md#ended-sessions-and-admin-access). **Do not start Task 2 before that.** The findings below describe staging before that release.
 
 ## Security findings
 

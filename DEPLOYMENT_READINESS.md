@@ -1,6 +1,6 @@
 # Vowed staging deployment
 
-**27 December 2026. Status: Stage 1, booking references, and packages and service options are released to `vowed-staging` and accepted.** For the last one, P5 to P9 were not checked by hand. Address: https://vowed-staging.pages.dev. The domain `vowed.duadara.com` still shows the demo.
+**27 December 2026. Status: Stage 1, booking references, and packages and service options are released to `vowed-staging` and accepted.** For the last one, P5 to P9 were not checked by hand. [Ended sessions and Admin access](#ended-sessions-and-admin-access-release) is released and **waits for acceptance**. Address: https://vowed-staging.pages.dev. The domain `vowed.duadara.com` still shows the demo.
 
 ## What is live today
 
@@ -68,6 +68,26 @@ Two migrations, `20261227110000_booking_references.sql` and `20261227120000_rest
 6. Do the steps in [booking references](ACCEPTANCE_CHECKLIST.md#booking-references) by hand.
 
 **To go back, deploy the previous website and keep the database.** Never drop the two columns, because adding them again gives bookings other references than customers were told. Correct database problems with a new migration. The rollback script of Stage 1 no longer fits a database with this migration.
+
+## Ended sessions and Admin access release
+
+**Released to `vowed-staging` on 27 December 2026** from commit `333f155`. **Not accepted yet:** the [manual steps](ACCEPTANCE_CHECKLIST.md#ended-sessions-and-admin-access) are open. One migration, `20261227170000`. The website, functions and Auth settings did not change.
+
+| Check on staging                                                                                                                                                                                                            | Result   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Project `ncrykbpjsjkurmjbkcuk`, with exactly this migration pending                                                                                                                                                         | Passed   |
+| Backup of structure and data, saved outside the repository, and **restored** into a temporary local database: all 15 compared tables had the same content. The migration was rehearsed on that copy, which was then deleted | Passed   |
+| All 15 tables, with bookings, payments, events, customers and history, and the 5 logins are identical before and after                                                                                                      | Passed   |
+| The 17 open Admin sessions keep Admin access. The same sessions, if they came from an email code, would not                                                                                                                 | Passed   |
+| Sessions that no longer exist get no access, for Admins and customers                                                                                                                                                       | Passed   |
+| The changed functions, their permissions and the row policies equal the tested local ones                                                                                                                                   | Passed   |
+| Visitors cannot read bookings, services or history. The Admin functions refuse calls without a valid login. Sign-up is off                                                                                                  | Passed   |
+| Homepage, login and protected pages, in headless Edge. The live website files are the same as before                                                                                                                        | Passed   |
+| Pages after signing in, by hand                                                                                                                                                                                             | **Open** |
+
+The session checks called the database rules with the details of the real sessions. No one was logged in or out.
+
+**If something goes wrong,** stop and report it. [An emergency script](supabase/rollback/20261227_end_sessions_at_once.sql) exists and was tested locally. It brings the weaknesses back, so it is only run with the project owner's approval.
 
 ## Packages and service options release
 

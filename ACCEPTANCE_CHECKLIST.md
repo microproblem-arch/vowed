@@ -159,6 +159,22 @@ Payment reuse passed on staging in a database test that was undone afterwards. I
 | P9  | Upgrade an event from 20 to 50 printed invitations                                            | It has 50                                                                                                                                                      | Automated tests only                                      |
 | P10 | Compare existing bookings, references and events with those from before the release           | Nothing changed                                                                                                                                                | Pass                                                      |
 
+## Ended sessions and Admin access
+
+**Released to staging on 27 December 2026. Not accepted yet.** The website looks the same. Only the rules behind it changed.
+
+| #   | Do this                                                                                                     | Expected                                                                                                                     | Result |
+| --- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------ |
+| E1  | Open the Admin portal in a browser where you were already logged in                                         | Bookings, events and customers open without a new login                                                                      |        |
+| E2  | Log out, and log in again with the password                                                                 | The Admin portal opens                                                                                                       |        |
+| E3  | Open a booking and its history, then save a small change, such as a package description, and change it back | It is saved both times                                                                                                       |        |
+| E4  | Log in as a customer                                                                                        | They see their own bookings and event, and nothing of the Admin portal                                                       |        |
+| E5  | Send a booking as the test customer, then withdraw it                                                       | It is sent and withdrawn. It uses up one booking reference                                                                   |        |
+| E6  | Open a published invitation on a phone without logging in, join, and send a photo and a wish                | It works as before, and the customer sees both                                                                               |        |
+| E7  | Invite a new customer with an email address of your own                                                     | The email arrives, and the activation link works                                                                             |        |
+| E8  | Deactivate that customer while they are logged in on another device, and reload their page there            | They no longer see any bookings. The page may look empty instead of asking for a login. That message comes with a later task |        |
+| E9  | Compare the existing bookings, references and events with those from before                                 | Nothing changed                                                                                                              |        |
+
 ## After the test
 
 - [ ] Deactivate the test package and add-ons, so that nobody books them.
