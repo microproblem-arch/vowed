@@ -40,7 +40,14 @@ const row = {
   closing_reason: null,
   contact_phone: '60123456789',
   addons: [
-    { addon_id: 'a1', name: 'Printed QR code', unit_price_sen: 200, quantity: 20, total_sen: 4000 },
+    {
+      addon_id: 'a1',
+      group_id: 'g1',
+      name: 'Printed QR code',
+      unit_price_sen: 200,
+      quantity: 20,
+      total_sen: 4000,
+    },
   ],
   total_sen: 8990,
   version: 'v1',
@@ -79,7 +86,7 @@ describe('BookingService', () => {
     expect(result.ok && result.value).toMatchObject({
       reference: 'VWD-2026-000123',
       contactPhone: '60123456789',
-      addons: [{ addonId: 'a1', unitPriceSen: 200, quantity: 20, totalSen: 4000 }],
+      addons: [{ addonId: 'a1', groupId: 'g1', unitPriceSen: 200, quantity: 20, totalSen: 4000 }],
       totalSen: 8990,
     });
   });
@@ -108,7 +115,14 @@ describe('BookingService', () => {
   it('names only the add-on and quantity, because the database sets the prices', async () => {
     respond(200, null);
     await service.correctAddons('r1', [
-      { addonId: 'a1', name: 'Printed QR code', unitPriceSen: 200, quantity: 5, totalSen: 1000 },
+      {
+        addonId: 'a1',
+        groupId: null,
+        name: 'Printed QR code',
+        unitPriceSen: 200,
+        quantity: 5,
+        totalSen: 1000,
+      },
     ]);
     expect(sent()).toEqual({
       path: '/rest/v1/rpc/correct_booking_addons',
@@ -165,6 +179,7 @@ describe('BookingService', () => {
     [409, { code: 'PT409', details: 'PRICE_CHANGED' }, 'price-changed'],
     [409, { code: 'PT409', details: 'ADDON_UNAVAILABLE' }, 'addon-unavailable'],
     [409, { code: 'PT409', details: 'AMOUNT_MISMATCH' }, 'amount-mismatch'],
+    [409, { code: 'PT409', details: 'ADDON_OPTION_CONFLICT' }, 'option-conflict'],
     [404, { code: 'PT404', details: 'CUSTOMER_NOT_FOUND' }, 'not-found'],
     [404, { code: 'PGRST202', details: 'No function matches' }, 'unavailable'],
     [403, { code: '42501' }, 'forbidden'],

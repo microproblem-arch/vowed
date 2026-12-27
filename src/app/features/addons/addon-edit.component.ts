@@ -9,7 +9,7 @@ import {
   addonProblems,
   toAddonValues,
 } from './addon-validation';
-import { AddonService, type AddonErrorKind } from './addon.service';
+import { AddonService, type Addon, type AddonErrorKind, type AddonGroup } from './addon.service';
 
 const NEW_ADDON: AddonDraft = {
   name: '',
@@ -17,6 +17,8 @@ const NEW_ADDON: AddonDraft = {
   priceRm: null,
   maxQuantity: 1,
   status: 'inactive',
+  groupId: null,
+  displayOrder: 0,
 };
 
 type EditState = { status: 'loading' | 'ready' } | { status: 'error'; error: AddonErrorKind };
@@ -54,7 +56,24 @@ type EditState = { status: 'loading' | 'ready' } | { status: 'error'; error: Add
       @let issues = shownProblems();
       <form class="vw-card box" novalidate (submit)="save($event)">
         <label class="vw-field">
-          Name
+          Service
+          <select
+            class="vw-input"
+            name="groupId"
+            [ngModel]="values.groupId"
+            (ngModelChange)="chooseGroup($event)"
+          >
+            <option [ngValue]="null">None, sold on its own</option>
+            @for (group of groups(); track group.id) {
+              <option [ngValue]="group.id">{{ group.name }}</option>
+            }
+          </select>
+          <span class="vw-hint">
+            Customers choose one option of a service, such as 200 servings of an ice cream booth.
+          </span>
+        </label>
+        <label class="vw-field">
+          {{ values.groupId ? 'Name of this option' : 'Name' }}
           <input
             class="vw-input"
             name="name"
@@ -99,21 +118,39 @@ type EditState = { status: 'loading' | 'ready' } | { status: 'error'; error: Add
               <span class="problem">{{ issues.priceRm }}</span>
             }
           </label>
+          @if (!values.groupId) {
+            <label class="vw-field">
+              Maximum per booking
+              <input
+                class="vw-input"
+                type="number"
+                min="1"
+                name="maxQuantity"
+                [attr.aria-invalid]="issues.maxQuantity ? true : null"
+                [ngModel]="values.maxQuantity"
+                (ngModelChange)="change({ maxQuantity: $event })"
+              />
+              @if (issues.maxQuantity) {
+                <span class="problem">{{ issues.maxQuantity }}</span>
+              }
+              <span class="vw-hint">With 1, customers tick a box instead of typing a number.</span>
+            </label>
+          }
           <label class="vw-field">
-            Maximum per booking
+            Order in the list
             <input
               class="vw-input"
               type="number"
-              min="1"
-              name="maxQuantity"
-              [attr.aria-invalid]="issues.maxQuantity ? true : null"
-              [ngModel]="values.maxQuantity"
-              (ngModelChange)="change({ maxQuantity: $event })"
+              min="0"
+              name="displayOrder"
+              [attr.aria-invalid]="issues.displayOrder ? true : null"
+              [ngModel]="values.displayOrder"
+              (ngModelChange)="change({ displayOrder: $event })"
             />
-            @if (issues.maxQuantity) {
-              <span class="problem">{{ issues.maxQuantity }}</span>
+            @if (issues.displayOrder) {
+              <span class="problem">{{ issues.displayOrder }}</span>
             }
-            <span class="vw-hint">With 1, customers tick a box instead of typing a number.</span>
+            <span class="vw-hint">Lower numbers come first.</span>
           </label>
         </div>
         <label class="check">
@@ -152,7 +189,9 @@ export class AddonEditComponent {
   private readonly submitted = signal(false);
 
   protected readonly isNew = this.addonId === null;
-  protected readonly state = signal<EditState>({ status: this.isNew ? 'ready' : 'loading' });
+  protected readonly state = signal<EditState>({ status: 'loading' });
+  /** The services that this add-on can be an option of. */
+  protected readonly groups = signal<AddonGroup[]>([]);
   protected readonly draft = signal<AddonDraft>(NEW_ADDON);
   protected readonly saving = signal(false);
   protected readonly saveError = signal<AddonErrorKind | null>(null);
@@ -162,21 +201,30 @@ export class AddonEditComponent {
   protected readonly errorMessages = ADDON_ERROR_MESSAGES;
 
   constructor() {
-    if (!this.isNew) {
-      void this.load();
-    }
+    void this.load();
   }
 
   protected async load(): Promise<void> {
     this.state.set({ status: 'loading' });
-    const result = await this.addons.getAddon(this.addonId!);
-    if (!result.ok) {
-      this.state.set({ status: 'error', error: result.error });
+    const [groups, addon] = await Promise.all([
+      this.addons.listGroups(),
+      this.addonId ? this.addons.getAddon(this.addonId) : null,
+    ]);
+    const failure = [addon, groups].find((result) => result && !result.ok);
+    if (failure && !failure.ok) {
+      this.state.set({ status: 'error', error: failure.error });
       return;
     }
-    const { name, description, unitPriceSen, maxQuantity, status } = result.value;
-    this.draft.set({ name, description, priceRm: unitPriceSen / 100, maxQuantity, status });
+    this.groups.set(groups.ok ? groups.value : []);
+    if (addon?.ok) {
+      this.draft.set(toDraft(addon.value));
+    }
     this.state.set({ status: 'ready' });
+  }
+
+  /** An option always has a maximum of 1. */
+  protected chooseGroup(groupId: string | null): void {
+    this.change(groupId ? { groupId, maxQuantity: 1 } : { groupId });
   }
 
   protected change(changes: Partial<AddonDraft>): void {
@@ -210,4 +258,16 @@ export class AddonEditComponent {
       this.saving.set(false);
     }
   }
+}
+
+function toDraft({ unitPriceSen, group, ...addon }: Addon): AddonDraft {
+  return {
+    name: addon.name,
+    description: addon.description,
+    priceRm: unitPriceSen / 100,
+    maxQuantity: addon.maxQuantity,
+    status: addon.status,
+    groupId: group?.id ?? null,
+    displayOrder: addon.displayOrder,
+  };
 }

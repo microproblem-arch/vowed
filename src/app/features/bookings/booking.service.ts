@@ -113,6 +113,7 @@ export type BookingErrorKind =
   | 'price-changed'
   | 'addon-unavailable'
   | 'quantity-exceeded'
+  | 'option-conflict'
   | 'amount-mismatch'
   | 'not-open'
   | 'nothing-to-change'
@@ -149,6 +150,7 @@ interface RequestRow {
 /** An add-on of a booking, as every booking API returns it. */
 export interface AddonLineRow {
   addon_id: string;
+  group_id: string | null;
   name: string;
   unit_price_sen: number;
   quantity: number;
@@ -302,6 +304,7 @@ function addonParameters(addons: readonly AddonLine[]) {
 export function toAddonLine(row: AddonLineRow): AddonLine {
   return {
     addonId: row.addon_id,
+    groupId: row.group_id,
     name: row.name,
     unitPriceSen: row.unit_price_sen,
     quantity: row.quantity,
@@ -370,6 +373,7 @@ const KIND_BY_DETAIL: Record<string, BookingErrorKind> = {
   PRICE_CHANGED: 'price-changed',
   ADDON_UNAVAILABLE: 'addon-unavailable',
   ADDON_QUANTITY_EXCEEDED: 'quantity-exceeded',
+  ADDON_OPTION_CONFLICT: 'option-conflict',
   AMOUNT_MISMATCH: 'amount-mismatch',
   REQUEST_NOT_OPEN: 'not-open',
   NOTHING_TO_CHANGE: 'nothing-to-change',

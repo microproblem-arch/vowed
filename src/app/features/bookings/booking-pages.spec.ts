@@ -45,7 +45,14 @@ const request: BookingRequest = {
   closingReason: null,
   contactPhone: '60123456789',
   addons: [
-    { addonId: 'a1', name: 'Printed QR code', unitPriceSen: 200, quantity: 20, totalSen: 4000 },
+    {
+      addonId: 'a1',
+      groupId: null,
+      name: 'Printed QR code',
+      unitPriceSen: 200,
+      quantity: 20,
+      totalSen: 4000,
+    },
   ],
   totalSen: 11900,
   version: 'v1',
@@ -57,6 +64,9 @@ const printedQr: Addon = {
   unitPriceSen: 200,
   maxQuantity: 50,
   status: 'active',
+  group: null,
+  lineName: 'Printed QR code',
+  displayOrder: 0,
 };
 const booth: Addon = {
   id: 'a2',
@@ -65,7 +75,19 @@ const booth: Addon = {
   unitPriceSen: 45000,
   maxQuantity: 1,
   status: 'active',
+  group: null,
+  lineName: 'Ice cream booth',
+  displayOrder: 0,
 };
+const dessert = { id: 'g1', name: 'Dessert table', description: '' };
+const dessertOption = (id: string, name: string, changes: Partial<Addon> = {}): Addon => ({
+  ...booth,
+  id,
+  name,
+  group: dessert,
+  lineName: `Dessert table: ${name}`,
+  ...changes,
+});
 const cancelledEvent: CustomerEvent = {
   id: 'e1',
   eventName: 'Nikah',
@@ -276,6 +298,7 @@ describe('Admin booking pages', () => {
       addons: [
         {
           addonId: 'a2',
+          groupId: null,
           name: 'Ice cream booth',
           unitPriceSen: 45000,
           quantity: 1,
@@ -332,6 +355,65 @@ describe('Admin booking pages', () => {
       ['a2', 45000, 1],
       ['a1', 200, 30],
     ]);
+  });
+
+  it('keeps an agreed option that is no longer sold while other add-ons change', async () => {
+    const agreed = {
+      addonId: 'o1',
+      groupId: 'g1',
+      name: 'Dessert table: 50 servings',
+      unitPriceSen: 30000,
+      quantity: 1,
+      totalSen: 30000,
+    };
+    bookings.getRequest.mockResolvedValue(ok({ ...request, addons: [agreed] }));
+    const sold = { status: 'inactive' as const, unitPriceSen: 99900 };
+    listAddons.mockResolvedValue(
+      ok([
+        dessertOption('o1', '50 servings', sold),
+        dessertOption('o2', '200 servings'),
+        printedQr,
+      ]),
+    );
+    bookings.correctAddons.mockResolvedValue(ok(undefined));
+    const page = await open('/admin/bookings/r1');
+    await page.click('Correct add-ons');
+    const radios = page
+      .view()
+      .querySelectorAll<HTMLInputElement>('app-addon-choice [type="radio"]');
+    expect([...radios].map((radio) => radio.checked)).toEqual([false, true, false]);
+    await page.fill('quantity-a1', '3');
+    await page.click('Save add-ons');
+    expect(bookings.correctAddons.mock.calls[0][1]).toEqual([
+      agreed,
+      expect.objectContaining({ addonId: 'a1', quantity: 3 }),
+    ]);
+  });
+
+  it('shows an add-on that became an option later as it was agreed', async () => {
+    // It was booked on its own, with a quantity. Now it belongs to a service.
+    listAddons.mockResolvedValue(
+      ok([dessertOption('a1', 'Renamed'), dessertOption('o2', '200 servings')]),
+    );
+    bookings.correctAddons.mockResolvedValue(ok(undefined));
+    const page = await open('/admin/bookings/r1');
+    await page.click('Correct add-ons');
+    const quantity = page.view().querySelector<HTMLInputElement>('[name="quantity-a1"]')!;
+    expect(quantity.closest('label')!.querySelector('b')!.textContent).toBe('Printed QR code');
+    await page.fill('quantity-a1', '10');
+    await page.click('Save add-ons');
+    expect(bookings.correctAddons.mock.calls[0][1]).toEqual([
+      { ...request.addons[0], quantity: 10, totalSen: 2000 },
+    ]);
+  });
+
+  it('explains that a booking has one option of each service', async () => {
+    bookings.correctAddons.mockResolvedValue({ ok: false, error: 'option-conflict' });
+    const page = await open('/admin/bookings/r1');
+    await page.click('Correct add-ons');
+    await page.fill('quantity-a1', '3');
+    await page.click('Save add-ons');
+    expect(page.text()).toContain('Choose one option of each service.');
   });
 
   it('links the customer’s number to WhatsApp, when there is one', async () => {

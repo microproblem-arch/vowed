@@ -144,6 +144,7 @@ const KIND_BY_CODE: Record<string, OwnBookingErrorKind> = {
   PACKAGE_UNAVAILABLE: 'offer-changed',
   ADDON_UNAVAILABLE: 'offer-changed',
   ADDON_QUANTITY_EXCEEDED: 'offer-changed',
+  ADDON_OPTION_CONFLICT: 'offer-changed',
   PRICE_CHANGED: 'offer-changed',
 };
 

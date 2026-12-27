@@ -109,6 +109,18 @@ export const adminRoutes: Routes = [
           import('../addons/addon-edit.component').then((m) => m.AddonEditComponent),
       },
       {
+        path: 'addons/groups/new',
+        title: 'Create service',
+        loadComponent: () =>
+          import('../addons/addon-group-edit.component').then((m) => m.AddonGroupEditComponent),
+      },
+      {
+        path: 'addons/groups/:groupId',
+        title: 'Edit service',
+        loadComponent: () =>
+          import('../addons/addon-group-edit.component').then((m) => m.AddonGroupEditComponent),
+      },
+      {
         path: 'addons/:addonId',
         title: 'Edit add-on',
         loadComponent: () =>

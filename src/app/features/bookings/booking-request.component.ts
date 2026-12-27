@@ -664,6 +664,16 @@ function addonOptionsFor(request: BookingRequest, addons: Addon[]): AddonOption[
       return addon.status === 'active' ? [addon] : [];
     }
     const { name, unitPriceSen, quantity } = agreed;
-    return [{ ...addon, name, unitPriceSen, maxQuantity: Math.max(addon.maxQuantity, quantity) }];
+    return [
+      {
+        ...addon,
+        name,
+        lineName: name,
+        unitPriceSen,
+        maxQuantity: Math.max(addon.maxQuantity, quantity),
+        // It may have joined or left a service since. The booking keeps what it was.
+        group: agreed.groupId === addon.group?.id ? addon.group : null,
+      },
+    ];
   });
 }

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { LanguageService } from '../../core/i18n/language.service';
+import type { AddonOption } from '../addons/addon.service';
 import type { PublicPackage } from '../packages/package.service';
 import { OwnBookingService } from '../payments/own-booking.service';
 import { PublicOffersComponent } from './public-offers.component';
@@ -24,6 +25,16 @@ const signature: PublicPackage = {
   status: 'active',
 };
 const ok = <T>(value: T) => ({ ok: true as const, value });
+const addon = (id: string, name: string, changes: Partial<AddonOption> = {}): AddonOption => ({
+  id,
+  name,
+  description: '',
+  unitPriceSen: 30000,
+  maxQuantity: 1,
+  group: null,
+  lineName: name,
+  ...changes,
+});
 
 describe('PublicOffersComponent', () => {
   const service = {
@@ -36,8 +47,8 @@ describe('PublicOffersComponent', () => {
     service.listPackages.mockReset().mockResolvedValue(ok([signature]));
     service.listAddons.mockReset().mockResolvedValue(
       ok([
-        { id: 'a1', name: 'Printed QR', description: 'A card', unitPriceSen: 200, maxQuantity: 50 },
-        { id: 'a2', name: 'Booth', description: '', unitPriceSen: 45000, maxQuantity: 1 },
+        addon('a1', 'Printed QR', { description: 'A card', unitPriceSen: 200, maxQuantity: 50 }),
+        addon('a2', 'Booth', { unitPriceSen: 45000 }),
       ]),
     );
     TestBed.configureTestingModule({

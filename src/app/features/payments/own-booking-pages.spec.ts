@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
+import type { AddonOption } from '../addons/addon.service';
 import { SettingsService } from '../settings/settings.service';
 import { OwnBookingsComponent } from './own-bookings.component';
 import { OwnBookingService, type OwnBooking } from './own-booking.service';
@@ -17,9 +18,25 @@ const booking: OwnBooking = {
   packageName: 'Signature',
   priceSen: 7900,
   addons: [
-    { addonId: 'a1', name: 'Printed QR code', unitPriceSen: 200, quantity: 20, totalSen: 4000 },
+    {
+      addonId: 'a1',
+      groupId: null,
+      name: 'Printed QR code',
+      unitPriceSen: 200,
+      quantity: 20,
+      totalSen: 4000,
+    },
   ],
   totalSen: 11900,
+};
+const printedQr: AddonOption = {
+  id: 'a1',
+  name: 'Printed QR code',
+  description: '',
+  unitPriceSen: 200,
+  maxQuantity: 50,
+  group: null,
+  lineName: 'Printed QR code',
 };
 const ok = <T>(value: T) => ({ ok: true as const, value });
 
@@ -38,11 +55,7 @@ describe('Customer booking pages', () => {
     Object.values(payments).forEach((method) => method.mockReset());
     getWhatsappNumber.mockReset().mockResolvedValue(ok('60100000000'));
     payments.listBookings.mockResolvedValue(ok([booking]));
-    payments.listAddons.mockResolvedValue(
-      ok([
-        { id: 'a1', name: 'Printed QR code', description: '', unitPriceSen: 200, maxQuantity: 50 },
-      ]),
-    );
+    payments.listAddons.mockResolvedValue(ok([printedQr]));
     payments.listPackages.mockResolvedValue(
       ok([
         {
@@ -249,11 +262,7 @@ describe('Customer booking pages', () => {
   it('shows the new prices when the offer changed, and keeps what was typed', async () => {
     payments.send.mockResolvedValue({ ok: false, error: 'offer-changed' });
     const page = await fillBooking();
-    payments.listAddons.mockResolvedValue(
-      ok([
-        { id: 'a1', name: 'Printed QR code', description: '', unitPriceSen: 300, maxQuantity: 50 },
-      ]),
-    );
+    payments.listAddons.mockResolvedValue(ok([{ ...printedQr, unitPriceSen: 300 }]));
     await page.click('Send booking');
     expect(page.text()).toContain('Check your choices and the new total');
     expect(page.view().querySelector('app-booking-total .total')?.textContent).toContain('RM 139');

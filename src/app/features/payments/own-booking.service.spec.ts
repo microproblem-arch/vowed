@@ -33,7 +33,16 @@ describe('OwnBookingService', () => {
     expectedAttendance: 300,
     contactPhone: '60123456789',
     packageId: 'p1',
-    addons: [{ addonId: 'a1', name: 'Printed QR', unitPriceSen: 200, quantity: 5, totalSen: 1000 }],
+    addons: [
+      {
+        addonId: 'a1',
+        groupId: null,
+        name: 'Printed QR',
+        unitPriceSen: 200,
+        quantity: 5,
+        totalSen: 1000,
+      },
+    ],
     totalSen: 8900,
   };
 
@@ -55,6 +64,20 @@ describe('OwnBookingService', () => {
     expect(result.ok && result.value).toMatchObject([{ id: 'r1', reference: 'VWD-2026-000123' }]);
   });
 
+  it('names the options of a service with the service', async () => {
+    const row = { id: 'a1', description: '', unit_price_sen: 200, max_quantity: 1 };
+    const none = { group_id: null, group_name: null, group_description: null };
+    respond(200, [
+      { ...row, name: '50 servings', group_id: 'g1', group_name: 'Booth', group_description: 'X' },
+      { ...row, name: 'Sign', ...none },
+    ]);
+    const result = await service.listAddons();
+    expect(result.ok && result.value).toMatchObject([
+      { group: { id: 'g1', name: 'Booth', description: 'X' }, lineName: 'Booth: 50 servings' },
+      { group: null, lineName: 'Sign' },
+    ]);
+  });
+
   it('returns the ID of the saved booking', async () => {
     respond(200, 'r1');
     expect(await service.send(booking)).toEqual({ ok: true, value: 'r1' });
@@ -66,6 +89,7 @@ describe('OwnBookingService', () => {
     [400, { code: '23514' }, 'invalid-input'],
     [409, { code: 'PT409', details: 'PRICE_CHANGED' }, 'offer-changed'],
     [409, { code: 'PT409', details: 'ADDON_UNAVAILABLE' }, 'offer-changed'],
+    [409, { code: 'PT409', details: 'ADDON_OPTION_CONFLICT' }, 'offer-changed'],
     [409, { code: 'PT409', details: 'CUSTOMER_DEACTIVATED' }, 'deactivated'],
   ])('maps a refused booking with HTTP %s and %j to %s', async (status, body, error) => {
     respond(status, body);

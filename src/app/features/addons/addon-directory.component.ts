@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { formatRm } from '../../core/models/booking.model';
@@ -5,33 +6,47 @@ import { IconComponent } from '../../shared/ui/icon.component';
 import { StatusChipComponent } from '../../shared/ui/status-chip.component';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
 import { ADDON_ERROR_MESSAGES } from './addon-feedback';
-import { AddonService, type Addon, type AddonErrorKind } from './addon.service';
+import {
+  AddonService,
+  type Addon,
+  type AddonErrorKind,
+  type AddonGroup,
+  type AddonResult,
+} from './addon.service';
+
+interface Service extends AddonGroup {
+  options: Addon[];
+}
 
 type DirectoryState =
   | { status: 'loading' }
-  | { status: 'loaded'; addons: Addon[] }
+  | { status: 'loaded'; services: Service[]; singles: Addon[] }
   | { status: 'error'; error: AddonErrorKind };
 
 @Component({
   selector: 'app-addon-directory',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IconComponent, RouterLink, StatusChipComponent],
+  imports: [IconComponent, NgTemplateOutlet, RouterLink, StatusChipComponent],
   template: `
     <div class="head">
       <div>
         <div class="crumbs">Admin / Add-ons</div>
         <h1>Add-ons</h1>
       </div>
-      <a routerLink="new" class="vw-btn vw-btn--primary">
-        <app-icon name="plus" [size]="18" />Create add-on
-      </a>
+      <div class="actions">
+        <a routerLink="groups/new" class="vw-btn vw-btn--line">Create service</a>
+        <a routerLink="new" class="vw-btn vw-btn--primary">
+          <app-icon name="plus" [size]="18" />Create add-on
+        </a>
+      </div>
     </div>
     <div class="vw-card info">
       <app-icon name="info" [size]="20" />
       <span>
         <b>Customers can add these to a booking.</b> Vowed does not track stock or schedules, so
         check that they are available before you approve a booking. Changes here never affect
-        bookings that were already made.
+        bookings that were already made. For a <b>service with options</b>, such as a booth with 50,
+        100 or 200 servings, create the service first and then an add-on for each option.
       </span>
     </div>
     @if (savedName) {
@@ -70,9 +85,47 @@ type DirectoryState =
               </tr>
             </thead>
             <tbody>
-              @for (item of current.addons; track item.id) {
-                <tr>
+              @for (service of current.services; track service.id) {
+                <tr class="service">
+                  <td colspan="4">
+                    <b>{{ service.name }}</b> <span class="vw-hint">· customers choose one</span>
+                    <div class="vw-hint">{{ service.description }}</div>
+                  </td>
                   <td>
+                    <a
+                      [routerLink]="['groups', service.id]"
+                      [attr.aria-label]="'Edit service ' + service.name"
+                      >Edit</a
+                    >
+                  </td>
+                </tr>
+                @for (item of service.options; track item.id) {
+                  <ng-container
+                    [ngTemplateOutlet]="row"
+                    [ngTemplateOutletContext]="{ $implicit: item }"
+                  />
+                } @empty {
+                  <tr>
+                    <td colspan="5" class="muted">
+                      No options yet, so customers do not see this service.
+                    </td>
+                  </tr>
+                }
+              }
+              @for (item of current.singles; track item.id) {
+                <ng-container
+                  [ngTemplateOutlet]="row"
+                  [ngTemplateOutletContext]="{ $implicit: item }"
+                />
+              }
+              @if (current.services.length + current.singles.length === 0) {
+                <tr>
+                  <td colspan="5" class="muted">No add-ons yet.</td>
+                </tr>
+              }
+              <ng-template #row let-item>
+                <tr>
+                  <td [class.option]="item.group">
                     <b>{{ item.name }}</b>
                     <div class="vw-hint">{{ item.description }}</div>
                   </td>
@@ -83,18 +136,17 @@ type DirectoryState =
                     <a [routerLink]="item.id" [attr.aria-label]="'Edit ' + item.name">Edit</a>
                   </td>
                 </tr>
-              } @empty {
-                <tr>
-                  <td colspan="5" class="muted">No add-ons yet.</td>
-                </tr>
-              }
+              </ng-template>
             </tbody>
           </table>
         </div>
       </div>
     }
   `,
-  styles: [ADMIN_PAGE_STYLES, 'table { min-width: 640px; } p { margin: 0; }'],
+  styles: [
+    ADMIN_PAGE_STYLES,
+    'table { min-width: 640px; } p { margin: 0; } .option { padding-left: 32px; }',
+  ],
 })
 export class AddonDirectoryComponent {
   private readonly addons = inject(AddonService);
@@ -112,11 +164,30 @@ export class AddonDirectoryComponent {
 
   protected async load(): Promise<void> {
     this.state.set({ status: 'loading' });
-    const result = await this.addons.listAddons();
-    this.state.set(
-      result.ok
-        ? { status: 'loaded', addons: result.value }
-        : { status: 'error', error: result.error },
-    );
+    const [groups, addons] = await Promise.all([
+      this.addons.listGroups(),
+      this.addons.listAddons(),
+    ]);
+    this.state.set(toDirectory(groups, addons));
   }
+}
+
+function toDirectory(
+  groups: AddonResult<AddonGroup[]>,
+  addons: AddonResult<Addon[]>,
+): DirectoryState {
+  if (!groups.ok) {
+    return { status: 'error', error: groups.error };
+  }
+  if (!addons.ok) {
+    return { status: 'error', error: addons.error };
+  }
+  return {
+    status: 'loaded',
+    services: groups.value.map((group) => ({
+      ...group,
+      options: addons.value.filter((addon) => addon.group?.id === group.id),
+    })),
+    singles: addons.value.filter((addon) => !addon.group),
+  };
 }

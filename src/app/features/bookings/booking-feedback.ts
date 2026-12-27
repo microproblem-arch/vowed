@@ -17,6 +17,7 @@ export const BOOKING_ERROR_MESSAGES: Record<BookingErrorKind, string> = {
   'addon-unavailable': 'An add-on is no longer sold. Check the add-ons, then save again.',
   'quantity-exceeded':
     'The largest quantity of an add-on has changed. Check the add-ons, then save again.',
+  'option-conflict': 'Choose one option of each service.',
   'amount-mismatch':
     'The amount must equal the booking total, and the total may have changed. Reload the page to check it.',
   'not-open':
