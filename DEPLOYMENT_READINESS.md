@@ -69,6 +69,20 @@ Two migrations, `20261227110000_booking_references.sql` and `20261227120000_rest
 
 **To go back, deploy the previous website and keep the database.** Never drop the two columns, because adding them again gives bookings other references than customers were told. Correct database problems with a new migration. The rollback script of Stage 1 no longer fits a database with this migration.
 
+## Packages and service options release (planned)
+
+**Not approved for release yet.** Three migrations, `20261227130000` to `20261227150000`, and the website. No function or Auth change.
+
+1. Save a backup, and record the bookings, purchases and events to compare afterwards.
+2. Apply the migrations. Compare: totals, references, statuses and events stay the same. Approved bookings stay payable.
+3. Deploy the website from the same commit **at once**. Until then, the previous website works, but it cannot approve or confirm the payment of a booking whose package or add-ons are corrected after step 2. It has no confirmation for that, and shows "No answer was received". Nothing is recorded wrongly.
+4. **Create services with options only after the new website is live.** The previous website lists options without their service, and lets a customer choose two of them, which the database refuses.
+5. Do [P1 to P10](ACCEPTANCE_CHECKLIST.md#packages-and-service-options) by hand.
+
+**To go back,** set all options to inactive and deploy the previous website. Keep the database, and correct problems with a new migration. Corrected bookings wait until the new website is back.
+
+Rehearsed locally on 27 December: the previous website created a package and an add-on, sent, approved and paid a booking, and upgraded an event against the migrated database. On a restored copy of the backup, bookings from before the migrations were paid at their agreed totals after prices had changed.
+
 ## Stage 1 release on staging (27 December 2026)
 
 **Released from commit `d471be3`. The website was updated from `25041c8` and then `8370b8c`. The core workflow is accepted.** The [remaining steps](ACCEPTANCE_CHECKLIST.md#still-to-verify) are required before production.

@@ -15,7 +15,7 @@ Status labels used below:
 
 Snapshot from 27 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
 
-**Branch:** `vowed-booking-references`, created from `vowed-manual-booking`. It adds [booking references](#booking-references). Staging runs the website and database of commit `f6f78ff`, on `staging`. Later commits on this branch only update documents. Later commits on `vowed-manual-booking` only update documents. The release holds items 1 to 5 of [Stage 1](#development-roadmap), and the publishing switch, password rules and payment rule. **[Released to staging](DEPLOYMENT_READINESS.md#stage-1-release-on-staging-27-december-2026) on 27 December.** Nothing is merged into `dev` or `main`.
+**Branch:** `vowed-packages-and-options`, local only, created from `vowed-booking-references`. It adds [part 2](#packages-and-options). The branch below it was created from `vowed-manual-booking`. It adds [booking references](#booking-references). Staging runs the website and database of commit `f6f78ff`, on `staging`. Later commits on this branch only update documents. Later commits on `vowed-manual-booking` only update documents. The release holds items 1 to 5 of [Stage 1](#development-roadmap), and the publishing switch, password rules and payment rule. **[Released to staging](DEPLOYMENT_READINESS.md#stage-1-release-on-staging-27-december-2026) on 27 December.** Nothing is merged into `dev` or `main`.
 
 **The core Stage 1 workflow is accepted, on 27 December 2026,** from the project owner's manual test on staging:
 
@@ -29,7 +29,9 @@ Snapshot from 27 December 2026. Check it against `git status`, `git log` and `np
 
 On 27 December 2026, 472 frontend tests and 121 database and function tests passed, and all three builds. In Edge, the previous website and the new one both sent, approved and paid a booking against the migrated local database.
 
-**Next steps of the new customer journey:** this is part 1 of the [approved direction](docs/superpowers/specs/2026-12-27-customer-onboarding-design.md). Parts 2 to 6 are not built. The [plan for part 2](docs/superpowers/plans/2026-12-27-packages-and-service-options.md), printed invitations and service options, waits for review. After it come registration, the new booking pages, booking emails, and Stage 2 readiness. Each needs its own approval.
+<a id="packages-and-options"></a>**Part 2, printed invitations and service options, is built locally and awaits acceptance.** It is not on staging. Packages include a number of printed invitations. Add-ons can be options of a service, and a booking has at most one option of each. When an Admin changes the package or add-ons of a booking, they must confirm that the customer knows before the next approval or payment. When the total changes, the approval also ends. Customers see the storage limit in the package comparison and in their booking. The rules are in the [packages](supabase/README.md#packages) and [bookings](supabase/README.md#bookings-and-events) sections. Migrations `20261227130000` to `20261227150000` are applied locally only. On 27 December 2026, all 531 frontend tests and 142 database and function tests passed, all builds, and in Edge 43 checks of the new website and 7 of the previous website against the migrated database.
+
+**Next steps of the new customer journey:** parts 1 and 2 of the [approved direction](docs/superpowers/specs/2026-12-27-customer-onboarding-design.md) are built. Parts 3 to 6 are not: registration, the new booking pages, booking emails, and Stage 2 readiness. Each needs its own approval. Registration also needs its own security review.
 
 **Not verified by hand yet:** Android, refusing the payment of a cancelled event in the app, WhatsApp links on staging, add-ons, and the other steps in [still to verify](ACCEPTANCE_CHECKLIST.md#still-to-verify). They are required before production. The checkpoint is the tag `stage-1-core-accepted`, also on GitHub.
 
@@ -137,6 +139,7 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 - **Unsent photos are lost when the page is closed or reloaded.** The browser asks for confirmation first, although iPhones may not show it. Photos that were sent are safe.
 - **The decorative frame of a photo style is not saved,** only its colours. Decide whether guests expect the frame in the photo.
 - **There is no Admin overview or storage monitoring yet.** The sample pages are hidden. An Admin sees the storage allocation of one event on its page, not how much is used.
+- **The Admin customer list scrolls sideways on phones,** by about 30 pixels.
 - **Release `mst_profile` as one change.** The migration, the Angular app and the `create-customer` function must go out together, or sign-in fails.
 - **Deploy the `guest-media` function with the media migration and the app.** Guest pages need all three.
 - **Customer and media tests need the function server running.** Run `npx supabase functions serve` and wait until a `POST` to `create-customer` returns `401`. Starting it restarts the local gateway, which can fail tests that are already running.
@@ -158,7 +161,7 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 - Basic packages support photos only. Higher packages can include short videos.
 - Videos are limited to 30 seconds by the application. The server does not check duration in the MVP, but it does enforce file size.
 - Photos have the same quality in every package. The browser converts them to JPEG before uploading.
-- There is no fixed limit on photos, videos or guests. Guest capacity is guidance only. Uploads are subject to fair use and the event's storage allocation, which an Admin can increase.
+- There is no fixed limit on photos, videos or guests. Guest capacity is guidance only. All photos of an event share its storage limit, which customers see before they book and an Admin can increase.
 - Guests can contribute from publishing until the upload period ends. Couples can switch uploads off. The couple keeps the album until retention ends.
 - Guests give only a name of their choice, with no account or verification. Names may repeat, and fake or duplicate guests are accepted in the MVP.
 - The couple browses the album guest by guest. Each guest sees only their own photos.
@@ -166,7 +169,7 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 - A booking must match the package on its request. Every booking needs its own payment. See [cancellations and refunds](#cancellations-and-refunds).
 - Changing a package never changes an event that was already sold.
 - **Every package includes the QR code and album downloads.** The QR code is the main way to share an event. Each environment uses its own fixed address in it.
-- **Add-ons** are optional services with a price and a maximum quantity. A booking keeps the prices that were agreed. An Admin checks availability by hand.
+- **Add-ons** are optional services with a price and a maximum quantity. A booking keeps the prices that were agreed. An Admin checks availability by hand. A service with options, such as 50, 100 or 200 servings, allows one option in a booking.
 - **Payment is always in full** and equals the booking total. Deposits, part payments and differences are deferred.
 - Do not advertise a feature that is not built.
 - Paid upgrades are allowed, including after publishing. An Admin applies one after confirming the payment. An upgrade can add storage, features or time, and never reduces what the couple has. Every upgrade is recorded and earlier purchases stay unchanged.
@@ -279,7 +282,7 @@ No numerical performance SLA, availability SLA or package retention period has b
 
 - Minimise infrastructure and paid services.
 - Monitor storage and bandwidth.
-- Enforce file sizes and each event's storage allocation. Describe unlimited uploads as subject to fair use.
+- Enforce file sizes and each event's storage allocation. Tell customers the storage limit, and never describe uploads as unlimited.
 
 ## Client design direction
 
@@ -346,7 +349,8 @@ Do not build these without explicit scope approval:
 - The production domain, email service and sender address, and who approves the privacy notice.
 - The client's refund policy: who gets money back, how much, and how it is recorded outside Vowed. The [rules in Vowed](#cancellations-and-refunds) are decided.
 - When the first couple wants to send invitations or print QR codes. This is the deadline for Stage 2.
-- Storage allocation for each package.
+- Storage limit and number of printed invitations for each package.
+- The services and their options, the price of an extra printed card, and its maximum quantity.
 - Upload and retention periods for each package.
 - Shared guest gallery visibility.
 - Which packages include short videos once they are built. None can until then.
@@ -386,7 +390,7 @@ Do not build these without explicit scope approval:
 
 Done when a customer that an Admin created books with add-ons in production, an Admin confirms the payment, and the draft event appears.
 
-**Upcoming enhancement, separate from the stages and not approved for building yet:** packages with physical invitations, and a redesigned way to choose add-ons in a booking.
+**Enhancement, separate from the stages:** packages with printed invitations, and services with options. [Built locally](#packages-and-options).
 
 **Stage 2: host real weddings.** Its deadline is the day the first couple wants to send invitations or print QR codes.
 

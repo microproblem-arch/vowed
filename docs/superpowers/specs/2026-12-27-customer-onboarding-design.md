@@ -82,7 +82,8 @@ Only the search and the displayed reference are new, and one rule for changed to
 1. The booking goes back to `submitted`, so its payment cannot be confirmed.
 2. The Admin page and the customer's booking show the approved total next to the new one. The approved total is already in the history.
 3. The WhatsApp link contains the revised total.
-4. Approving again needs the confirmation "I told the customer about the new total". `approve_booking_request` refuses without it (`TOTAL_CHANGE_NOT_CONFIRMED`) and records it with the Admin's name.
+4. Approving again needs the confirmation "I told the customer about the new total". `approve_booking_request` refuses without it (`CUSTOMER_NOT_INFORMED`) and records it with the Admin's name.
+5. The confirmation is also needed when the package or add-ons change but the total stays the same. That booking stays approved, and `confirm_booking_payment` asks for the confirmation. The column `customer_update_needed` remembers it.
 
 Corrections that keep the total, such as the venue, keep the approval. Vowed cannot prove that a WhatsApp message was read, so the record shows who confirmed it. `create_booking_request` stays for customers who book by phone.
 

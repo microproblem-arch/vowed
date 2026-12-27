@@ -64,6 +64,7 @@ erDiagram
     trn_booking_request |o--o| mst_event : becomes
     trn_booking_request ||--o{ trn_booking_addon : "ordered with"
     cfg_addon ||--o{ trn_booking_addon : "agreed as"
+    cfg_addon_group |o--o{ cfg_addon : "has options"
     mst_event ||--|{ trn_event_purchase : "paid by"
     mst_event ||--|| cfg_event_storage : "limited by"
     mst_event ||--o{ mst_guest : "joined by"
@@ -107,6 +108,7 @@ erDiagram
 | `trn_event_purchase`   | Each payment for an event                                                              | Admin                                         |
 | `trn_payment`          | History only: attempts to pay with the former test bank                                | Couple, Admin                                 |
 | `cfg_addon`            | Optional products and services                                                         | Admin, directly. Public fields via a function |
+| `cfg_addon_group`      | A service whose add-ons are options                                                    | Admin, directly                               |
 | `trn_booking_addon`    | The add-ons of one booking, with the agreed name and price                             | Through functions                             |
 | `cfg_business_setting` | One row: the business WhatsApp number, and whether couples can publish                 | Admin. Each value via a function              |
 | `cfg_payment_provider` | History only: the former test bank                                                     | Server only                                   |
@@ -145,6 +147,9 @@ erDiagram
 | `trn_event_purchase`: `is_simulated`                                                                | Paid with the former test bank, so it is not revenue                                            |
 | `trn_booking_addon`: `addon_name`, `unit_price_sen`                                                 | Copied when agreed, so add-on edits cannot change a booking                                     |
 | `trn_booking_addon`: `total_sen`                                                                    | Calculated, so it always matches price and quantity                                             |
+| `trn_booking_addon`: `group_id`                                                                     | The service when the option was agreed. Unique per booking, so there is one option of each      |
+| `trn_booking_request`: `approved_total_sen`                                                         | The total that was approved last. The current total is always calculated                        |
+| `trn_booking_request`: `customer_update_needed`                                                     | The package or add-ons changed, and no Admin has confirmed that the customer knows              |
 | `trn_booking_request`: `contact_phone`                                                              | Payment instructions go there. Digits only, so a WhatsApp link works                            |
 | `trn_booking_request`: `booking_number`, `reference`                                                | For people to name a booking. Links and functions use `id`                                      |
 | `mst_event`: `replaces_event_id`                                                                    | History only. Linked a rebooking to a cancelled event before payments could no longer be reused |
@@ -188,6 +193,9 @@ Promotional prices and badges could also be left out of the first release. They 
 | A booking keeps the agreed add-on names and prices                                                      | `trn_booking_addon`, `set_booking_addons`                | Enforced            |
 | Add-ons are active and within their maximum quantity when chosen. An agreed quantity can always go down | `set_booking_addons`                                     | Enforced            |
 | An Admin approves and confirms only the version of a booking that they read                             | `booking_version`                                        | Enforced            |
+| A booking has at most one option of each service, with a quantity of 1                                  | Unique and check constraints on `trn_booking_addon`      | Enforced            |
+| A changed total ends the approval                                                                       | `mark_booking_changed`                                   | Enforced            |
+| After a changed package or add-on, approval and payment need the confirmation that the customer knows   | `approve_booking_request`, `confirm_booking_payment`     | Enforced            |
 | Nobody agrees to a price that changed unseen                                                            | `record_booking_request`                                 | Enforced            |
 | Every package includes the QR code and downloads                                                        | Constraint                                               | Enforced            |
 | Correcting a payment reference or date needs a reason                                                   | `correct_payment`, constraint                            | Enforced            |
@@ -220,7 +228,7 @@ Promotional prices and badges could also be left out of the first release. They 
 | Media, guests and wishes are deleted 7 days after retention ends, also for cancelled events             | Daily job                                                | Drafted             |
 
 - **Event states:** `draft` → `published` → `completed`. An Admin can cancel a draft or published event, which is final. Publishing cannot be undone. Nothing sets `completed` until the cleanup job exists.
-- **Booking requests:** `submitted` becomes `approved`, and `approved` becomes `booked`. Both can become `declined`, `cancelled` or `withdrawn`.
+- **Booking requests:** `submitted` becomes `approved`, and `approved` becomes `booked`, or `submitted` again when its total changes. Both can become `declined`, `cancelled` or `withdrawn`.
 - **Online payments:** `started` or `pending` becomes `succeeded`, `failed`, `cancelled` or `review`, and `review` becomes `resolved`. Attempts have their own table because `trn_event_purchase` holds only confirmed payments.
 - **The event date** is changed only by an Admin, with a reason, because both periods count from it. A published event keeps its end dates when it moves earlier, unless the Admin explicitly allows shorter ones.
 
@@ -329,7 +337,7 @@ All events share one Supabase Storage. An event's allocation is a limit that the
 - Usage is the total of every media row, including thumbnails, space reserved in the last 3 hours, and files waiting for deletion.
 - Files of an abandoned or rejected upload stay in Storage until the cleanup job exists. Guests and couples cannot open them.
 - The ceiling always applies, and an Admin can raise it at any time. Guests see only "album is full".
-- **"Unlimited photos" therefore needs the words "subject to fair use".** Anyone with the link can upload, so without a ceiling one person could run up the bill.
+- **Customers therefore see the storage limit, and nothing is called unlimited.** Anyone with the link can upload, so without a ceiling one person could run up the bill.
 - Before selling it, add an alert to the Admin at 80%. Nobody watches a dashboard during a wedding.
 
 Cost beyond the Supabase Pro plan's included 100 GB of [storage](https://supabase.com/docs/guides/storage/pricing) and 250 GB of [downloads](https://supabase.com/docs/guides/platform/manage-your-usage/egress), checked in December 2026:
@@ -380,7 +388,7 @@ Errors use an HTTP status and a stable code in `details`. Admin functions call t
 | Caller                      | Function                                                                                                                                                                                                                                                                                                                                                                                                                                | State    |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
 | Admin                       | `list_customers`, `get_customer`, `update_customer`, `start_invitation_resend`, `set_customer_active`, `delete_customer`                                                                                                                                                                                                                                                                                                                | Done     |
-| Public                      | `list_public_packages`: no storage fields. `list_public_addons`, `get_whatsapp_number`                                                                                                                                                                                                                                                                                                                                                  | Done     |
+| Public                      | `list_public_packages`: with the storage limit and printed invitations. `list_public_addons`, `get_whatsapp_number`                                                                                                                                                                                                                                                                                                                     | Done     |
 | Admin                       | `create_booking_request`, `approve_booking_request`, `correct_booking_addons`, `correct_payment`, `list_booking_requests`, `get_booking_request`, `correct_booking_request`, `cancel_booking_request`, `confirm_booking_payment`, `list_events`, `get_event`, `list_event_history`, `correct_event_details`, `upgrade_event`, `extend_event`, `update_event_date`, `cancel_event`, `correct_request_package`, `decline_booking_request` | Done     |
 | Admin                       | `get_event_storage_report`: comes with media. Reopening an event during the 7-day grace period comes with cleanup                                                                                                                                                                                                                                                                                                                       | To build |
 | Couple                      | `publish_event`: rejected after the upload period and while publishing is paused. `is_publishing_enabled`, `submit_booking_request`, `withdraw_booking_request`, `list_own_bookings`                                                                                                                                                                                                                                                    | Done     |
