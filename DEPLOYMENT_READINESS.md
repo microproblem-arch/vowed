@@ -1,6 +1,6 @@
 # Vowed staging deployment
 
-**27 December 2026. Status: Stage 1 is released to `vowed-staging`, and its core workflow is accepted,** at https://vowed-staging.pages.dev. The domain `vowed.duadara.com` still shows the demo.
+**27 December 2026. Status: Stage 1 and booking references are released to `vowed-staging`, and both are accepted,** at https://vowed-staging.pages.dev. The domain `vowed.duadara.com` still shows the demo.
 
 ## What is live today
 
@@ -35,18 +35,18 @@ In the new project, turn off preview deployments for other branches. A Pages pro
 
 ## Booking references release (27 December 2026)
 
-**Released to `vowed-staging`** from commit `f6f78ff`, both the database and the website. The manual steps R1 to R8 are open.
+**Released to `vowed-staging`** from commit `f6f78ff`, both the database and the website. **Accepted on the same day:** the project owner did R1 to R8 by hand, and all passed.
 
-| Check on staging                                                                                    | Result                    |
-| --------------------------------------------------------------------------------------------------- | ------------------------- |
-| Backup of structure and data, outside the repository, before the migrations                         | Done                      |
-| The 3 bookings got `VWD-2026-000001` to `VWD-2026-000003`, in the order they were created           | Passed                    |
-| Bookings, add-ons, purchases, events, profiles, packages, media and history are identical to before | Passed                    |
-| Events without a booking                                                                            | None                      |
-| Only the database owner can use the number sequence                                                 | Passed                    |
-| Visitors cannot search bookings or read references                                                  | Passed                    |
-| The homepage and login open, and the portals ask for a login                                        | Passed                    |
-| Anything that needs a login                                                                         | **Not tested on staging** |
+| Check on staging                                                                                    | Result          |
+| --------------------------------------------------------------------------------------------------- | --------------- |
+| Backup of structure and data, outside the repository, before the migrations                         | Done            |
+| The 3 bookings got `VWD-2026-000001` to `VWD-2026-000003`, in the order they were created           | Passed          |
+| Bookings, add-ons, purchases, events, profiles, packages, media and history are identical to before | Passed          |
+| Events without a booking                                                                            | None            |
+| Only the database owner can use the number sequence                                                 | Passed          |
+| Visitors cannot search bookings or read references                                                  | Passed          |
+| The homepage and login open, and the portals ask for a login                                        | Passed          |
+| Everything that needs a login: [R1 to R8](ACCEPTANCE_CHECKLIST.md#booking-references)               | Passed, by hand |
 
 Two migrations, `20261227110000_booking_references.sql` and `20261227120000_restrict_booking_number_sequence.sql`, and the website. No function or Auth change.
 

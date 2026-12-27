@@ -129,18 +129,18 @@ Payment reuse passed on staging in a database test that was undone afterwards. I
 
 ## Booking references
 
-On staging since 27 December 2026, so these can be done now.
+**Accepted on 27 December 2026.** The project owner did all steps by hand on staging, release `f6f78ff`, and all passed.
 
 | #   | Do this                                                                                                 | Expected                                                                       | Result |
 | --- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------ |
-| R1  | Open a booking from before the release, as the Admin and as the customer                                | Both show the same reference                                                   |        |
-| R2  | Send a new booking as the customer                                                                      | Its reference appears at once                                                  |        |
-| R3  | Press **Continue on WhatsApp** on a real phone                                                          | The message contains the reference. Nothing is sent by itself                  |        |
-| R4  | Send another booking without opening WhatsApp                                                           | The Admin still finds it on **Bookings**                                       |        |
-| R5  | Search as the Admin with the whole reference, in lower case, with spaces, and with only the last digits | The booking is found, also when it is cancelled or paid                        |        |
-| R6  | Enter the booking reference as the payment reference                                                    | Refused with an explanation. The form keeps its values                         |        |
-| R7  | Confirm the payment with the bank's reference                                                           | The event shows the booking reference. Its purchase shows the bank's reference |        |
-| R8  | Look at the pages on a small phone, and use them with only a keyboard                                   | Everything is readable and can be reached                                      |        |
+| R1  | Open a booking from before the release, as the Admin and as the customer                                | Both show the same reference                                                   | Pass   |
+| R2  | Send a new booking as the customer                                                                      | Its reference appears at once                                                  | Pass   |
+| R3  | Press **Continue on WhatsApp** on a real phone                                                          | The message contains the reference. Nothing is sent by itself                  | Pass   |
+| R4  | Send another booking without opening WhatsApp                                                           | The Admin still finds it on **Bookings**                                       | Pass   |
+| R5  | Search as the Admin with the whole reference, in lower case, with spaces, and with only the last digits | The booking is found, also when it is cancelled or paid                        | Pass   |
+| R6  | Enter the booking reference as the payment reference                                                    | Refused with an explanation. The form keeps its values                         | Pass   |
+| R7  | Confirm the payment with the bank's reference                                                           | The event shows the booking reference. Its purchase shows the bank's reference | Pass   |
+| R8  | Look at the pages on a small phone, and use them with only a keyboard                                   | Everything is readable and can be reached                                      | Pass   |
 
 ## After the test
 
