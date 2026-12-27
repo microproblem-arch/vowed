@@ -61,6 +61,8 @@ export const ADMIN_PAGE_STYLES = `
   }
 
   .scroll {
+    /* Keeps text for screen readers inside the box. Otherwise it widens the page on phones. */
+    position: relative;
     overflow-x: auto;
   }
 

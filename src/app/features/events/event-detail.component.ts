@@ -286,7 +286,7 @@ const NOTE_MAX_LENGTH = 500;
       } @else if (current.addons.length) {
         <section class="vw-card box">
           <h2>Add-ons to deliver</h2>
-          <dl>
+          <dl class="deliver">
             @for (line of current.addons; track line.addonId) {
               <div>
                 <dt>{{ line.name }}</dt>
@@ -442,6 +442,16 @@ const NOTE_MAX_LENGTH = 500;
         margin: 0;
         overflow-wrap: anywhere;
         text-align: right;
+      }
+
+      /* Here the name is long and the quantity short. */
+      .deliver dt {
+        flex-shrink: 1;
+        overflow-wrap: anywhere;
+      }
+
+      .deliver dd {
+        flex-shrink: 0;
       }
     `,
   ],
