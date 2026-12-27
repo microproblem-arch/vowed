@@ -41,6 +41,7 @@ export async function createEventFixtures(t, suite) {
     const events = `(select id from public.mst_event where package_name like '%${runId}')`;
     const packages = `(select id from public.cfg_package where name like '%${runId}')`;
     const addons = `(select id from public.cfg_addon where name like '%${runId}')`;
+    const groups = `(select id from public.cfg_addon_group where name like '%${runId}')`;
     const users = userIds.map((id) => `'${id}'`).join();
     const requests = `(select id from public.trn_booking_request where customer_id in (${users}))`;
     const files = await queryLocalDatabase(
@@ -54,13 +55,15 @@ export async function createEventFixtures(t, suite) {
     await changeLocalDatabase([
       `delete from public.trn_media where event_id in ${events}`,
       `delete from public.aud_activity_log where event_id in ${events} or package_id in ${packages}
-         or customer_id in (${users}) or booking_request_id in ${requests} or addon_id in ${addons}`,
+         or customer_id in (${users}) or booking_request_id in ${requests} or addon_id in ${addons}
+         or details -> 'after' ->> 'id' in (select id::text from ${groups} as service)`,
       `delete from public.trn_event_purchase where event_id in ${events}`,
       `delete from public.trn_payment where customer_id in (${users})`,
       `delete from public.cfg_event_storage where event_id in ${events}`,
       `delete from public.mst_event where id in ${events}`,
       `delete from public.trn_booking_addon where booking_request_id in ${requests}`,
       `delete from public.cfg_addon where id in ${addons}`,
+      `delete from public.cfg_addon_group where id in ${groups}`,
       `delete from public.trn_booking_request where package_id in ${packages} or customer_id in (${users})`,
       `delete from public.cfg_package where id in ${packages}`,
     ]);
@@ -117,6 +120,17 @@ export async function createEventFixtures(t, suite) {
     const { data, error } = await admin.client
       .from('cfg_addon')
       .insert({ name: `${label} ${runId}`, unit_price_sen: 200, status: 'active', ...changes })
+      .select()
+      .single();
+    assert.equal(error, null);
+    return data;
+  }
+
+  /** A service whose add-ons are options to choose from. */
+  async function createAddonGroup(label, changes = {}) {
+    const { data, error } = await admin.client
+      .from('cfg_addon_group')
+      .insert({ name: `${label} ${runId}`, ...changes })
       .select()
       .single();
     assert.equal(error, null);
@@ -208,6 +222,7 @@ export async function createEventFixtures(t, suite) {
     basic,
     createPackage,
     createAddon,
+    createAddonGroup,
     bookingFor,
     paymentFor,
     record,

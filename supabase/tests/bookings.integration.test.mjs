@@ -11,7 +11,7 @@ const BOOTH_PRICE = 45000;
 test('local bookings, add-ons and manual payments', async (t) => {
   const fixtures = await createEventFixtures(t, 'bookings');
   const { admin, couple, otherCouple, anonymous, trusted } = fixtures;
-  const { createPackage, createAddon, readEvent, signInAs } = fixtures;
+  const { createPackage, createAddon, createAddonGroup, readEvent, signInAs } = fixtures;
   const onSale = await createPackage('On sale', { status: 'active', price_sen: PRICE });
   const printedQr = await createAddon('Printed QR', { unit_price_sen: QR_PRICE, max_quantity: 50 });
   const booth = await createAddon('Ice cream booth', { unit_price_sen: BOOTH_PRICE });
@@ -717,6 +717,188 @@ test('local bookings, add-ons and manual payments', async (t) => {
     assert.deepEqual(history, [
       { action: 'addon_created', actor_user_id: admin.id },
       { action: 'addon_updated', actor_user_id: admin.id },
+    ]);
+  });
+
+  /** A service with priced options, in the order given. */
+  async function createService(label, ...prices) {
+    const group = await createAddonGroup(label);
+    const options = [];
+    for (const [index, unit_price_sen] of prices.entries()) {
+      const option = { group_id: group.id, display_order: index + 1, unit_price_sen };
+      options.push(await createAddon(`${label} option ${index + 1}`, option));
+    }
+    return { group, options };
+  }
+  const one = ({ id }) => ({ addon_id: id, quantity: 1 });
+  const correctAddons = (id, ...chosen_addons) =>
+    rpc('correct_booking_addons', { target_request_id: id, chosen_addons });
+
+  await t.test('a customer picks one option of a service', async () => {
+    const { group, options } = await createService('Booth', 30000, 45000);
+    const both = detailsOf({
+      chosen_addons: options.map(one),
+      reviewed_total_sen: PRICE + 75000,
+    });
+    const refused = await rpc('submit_booking_request', both, couple);
+    assert.equal(detailsCode(refused), 'ADDON_OPTION_CONFLICT');
+    const own = await rpc('list_own_bookings', {}, couple);
+    assert.ok(!own.data.some(({ event_name }) => event_name === both.new_event_name));
+    // An Admin cannot do it either.
+    const recorded = { target_customer_id: couple.id, ...both };
+    const byAdmin = await rpc('create_booking_request', recorded);
+    assert.equal(detailsCode(byAdmin), 'ADDON_OPTION_CONFLICT');
+
+    const id = await submit({
+      chosen_addons: [one(options[0])],
+      reviewed_total_sen: PRICE + 30000,
+    });
+    const [line] = (await readRequest(id)).addons;
+    assert.equal(line.name, `${group.name}: ${options[0].name}`);
+    assert.deepEqual([line.group_id, line.total_sen], [group.id, 30000]);
+    assert.equal(
+      detailsCode(await correctAddons(id, ...options.map(one))),
+      'ADDON_OPTION_CONFLICT',
+    );
+    assert.equal((await readRequest(id)).addons.length, 1);
+
+    // Also the owner of the database cannot store two options.
+    await assert.rejects(
+      changeLocalDatabase([
+        `insert into public.trn_booking_addon
+           (booking_request_id, addon_id, group_id, addon_name, unit_price_sen, quantity)
+         values ('${id}', '${options[1].id}', '${group.id}', 'Second', 1, 1)`,
+      ]),
+    );
+  });
+
+  await t.test('an Admin can swap one option for another', async () => {
+    const { options } = await createService('Swap', 30000, 45000);
+    const id = await submit({
+      chosen_addons: [one(options[0])],
+      reviewed_total_sen: PRICE + 30000,
+    });
+    assert.equal((await correctAddons(id, one(options[1]))).error, null);
+    const request = await readRequest(id);
+    assert.deepEqual(
+      request.addons.map(({ addon_id }) => addon_id),
+      [options[1].id],
+    );
+    assert.equal(request.total_sen, PRICE + 45000);
+  });
+
+  await t.test('later changes to a service never reach a booking', async () => {
+    const [first, second] = [await createAddon('Loose A'), await createAddon('Loose B')];
+    const id = await submit({
+      chosen_addons: [one(first), one(second)],
+      reviewed_total_sen: PRICE + 400,
+    });
+    const agreed = (await readRequest(id)).addons;
+    const group = await createAddonGroup('Later');
+    await changeAddon(first.id, { group_id: group.id, unit_price_sen: 999 });
+    await changeAddon(second.id, { group_id: group.id, status: 'inactive' });
+    assert.deepEqual((await readRequest(id)).addons, agreed);
+
+    const added = [one(first), one(second), { addon_id: printedQr.id, quantity: 3 }];
+    assert.equal((await correctAddons(id, ...added)).error, null);
+    const corrected = (await readRequest(id)).addons;
+    assert.deepEqual(
+      corrected.filter(({ addon_id }) => addon_id !== printedQr.id),
+      agreed,
+    );
+
+    // Something sold per piece can become an option. An agreed quantity can still go down.
+    const pieces = await createAddon('Pieces', { max_quantity: 5 });
+    const several = await submit({
+      chosen_addons: [{ addon_id: pieces.id, quantity: 4 }],
+      reviewed_total_sen: PRICE + 800,
+    });
+    await changeAddon(pieces.id, { max_quantity: 1, group_id: group.id });
+    assert.equal((await correctAddons(several, { addon_id: pieces.id, quantity: 2 })).error, null);
+    const [kept] = (await readRequest(several)).addons;
+    assert.deepEqual([kept.name, kept.quantity, kept.group_id], [pieces.name, 2, null]);
+
+    // A booked option stays as agreed when its service is renamed.
+    const { group: renamed, options } = await createService('Renamed', 500);
+    const other = await submit({
+      chosen_addons: [one(options[0])],
+      reviewed_total_sen: PRICE + 500,
+    });
+    const rename = await admin.client
+      .from('cfg_addon_group')
+      .update({ name: `New ${renamed.name}` })
+      .eq('id', renamed.id);
+    assert.equal(rename.error, null);
+    assert.equal((await readRequest(other)).addons[0].name, `${renamed.name}: ${options[0].name}`);
+  });
+
+  await t.test('options have a name per service and a quantity of 1', async () => {
+    const [first, second] = [await createAddonGroup('Names A'), await createAddonGroup('Names B')];
+    const name = `Standard ${printedQr.name}`;
+    const insert = (row) =>
+      admin.client.from('cfg_addon').insert({ name, unit_price_sen: 1, ...row });
+    assert.equal((await insert({ group_id: first.id })).error, null);
+    assert.equal((await insert({ group_id: second.id })).error, null);
+    assert.equal((await insert({})).error, null);
+    assert.equal((await insert({ group_id: first.id })).error?.code, '23505');
+    assert.equal((await insert({})).error?.code, '23505');
+    const many = await insert({ name: `Many ${name}`, group_id: first.id, max_quantity: 2 });
+    assert.equal(many.error?.code, '23514');
+    const move = await admin.client
+      .from('cfg_addon')
+      .update({ group_id: first.id })
+      .eq('id', printedQr.id);
+    assert.equal(move.error?.code, '23514', 'Printed QR is sold per piece');
+  });
+
+  await t.test('options are listed below their service in display order', async () => {
+    const group = await createAddonGroup('Servings', { description: 'Per wedding' });
+    // Alphabetically, 100 and 200 would come before 50.
+    for (const [servings, display_order] of [
+      [200, 3],
+      [50, 1],
+      [100, 2],
+    ]) {
+      await createAddon(`${servings} servings`, { group_id: group.id, display_order });
+    }
+    const { data } = await anonymous.rpc('list_public_addons');
+    const start = data.findIndex(({ group_id }) => group_id === group.id);
+    assert.deepEqual(
+      data.slice(start, start + 3).map((row) => [parseInt(row.name), row.group_name]),
+      [50, 100, 200].map((servings) => [servings, group.name]),
+    );
+    assert.equal(data[start].group_description, 'Per wedding');
+    assert.equal(data.find(({ id }) => id === booth.id).group_name, null);
+  });
+
+  await t.test('only Admins manage services', async () => {
+    const group = await createAddonGroup('Managed');
+    const table = (client) => client.from('cfg_addon_group');
+    const update = await table(admin.client).update({ description: 'New' }).eq('id', group.id);
+    assert.equal(update.error, null);
+    assert.equal((await table(admin.client).insert({ name: group.name })).error?.code, '23505');
+    assert.equal((await table(admin.client).insert({ name: ' ' })).error?.code, '23514');
+    assert.equal(
+      (await table(admin.client).delete().eq('id', group.id)).error?.code,
+      '42501',
+      'Nobody deletes services',
+    );
+
+    assert.deepEqual((await table(couple.client).select('id')).data, []);
+    assert.equal((await table(couple.client).insert({ name: 'X' })).error?.code, '42501');
+    const change = await table(couple.client).update({ name: 'X' }).eq('id', group.id).select();
+    assert.deepEqual(change.data, []);
+    for (const client of [anonymous, trusted]) {
+      assert.equal((await table(client).select('id')).error?.code, '42501');
+    }
+
+    const history = await queryLocalDatabase(
+      `select action, actor_user_id, details -> 'before' ->> 'description' as before
+       from public.aud_activity_log where details -> 'after' ->> 'id' = '${group.id}' order by id`,
+    );
+    assert.deepEqual(history, [
+      { action: 'addon_group_created', actor_user_id: admin.id, before: null },
+      { action: 'addon_group_updated', actor_user_id: admin.id, before: '' },
     ]);
   });
 

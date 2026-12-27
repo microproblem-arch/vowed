@@ -234,14 +234,22 @@ node --test supabase/tests/packages.integration.test.mjs
 
 `cfg_addon` holds optional products and services, such as printed QR codes: name, description, unit price, the most that one booking can have, and a status. Vowed tracks no stock or schedule. An Admin checks availability before approving a booking.
 
-| Caller   | Operation                          | Rules                                                                                               |
-| -------- | ---------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Anyone   | `rpc('list_public_addons')`        | Active add-ons by name                                                                              |
-| Admin    | Select, insert, update `cfg_addon` | New add-ons start as `inactive`. Invalid values return `23514`, and a repeated name returns `23505` |
-| Couple   | None on the table                  | Reads return no rows, updates change none, and inserts return `42501`                               |
-| Everyone | Delete                             | Not allowed. Set `status` to `inactive` instead                                                     |
+| Caller   | Operation                                             | Rules                                                                                               |
+| -------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Anyone   | `rpc('list_public_addons')`                           | Active add-ons in display order, with the ID, name and description of their service                 |
+| Admin    | Select, insert, update `cfg_addon`, `cfg_addon_group` | New add-ons start as `inactive`. Invalid values return `23514`, and a repeated name returns `23505` |
+| Couple   | None on the tables                                    | Reads return no rows, updates change none, and inserts return `42501`                               |
+| Everyone | Delete                                                | Not allowed. Set `status` to `inactive` instead                                                     |
 
-A booking keeps its own copy of the name and price in `trn_booking_addon`, so changes never reach it. `aud_activity_log` records every change to an add-on.
+- **A service with options** is a row in `cfg_addon_group`, and its options are add-ons with that `group_id`. A booking has at most one option of each service, otherwise `ADDON_OPTION_CONFLICT` (409) is returned. An option always has a maximum quantity of 1.
+- **An add-on without a service** is sold on its own, up to its maximum quantity, such as extra printed cards per piece.
+- A service has no status. Customers see it while one of its options is active.
+- Names are unique within a service, and among the add-ons without one.
+- The agreed name of an option includes its service, such as `Ice cream booth: 200 servings`.
+- **A booking also keeps the service that an option had.** Moving, renaming or grouping add-ons later never changes a booking or makes it invalid.
+- **Create services only after a website that supports them is live.** An older website shows options without the name of their service.
+
+A booking keeps its own copy of the name and price in `trn_booking_addon`, so changes never reach it. `aud_activity_log` records every change to an add-on or service.
 
 ## Business settings
 
@@ -301,7 +309,7 @@ Visitors and the server key have no access to these tables. Nobody can delete fr
 | Couple | `list_own_bookings`        | Their 50 newest bookings, with reference, package name, price, add-ons and total                                                                                                                                                        |
 | Couple | `publish_event`            | Returns the link name. Needs names, start time, venue, theme and welcome message. Publishing again returns the same name. An Admin can pause it in the [settings](#business-settings)                                                   |
 
-Calling an Admin function without the Admin role returns `42501`. Other errors have a stable code in `details`: `EVENT_NOT_FOUND`, `CUSTOMER_NOT_FOUND`, `CUSTOMER_DEACTIVATED`, `REQUEST_NOT_FOUND`, `PAYMENT_ALREADY_RECORDED`, `BOOKING_REFERENCE_GIVEN`, `EVENT_COMPLETED`, `EVENT_CANCELLED`, `PACKAGE_UNAVAILABLE`, `REQUEST_NOT_OPEN`, `REQUEST_NOT_APPROVED`, `REQUEST_CHANGED`, `PRICE_CHANGED`, `ADDON_UNAVAILABLE`, `ADDON_QUANTITY_EXCEEDED`, `AMOUNT_MISMATCH`, `PAYMENT_NOT_FOUND`, `NOTHING_TO_UPGRADE`, `NOTHING_TO_CHANGE`, `CANNOT_REDUCE`, `EVENT_NOT_READY`, `UPLOAD_PERIOD_ENDED` and `PUBLISHING_PAUSED`. A second open request for the same customer, event name and date returns `23505`. Invalid values return `23514` or `22023`.
+Calling an Admin function without the Admin role returns `42501`. Other errors have a stable code in `details`: `EVENT_NOT_FOUND`, `CUSTOMER_NOT_FOUND`, `CUSTOMER_DEACTIVATED`, `REQUEST_NOT_FOUND`, `PAYMENT_ALREADY_RECORDED`, `BOOKING_REFERENCE_GIVEN`, `EVENT_COMPLETED`, `EVENT_CANCELLED`, `PACKAGE_UNAVAILABLE`, `REQUEST_NOT_OPEN`, `REQUEST_NOT_APPROVED`, `REQUEST_CHANGED`, `PRICE_CHANGED`, `ADDON_UNAVAILABLE`, `ADDON_QUANTITY_EXCEEDED`, `ADDON_OPTION_CONFLICT`, `AMOUNT_MISMATCH`, `PAYMENT_NOT_FOUND`, `NOTHING_TO_UPGRADE`, `NOTHING_TO_CHANGE`, `CANNOT_REDUCE`, `EVENT_NOT_READY`, `UPLOAD_PERIOD_ENDED` and `PUBLISHING_PAUSED`. A second open request for the same customer, event name and date returns `23505`. Invalid values return `23514` or `22023`.
 
 - **The booking reference,** such as `VWD-2026-000123`, has the year of booking in Malaysia and one running number that never restarts. The database creates it, and nobody can change it, or the `id`, `booking_number` and `created_at` of a booking. Numbers can have gaps, because a refused booking uses one up. No API role can use the number sequence. Never reset it. **It is for people, not for access:** no function finds a booking by its reference for a customer or visitor. `reference_search` of `list_booking_requests` finds a whole reference or any part of it, ignoring case, spaces and hyphens.
 - **Never drop and add `booking_number` or `reference` again.** Existing bookings would get other references than customers were told. Correct problems with a new migration.
