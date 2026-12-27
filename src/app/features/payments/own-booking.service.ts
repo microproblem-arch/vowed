@@ -14,6 +14,8 @@ import type { PublicPackage } from '../packages/package.service';
 /** One of the signed-in customer's bookings. */
 export interface OwnBooking {
   id: string;
+  /** Such as VWD-2026-000123. It never changes. */
+  reference: string;
   eventName: string;
   eventDate: string;
   venueName: string;
@@ -55,6 +57,7 @@ export const OWN_BOOKING_ERROR_MESSAGES: Record<OwnBookingErrorKind, string> = {
 
 interface OwnBookingRow {
   id: string;
+  reference: string;
   event_name: string;
   event_date: string;
   venue_name: string;
@@ -190,6 +193,7 @@ function toPublicPackage(row: PublicPackageRow): PublicPackage {
 function toOwnBooking(row: OwnBookingRow): OwnBooking {
   return {
     id: row.id,
+    reference: row.reference,
     eventName: row.event_name,
     eventDate: row.event_date,
     venueName: row.venue_name,

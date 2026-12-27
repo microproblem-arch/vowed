@@ -37,6 +37,24 @@ describe('OwnBookingService', () => {
     totalSen: 8900,
   };
 
+  it('reads the reference of each booking', async () => {
+    const row = {
+      id: 'r1',
+      reference: 'VWD-2026-000123',
+      event_name: 'Sanding',
+      event_date: '2090-09-12',
+      venue_name: 'Dewan',
+      status: 'approved',
+      package_name: 'Signature',
+      price_sen: 7900,
+      addons: [],
+      total_sen: 7900,
+    };
+    respond(200, [row]);
+    const result = await service.listBookings();
+    expect(result.ok && result.value).toMatchObject([{ id: 'r1', reference: 'VWD-2026-000123' }]);
+  });
+
   it('returns the ID of the saved booking', async () => {
     respond(200, 'r1');
     expect(await service.send(booking)).toEqual({ ok: true, value: 'r1' });

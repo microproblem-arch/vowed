@@ -7,6 +7,7 @@ import { BOOKING_PAGE_SIZE, BookingService } from './booking.service';
 
 const row = {
   id: 'r1',
+  reference: 'VWD-2026-000123',
   customer_id: 'c1',
   customer_name: 'Sofea',
   customer_email: 'sofea@example.test',
@@ -74,6 +75,7 @@ describe('BookingService', () => {
     expect(result.ok && result.value.agreedPackage?.priceSen).toBe(4990);
     expect(result.ok && result.value.agreedPackage?.contents.storageGb).toBe(30);
     expect(result.ok && result.value).toMatchObject({
+      reference: 'VWD-2026-000123',
       contactPhone: '60123456789',
       addons: [{ addonId: 'a1', unitPriceSen: 200, quantity: 20, totalSen: 4000 }],
       totalSen: 8990,
@@ -89,9 +91,16 @@ describe('BookingService', () => {
       target_customer_id: 'c1',
       page_limit: BOOKING_PAGE_SIZE + 1,
       page_offset: 25,
+      reference_search: null,
     });
     expect(result.ok && result.value.requests).toHaveLength(BOOKING_PAGE_SIZE);
     expect(result.ok && result.value.hasNextPage).toBe(true);
+  });
+
+  it('searches by reference', async () => {
+    respond(200, [row]);
+    await service.listRequests({ reference: '000123' }, 0);
+    expect(sent().body).toMatchObject({ request_status: null, reference_search: '000123' });
   });
 
   it('names only the add-on and quantity, because the database sets the prices', async () => {
@@ -148,6 +157,7 @@ describe('BookingService', () => {
   it.each([
     [409, { code: '23505' }, 'duplicate-request'],
     [409, { code: 'PT409', details: 'PAYMENT_ALREADY_RECORDED' }, 'payment-recorded'],
+    [409, { code: 'PT409', details: 'BOOKING_REFERENCE_GIVEN' }, 'booking-reference-given'],
     [409, { code: 'PT409', details: 'REQUEST_CHANGED' }, 'request-changed'],
     [409, { code: 'PT409', details: 'CUSTOMER_DEACTIVATED' }, 'customer-deactivated'],
     [409, { code: 'PT409', details: 'PRICE_CHANGED' }, 'price-changed'],

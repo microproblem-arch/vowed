@@ -26,6 +26,8 @@ export const BOOKING_ERROR_MESSAGES: Record<BookingErrorKind, string> = {
     'This customer already has an open booking with the same event name and date.',
   'payment-recorded':
     'This payment reference is already recorded for another booking. A payment cannot be used again, also when its event was cancelled. Check it with the customer.',
+  'booking-reference-given':
+    'This is a Vowed booking reference. Enter the reference from the bank or the receipt.',
   // Trying again is safe, because the database refuses a second copy.
   unavailable: 'No answer was received. Reload the page to see what was saved, then try again.',
 };

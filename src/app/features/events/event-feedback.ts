@@ -22,6 +22,8 @@ export const EVENT_ERROR_MESSAGES: Record<EventErrorKind, string> = {
   'package-unavailable': 'This package is no longer sold. Choose another one.',
   'payment-recorded':
     'This payment reference is already recorded. Check it with the customer. For one transfer that pays for two things, add a part number such as (2/2).',
+  'booking-reference-given':
+    'This is a Vowed booking reference. Enter the reference from the bank or the receipt.',
   // Trying again is safe, because the database refuses a second copy.
   unavailable: 'No answer was received. Reload the page to see what was saved, then try again.',
 };

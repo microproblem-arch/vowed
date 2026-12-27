@@ -28,6 +28,7 @@ const contents: Package = {
 };
 const request: BookingRequest = {
   id: 'r1',
+  reference: 'VWD-2026-000123',
   customerId: 'c1',
   customerName: 'Sofea Aziz',
   customerEmail: 'sofea@example.test',

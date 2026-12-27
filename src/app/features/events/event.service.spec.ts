@@ -52,6 +52,7 @@ describe('EventService', () => {
     [409, { details: 'EVENT_CANCELLED' }, 'closed'],
     [409, { details: 'CUSTOMER_DEACTIVATED' }, 'customer-deactivated'],
     [409, { details: 'PAYMENT_ALREADY_RECORDED' }, 'payment-recorded'],
+    [409, { details: 'BOOKING_REFERENCE_GIVEN' }, 'booking-reference-given'],
     [409, { details: 'SOMETHING_NEW' }, 'unavailable'],
     [403, { code: '42501' }, 'forbidden'],
     [401, {}, 'signed-out'],

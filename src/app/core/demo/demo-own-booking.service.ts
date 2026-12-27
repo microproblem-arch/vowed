@@ -13,6 +13,7 @@ import type {
   OwnBookingService,
 } from '../../features/payments/own-booking.service';
 import { SAMPLE_ADDON_LINES } from './demo-addon.service';
+import { demoReference } from './demo-reference';
 
 /** The public members of OwnBookingService, so the demo stand-in must keep the same contract. */
 type OwnBookingApi = { [K in keyof OwnBookingService]: OwnBookingService[K] };
@@ -25,6 +26,7 @@ export class DemoOwnBookingService implements OwnBookingApi {
   private bookings: OwnBooking[] = [
     {
       id: 'demo-booking',
+      reference: demoReference(1),
       eventName: 'Sanding',
       eventDate: '2027-09-12',
       venueName: 'Dewan Seri',
@@ -66,6 +68,7 @@ export class DemoOwnBookingService implements OwnBookingApi {
     this.bookings = [
       {
         id,
+        reference: demoReference(this.bookings.length + 1),
         eventName,
         eventDate,
         venueName,

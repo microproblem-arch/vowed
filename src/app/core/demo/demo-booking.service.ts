@@ -18,6 +18,7 @@ import { PackageService } from '../../features/packages/package.service';
 import type { AddonLine } from '../../features/addons/addon-validation';
 import { SAMPLE_ADDON_LINES } from './demo-addon.service';
 import { DemoEventService } from './demo-event.service';
+import { demoReference } from './demo-reference';
 
 /** The public members of BookingService, so the demo stand-in must keep the same contract. */
 type BookingApi = { [K in keyof BookingService]: BookingService[K] };
@@ -36,12 +37,14 @@ export class DemoBookingService implements BookingApi {
     offset: number,
   ): Promise<BookingResult<BookingRequestPage>> {
     await this.samples;
+    const wanted = withoutSeparators(filter.reference ?? '');
     const matching = this.requests.filter(
       (request) =>
         (!filter.status ||
           request.status === filter.status ||
           (filter.status === 'open' && isOpen(request))) &&
-        (!filter.customerId || request.customerId === filter.customerId),
+        (!filter.customerId || request.customerId === filter.customerId) &&
+        withoutSeparators(request.reference).includes(wanted),
     );
     const end = offset + BOOKING_PAGE_SIZE;
     return {
@@ -161,6 +164,7 @@ export class DemoBookingService implements BookingApi {
       {
         ...details,
         id,
+        reference: demoReference(this.requests.length + 1),
         customerId,
         customerName: customer.value.fullName,
         customerEmail: customer.value.email,
@@ -204,6 +208,11 @@ export class DemoBookingService implements BookingApi {
 
 function totalOf(agreed: AgreedPackage, addons: readonly AddonLine[]): number {
   return addons.reduce((total, line) => total + line.totalSen, agreed.priceSen);
+}
+
+/** Spaces, hyphens and case do not matter in a search. */
+function withoutSeparators(reference: string): string {
+  return reference.replace(/[\s-]/g, '').toUpperCase();
 }
 
 function isOpen(request: BookingRequest): boolean {

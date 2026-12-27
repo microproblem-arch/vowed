@@ -9,6 +9,7 @@ import { RequestBookingComponent } from './request-booking.component';
 
 const booking: OwnBooking = {
   id: 'r1',
+  reference: 'VWD-2026-000123',
   eventName: 'Sanding',
   eventDate: '2090-09-12',
   venueName: 'Dewan Seri',

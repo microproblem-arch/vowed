@@ -103,6 +103,7 @@ export type EventErrorKind =
   | 'nothing-to-upgrade'
   | 'package-unavailable'
   | 'payment-recorded'
+  | 'booking-reference-given'
   | 'unavailable';
 
 export type EventResult<T> = { ok: true; value: T } | { ok: false; error: EventErrorKind };
@@ -351,6 +352,7 @@ const KIND_BY_DETAIL: Record<string, EventErrorKind> = {
   NOTHING_TO_UPGRADE: 'nothing-to-upgrade',
   PACKAGE_UNAVAILABLE: 'package-unavailable',
   PAYMENT_ALREADY_RECORDED: 'payment-recorded',
+  BOOKING_REFERENCE_GIVEN: 'booking-reference-given',
 };
 
 function errorKind(error: { details: string }, status: number): EventErrorKind {

@@ -40,6 +40,8 @@ export interface AgreedPackage {
 
 export interface BookingRequest extends WeddingDetails {
   id: string;
+  /** Such as VWD-2026-000123. For people only: links and requests use the ID. It never changes. */
+  reference: string;
   customerId: string;
   customerName: string;
   customerEmail: string;
@@ -70,6 +72,8 @@ export interface BookingRequestPage {
 export interface BookingFilter {
   status?: RequestFilter;
   customerId?: string;
+  /** A booking reference or a part of it. */
+  reference?: string;
 }
 
 export interface Payment {
@@ -114,12 +118,14 @@ export type BookingErrorKind =
   | 'nothing-to-change'
   | 'duplicate-request'
   | 'payment-recorded'
+  | 'booking-reference-given'
   | 'unavailable';
 
 export type BookingResult<T> = { ok: true; value: T } | { ok: false; error: BookingErrorKind };
 
 interface RequestRow {
   id: string;
+  reference: string;
   customer_id: string;
   customer_name: string;
   customer_email: string;
@@ -177,6 +183,7 @@ export class BookingService {
       target_customer_id: filter.customerId ?? null,
       page_limit: BOOKING_PAGE_SIZE + 1,
       page_offset: offset,
+      reference_search: filter.reference ?? null,
     });
     return result.ok
       ? {
@@ -315,6 +322,7 @@ function detailParameters(details: BookingDetails) {
 function toRequest(row: RequestRow): BookingRequest {
   return {
     id: row.id,
+    reference: row.reference,
     customerId: row.customer_id,
     customerName: row.customer_name,
     customerEmail: row.customer_email,
@@ -366,6 +374,7 @@ const KIND_BY_DETAIL: Record<string, BookingErrorKind> = {
   REQUEST_NOT_OPEN: 'not-open',
   NOTHING_TO_CHANGE: 'nothing-to-change',
   PAYMENT_ALREADY_RECORDED: 'payment-recorded',
+  BOOKING_REFERENCE_GIVEN: 'booking-reference-given',
 };
 
 /** Only one open request may exist for the same customer, event name and date. */
