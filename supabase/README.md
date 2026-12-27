@@ -175,6 +175,8 @@ Creating users and sending invitations use the supported Admin API. These parts 
 
 The invite template in [`templates/invite.html`](templates/invite.html) links to the app's `/activate-account?token_hash=…&type=invite` page, built from the Auth Site URL. Opening the link does not use up the invitation. The page exchanges the token with `verifyOtp` only when the customer submits a new password, so email scanners that open links cannot consume it. It then sets the password with `updateUser` and opens the Couple portal. [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
 
+The design comes from the [brand kit](../design/email/vowed-brand/README.md). The other emails of the [email kit](../design/email/vowed-emails/README.md) are references only. The invitation logo is `public/images/vowed-logo-email.png`, loaded from the Site URL, so the website must be deployed before the template is used. After changing the template locally, restart the stack.
+
 - Auth rejects an unknown, expired or already-used token with `otp_expired`. Each invitation works once, until `auth.email.otp_expiry` passes.
 - **A new password needs at least 10 characters, with a letter from A to Z and a number.** The rules are `auth.minimum_password_length` and `auth.password_requirements` in `config.jsonc`, and must be set in the dashboard of a hosted project. The activation page mirrors them, and Auth enforces them. Auth also rejects passwords longer than 72 bytes.
 - **Existing passwords keep working,** also shorter ones, because Auth checks the rules only when a password is set. Those customers get a stronger one when they next change it, which needs password recovery.

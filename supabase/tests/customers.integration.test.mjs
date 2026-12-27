@@ -239,6 +239,7 @@ test('local customer management', async (t) => {
       href.includes('/activate-account'),
     )?.[1];
     assert.ok(inviteHref, 'Invitation activation link is missing');
+    assert.match(html, /<img src="http:\/\/localhost:4200\/images\/vowed-logo-email\.png"/);
     // The link opens the app, not Auth, so opening it does not use up the invitation.
     const invite = new URL(inviteHref.replaceAll('&amp;', '&'));
     assert.equal(invite.origin, 'http://localhost:4200');

@@ -42,6 +42,7 @@ In the new project, turn off preview deployments for other branches. A Pages pro
 | Backup                                           | Structure and data saved outside the repository before the release                    |
 | Migrations                                       | All six applied. No seed data                                                         |
 | Website                                          | https://vowed-staging.pages.dev, built from the same commit before the migrations ran |
+| Website update, same day                         | Adds the logo of the new invitation email. No database, function or booking change    |
 | Function `payment`                               | Still there, and unused. Delete it after acceptance (step 9)                          |
 | Auth password rules, WhatsApp number, publishing | **Open.** See steps 6 and 7                                                           |
 
@@ -233,16 +234,16 @@ Both functions read `SUPABASE_PUBLISHABLE_KEYS` and `SUPABASE_SECRET_KEYS`, whic
 
 Do not run `supabase config push` from the repository, because its file holds local addresses. `npx supabase config diff --remote` only compares. The state below was read with it on 27 December.
 
-| Setting                    | Value                                                                                                                                                                            |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Site URL                   | `https://vowed-staging.pages.dev` (done). Invitation links are built from it                                                                                                     |
-| Redirect URLs              | None needed. The invitation link is built from the Site URL                                                                                                                      |
-| Allow new users to sign up | Off (done)                                                                                                                                                                       |
-| Anonymous sign-ins         | Off (done). Guests do not use them                                                                                                                                               |
-| Minimum password length    | 10. **Open: it is still 6.** Existing shorter passwords keep working                                                                                                             |
-| Password requirements      | Letters and digits. **Open: none is set**                                                                                                                                        |
-| SMTP                       | A personal Gmail account for testing. The provider for production is still to be chosen                                                                                          |
-| Invite email               | Subject `Set up your Vowed account`, and the content of [`supabase/templates/invite.html`](supabase/templates/invite.html). **Open: the subject differs.** Check the content too |
+| Setting                    | Value                                                                                                                                                                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Site URL                   | `https://vowed-staging.pages.dev` (done). Invitation links are built from it                                                                                                                                                               |
+| Redirect URLs              | None needed. The invitation link is built from the Site URL                                                                                                                                                                                |
+| Allow new users to sign up | Off (done)                                                                                                                                                                                                                                 |
+| Anonymous sign-ins         | Off (done). Guests do not use them                                                                                                                                                                                                         |
+| Minimum password length    | 10. **Open: it is still 6.** Existing shorter passwords keep working                                                                                                                                                                       |
+| Password requirements      | Letters and digits. **Open: none is set**                                                                                                                                                                                                  |
+| SMTP                       | A personal Gmail account for testing. The provider for production is still to be chosen                                                                                                                                                    |
+| Invite email               | Subject `Set up your Vowed account`, and the content of [`supabase/templates/invite.html`](supabase/templates/invite.html). **Open.** Deploy the website first, because the logo loads from `/images/vowed-logo-email.png` on the Site URL |
 
 Without the custom invite email, an invitation signs the customer in without asking for a password.
 
