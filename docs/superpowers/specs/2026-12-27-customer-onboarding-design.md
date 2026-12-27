@@ -330,15 +330,15 @@ The booking is saved before WhatsApp is offered, as today. The review page shows
 
 Each part is a separate release with its own plan, approval and migration tests.
 
-| Part                  | Contents                                                                    | Status                                                                                    |
-| --------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| 0. Checkpoint         | Tag `stage-1-core-accepted`                                                 | Preserved                                                                                 |
-| 1. Booking references | Reference, existing bookings, search, displays, WhatsApp, payment check     | Accepted on staging, release `f6f78ff`. [Plan](../plans/2026-12-27-booking-references.md) |
-| 2. Catalogue          | Printed invitations, service options, visible storage limit, changed totals | [Plan ready for review](../plans/2026-12-27-packages-and-service-options.md)              |
-| 3. Accounts           | Registration and recovery together                                          | Approved in principle. Security review before building                                    |
-| 4. Journey            | `/book`, from homepage to WhatsApp                                          | Needs parts 1 to 3 and the prototype                                                      |
-| 5. Booking emails     | Queue and sender, switched off                                              | Deferred until approved                                                                   |
-| 6. Stage 2 readiness  | Downloads, media cleanup, storage usage for couples and Admins, phone tests | Pending                                                                                   |
+| Part                  | Contents                                                                    | Status                                                                                                                                             |
+| --------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Checkpoint         | Tag `stage-1-core-accepted`                                                 | Preserved                                                                                                                                          |
+| 1. Booking references | Reference, existing bookings, search, displays, WhatsApp, payment check     | Accepted on staging, release `f6f78ff`. [Plan](../plans/2026-12-27-booking-references.md)                                                          |
+| 2. Catalogue          | Printed invitations, service options, visible storage limit, changed totals | Accepted on staging, release `6c3cf2e`, with P5 to P9 checked by automated tests only. [Plan](../plans/2026-12-27-packages-and-service-options.md) |
+| 3. Accounts           | Registration and recovery together                                          | [Plan ready for review](../plans/2026-12-27-customer-accounts.md). Security review before building                                                 |
+| 4. Journey            | `/book`, from homepage to WhatsApp                                          | Needs parts 1 to 3 and the prototype                                                                                                               |
+| 5. Booking emails     | Queue and sender, switched off                                              | Deferred until approved                                                                                                                            |
+| 6. Stage 2 readiness  | Downloads, media cleanup, storage usage for couples and Admins, phone tests | Pending                                                                                                                                            |
 
 **Order that must not change:** downloads before any customer can reach the end of their retention, and cleanup before the first retention and 7-day grace period ends. If weddings are sold before part 6 is done, part 6 moves ahead of parts 4 and 5. **Before public registration in production:** CAPTCHA, the email provider, a privacy notice, and the sender domain.
 
