@@ -220,7 +220,7 @@ cfg_package ----< trn_booking_request ----< trn_booking_addon >---- cfg_addon >-
 
 All new tables have Row Level Security and no access by default. Admins manage groups under the same policy as add-ons, and every change is recorded.
 
-**Do not add changing columns to `trn_booking_request`.** `booking_version` hashes the whole row except its status. A column such as "email sent at" would make an Admin's approval fail with `REQUEST_CHANGED`. This is why notifications have their own table.
+**Do not add changing columns to `trn_booking_request`.** `booking_version` hashes the whole row except its status. A column such as "email sent at" would make an Admin's approval fail with `REQUEST_CHANGED`. This is why notifications have their own table. The one exception is `approved_total_sen`, the total an Admin last approved: part 2 adds it and leaves it out of the version.
 
 ## 6. Service options and prices
 
@@ -237,6 +237,7 @@ All new tables have Row Level Security and no access by default. Admins manage g
 - **The database refuses two options of one group** through the unique key, and returns `ADDON_OPTION_CONFLICT`. Older bookings have no group on their lines, so grouping existing add-ons later never invalidates them.
 - **The agreed name includes the group,** such as "Ice cream booth: 200 servings". It is copied into the existing `addon_name`, so WhatsApp, history and emails need no change.
 - **Servings are part of the option name.** They are never compared with the estimated attendance.
+- **An option has a maximum quantity of 1,** because the option itself is the choice.
 - **A group has no status.** It appears while at least one option is on sale.
 
 There is no rule for conflicts between different services, because no example exists. An Admin checks these before approving.
@@ -328,15 +329,15 @@ The booking is saved before WhatsApp is offered, as today. The review page shows
 
 Each part is a separate release with its own plan, approval and migration tests.
 
-| Part                  | Contents                                                                    | Status                                                     |
-| --------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| 0. Checkpoint         | Tag `stage-1-core-accepted`                                                 | Preserved                                                  |
-| 1. Booking references | Reference, existing bookings, search, displays, WhatsApp, payment check     | [Approved plan](../plans/2026-12-27-booking-references.md) |
-| 2. Catalogue          | Printed invitations, service options, visible storage limit, changed totals | Next                                                       |
-| 3. Accounts           | Registration and recovery together                                          | Approved in principle. Security review before building     |
-| 4. Journey            | `/book`, from homepage to WhatsApp                                          | Needs parts 1 to 3 and the prototype                       |
-| 5. Booking emails     | Queue and sender, switched off                                              | Deferred until approved                                    |
-| 6. Stage 2 readiness  | Downloads, media cleanup, storage usage for couples and Admins, phone tests | Pending                                                    |
+| Part                  | Contents                                                                    | Status                                                                                    |
+| --------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 0. Checkpoint         | Tag `stage-1-core-accepted`                                                 | Preserved                                                                                 |
+| 1. Booking references | Reference, existing bookings, search, displays, WhatsApp, payment check     | Accepted on staging, release `f6f78ff`. [Plan](../plans/2026-12-27-booking-references.md) |
+| 2. Catalogue          | Printed invitations, service options, visible storage limit, changed totals | [Plan ready for review](../plans/2026-12-27-packages-and-service-options.md)              |
+| 3. Accounts           | Registration and recovery together                                          | Approved in principle. Security review before building                                    |
+| 4. Journey            | `/book`, from homepage to WhatsApp                                          | Needs parts 1 to 3 and the prototype                                                      |
+| 5. Booking emails     | Queue and sender, switched off                                              | Deferred until approved                                                                   |
+| 6. Stage 2 readiness  | Downloads, media cleanup, storage usage for couples and Admins, phone tests | Pending                                                                                   |
 
 **Order that must not change:** downloads before any customer can reach the end of their retention, and cleanup before the first retention and 7-day grace period ends. If weddings are sold before part 6 is done, part 6 moves ahead of parts 4 and 5. **Before public registration in production:** CAPTCHA, the email provider, a privacy notice, and the sender domain.
 
