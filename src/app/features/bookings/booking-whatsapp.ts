@@ -39,7 +39,8 @@ export function bookingWhatsappUrl(
 /** What a customer needs to know after an Admin changed the package or add-ons. */
 export function bookingChangeLines(booking: BookingRequest): string[] {
   const { agreedPackage, addons, totalSen, approvedTotalSen, status } = booking;
-  if (!booking.customerUpdateNeeded || !agreedPackage || totalSen === null) {
+  const isOpen = status === 'submitted' || status === 'approved';
+  if (!isOpen || !booking.customerUpdateNeeded || !agreedPackage || totalSen === null) {
     return [];
   }
   const { priceSen, contents } = agreedPackage;

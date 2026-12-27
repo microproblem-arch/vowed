@@ -241,7 +241,7 @@ node --test supabase/tests/packages.integration.test.mjs
 | Couple   | None on the tables                                    | Reads return no rows, updates change none, and inserts return `42501`                               |
 | Everyone | Delete                                                | Not allowed. Set `status` to `inactive` instead                                                     |
 
-- **A service with options** is a row in `cfg_addon_group`, and its options are add-ons with that `group_id`. A booking has at most one option of each service, otherwise `ADDON_OPTION_CONFLICT` (409) is returned. An option always has a maximum quantity of 1.
+- **A service with options** is a row in `cfg_addon_group`, and its options are add-ons with that `group_id`. A booking has at most one option of each service, otherwise `ADDON_OPTION_CONFLICT` (409) is returned. An add-on that was booked before it joined a service stays a single add-on in that booking, so an Admin can still add an option of the service next to it. An option always has a maximum quantity of 1.
 - **An add-on without a service** is sold on its own, up to its maximum quantity, such as extra printed cards per piece.
 - A service has no status. Customers see it while one of its options is active.
 - Names are unique within a service, and among the add-ons without one.

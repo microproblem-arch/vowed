@@ -771,13 +771,20 @@ test('local bookings, add-ons and manual payments', async (t) => {
     );
     assert.equal((await readRequest(id)).addons.length, 1);
 
-    // Also the owner of the database cannot store two options.
+    // Also the owner of the database cannot store two options, or two of one option.
     await assert.rejects(
       changeLocalDatabase([
         `insert into public.trn_booking_addon
            (booking_request_id, addon_id, group_id, addon_name, unit_price_sen, quantity)
          values ('${id}', '${options[1].id}', '${group.id}', 'Second', 1, 1)`,
       ]),
+      /trn_booking_addon_group_key/,
+    );
+    await assert.rejects(
+      changeLocalDatabase([
+        `update public.trn_booking_addon set quantity = 2 where booking_request_id = '${id}'`,
+      ]),
+      /trn_booking_addon_option_is_single/,
     );
   });
 

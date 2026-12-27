@@ -756,7 +756,8 @@ function addonOptionsFor(request: BookingRequest, addons: Addon[]): AddonOption[
         name,
         lineName: name,
         unitPriceSen,
-        maxQuantity: Math.max(addon.maxQuantity, quantity),
+        // The booking has it as an option, so the database allows one, also after it left the service.
+        maxQuantity: agreed.groupId ? 1 : Math.max(addon.maxQuantity, quantity),
         // It may have joined or left a service since. The booking keeps what it was.
         group: agreed.groupId === addon.group?.id ? addon.group : null,
       },

@@ -549,6 +549,30 @@ describe('Admin booking pages', () => {
     }
   });
 
+  it.each(['declined', 'cancelled', 'withdrawn'] as const)(
+    'sends no changed total to the customer of a %s booking',
+    async (status) => {
+      bookings.getRequest.mockResolvedValue(ok({ ...changed, status }));
+      const page = await open('/admin/bookings/r1');
+      const link = page.view().querySelector<HTMLAnchorElement>('a[href^="https://wa.me/"]')!;
+      const text = new URL(link.href).searchParams.get('text');
+      expect(text).toContain('Booking: VWD-2026-000123');
+      expect(text).not.toMatch(/We changed your booking|New total/);
+    },
+  );
+
+  it('allows no quantity for an agreed option that has left its service', async () => {
+    const agreed = { ...request.addons[0], groupId: 'g1', quantity: 1, totalSen: 200 };
+    bookings.getRequest.mockResolvedValue(ok({ ...request, addons: [agreed] }));
+    const page = await open('/admin/bookings/r1');
+    await page.click('Correct add-ons');
+    expect(page.view().querySelector('[name="quantity-a1"]')).toBeNull();
+    const boxes = page
+      .view()
+      .querySelectorAll<HTMLInputElement>('app-addon-choice [type="checkbox"]');
+    expect([...boxes].filter((box) => box.checked)).toHaveLength(1);
+  });
+
   it('cannot approve a booking without a package', async () => {
     const undecided = {
       ...request,
