@@ -16,7 +16,7 @@ import { BookingErrorComponent } from './booking-error.component';
 import { REQUEST_STATUS, loadError } from './booking-feedback';
 import { BookingPaymentComponent } from './booking-payment.component';
 import { BookingTotalComponent } from './booking-total.component';
-import { bookingWhatsappUrl } from './booking-whatsapp';
+import { bookingChangeLines, bookingWhatsappUrl } from './booking-whatsapp';
 import {
   type DetailsDraft,
   EMPTY_DETAILS,
@@ -328,6 +328,42 @@ const WHATSAPP_GREETING = 'Hello, this is Dua Dara about your Vowed booking.';
         }
       </section>
       @if (isOpen && !task()) {
+        @if (request.customerUpdateNeeded && request.totalSen !== null) {
+          <section class="vw-card box">
+            <h2>Tell the customer about the changes</h2>
+            <p>
+              The package or add-ons changed.
+              @if (request.approvedTotalSen === null) {
+                The total is now {{ formatRm(request.totalSen) }}.
+              } @else if (request.approvedTotalSen === request.totalSen) {
+                The total is still {{ formatRm(request.totalSen) }}.
+              } @else {
+                Approved: {{ formatRm(request.approvedTotalSen) }}. New total:
+                {{ formatRm(request.totalSen) }}.
+              }
+            </p>
+            @if (request.contactPhone; as phone) {
+              <a
+                class="vw-btn vw-btn--line start"
+                target="_blank"
+                rel="noopener"
+                [href]="whatsappUrl(phone, request)"
+              >
+                Send the changes on WhatsApp
+              </a>
+            }
+            <label class="informed">
+              <input
+                type="checkbox"
+                name="informed"
+                [checked]="customerInformed()"
+                (change)="confirmInformed($event)"
+              />
+              I told the customer about these changes and the total of
+              {{ formatRm(request.totalSen) }}
+            </label>
+          </section>
+        }
         @if (request.status === 'submitted') {
           <section class="vw-card box">
             <h2>Approve this booking</h2>
@@ -442,6 +478,21 @@ const WHATSAPP_GREETING = 'Hello, this is Dua Dara about your Vowed booking.';
         margin: 0;
       }
 
+      .informed {
+        align-items: center;
+        display: flex;
+        font-size: 14px;
+        gap: 10px;
+        min-height: 44px;
+      }
+
+      .informed input {
+        accent-color: var(--v-primary);
+        flex: none;
+        height: 18px;
+        width: 18px;
+      }
+
       dl div {
         border-bottom: 1px solid rgb(48 59 45 / 0.08);
         display: flex;
@@ -477,6 +528,8 @@ export class BookingRequestComponent {
   protected readonly saving = signal(false);
   protected readonly error = signal<BookingErrorKind | null>(null);
   protected readonly notice = signal('');
+  /** Whether the Admin told the customer about the booking as it is shown. Every reload asks again. */
+  protected readonly customerInformed = signal(false);
 
   protected readonly details = signal<DetailsDraft>(EMPTY_DETAILS);
   private readonly savedDate = signal('');
@@ -511,6 +564,7 @@ export class BookingRequestComponent {
   protected async load(): Promise<void> {
     this.stop();
     this.notice.set('');
+    this.customerInformed.set(false);
     this.state.set({ status: 'loading' });
     const result = await this.bookings.getRequest(this.requestId);
     this.state.set(
@@ -526,7 +580,12 @@ export class BookingRequestComponent {
   }
 
   protected whatsappUrl(phone: string, request: BookingRequest): string {
-    return bookingWhatsappUrl(phone, WHATSAPP_GREETING, request);
+    return bookingWhatsappUrl(phone, WHATSAPP_GREETING, request, bookingChangeLines(request));
+  }
+
+  protected confirmInformed(event: Event): void {
+    this.customerInformed.set((event.target as HTMLInputElement).checked);
+    this.error.set(null);
   }
 
   protected start(task: Task): void {
@@ -593,27 +652,54 @@ export class BookingRequestComponent {
   }
 
   protected async savePackage(request: BookingRequest): Promise<void> {
-    await this.save('Package changed. The total was updated.', () =>
+    await this.save('Package changed.', () =>
       this.bookings.changePackage(request.id, this.packageId()!),
     );
+    this.explainEndedApproval(request);
   }
 
   protected async saveAddons(request: BookingRequest): Promise<void> {
     const lines = toAddonLines(this.addonOptions() ?? [], this.quantities());
-    await this.save('Add-ons corrected. The total was updated.', () =>
-      this.bookings.correctAddons(request.id, lines),
-    );
+    await this.save('Add-ons corrected.', () => this.bookings.correctAddons(request.id, lines));
+    this.explainEndedApproval(request);
+  }
+
+  /** Compares with the booking that was read again, because the database decides this. */
+  private explainEndedApproval(before: BookingRequest): void {
+    const current = this.state();
+    if (
+      before.status === 'approved' &&
+      current.status === 'ready' &&
+      current.request.status === 'submitted'
+    ) {
+      this.notice.update(
+        (notice) => `${notice} The total changed, so this booking needs approval again.`,
+      );
+    }
   }
 
   protected async approve(request: BookingRequest): Promise<void> {
+    if (this.mustInformFirst(request)) {
+      return;
+    }
     await this.save('Booking approved. Send the customer the payment instructions.', () =>
-      this.bookings.approveRequest(request),
+      this.bookings.approveRequest(request, this.customerInformed()),
     );
   }
 
+  /** The database refuses this too. */
+  private mustInformFirst(request: BookingRequest): boolean {
+    const isMissing = request.customerUpdateNeeded && !this.customerInformed();
+    this.error.set(isMissing ? 'customer-not-informed' : null);
+    return isMissing;
+  }
+
   protected async confirmPayment(request: BookingRequest, payment: Payment): Promise<void> {
+    if (this.mustInformFirst(request)) {
+      return;
+    }
     await this.save('Payment confirmed. The event was created.', () =>
-      this.bookings.confirmPayment(request, payment),
+      this.bookings.confirmPayment(request, payment, this.customerInformed()),
     );
   }
 

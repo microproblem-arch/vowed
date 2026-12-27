@@ -107,11 +107,11 @@ describe('client demo build', () => {
     };
 
     const partial = { ...payment, amountSen: 1000 };
-    expect(await bookings.confirmPayment(request!, partial)).toEqual({
+    expect(await bookings.confirmPayment(request!, partial, false)).toEqual({
       ok: false,
       error: 'amount-mismatch',
     });
-    expect((await bookings.confirmPayment(request!, payment)).ok).toBe(true);
+    expect((await bookings.confirmPayment(request!, payment, false)).ok).toBe(true);
     const events = await bookings.listCustomerEvents('c1');
     expect(events.ok && events.value[0].eventName).toBe(request!.eventName);
     // The same event opens on the Admin event page.
@@ -119,6 +119,31 @@ describe('client demo build', () => {
     expect(booked.ok && booked.value.customerName).toBe('Sofea Aziz');
     const again = await bookings.closeRequest(request!.id, 'cancel', 'Too late');
     expect(again).toEqual({ ok: false, error: 'not-open' });
+  });
+
+  it('asks for a new approval after a changed total, like the database', async () => {
+    const bookings = TestBed.inject(BookingService);
+    const listed = await bookings.listRequests({ customerId: 'c1' }, 0);
+    const { id, totalSen } = listed.ok ? listed.value.requests[0] : expect.fail();
+    const read = async () => {
+      const result = await bookings.getRequest(id);
+      return result.ok ? result.value : expect.fail();
+    };
+    await bookings.correctAddons(id, []);
+    const changed = await read();
+    expect(changed).toMatchObject({
+      status: 'submitted',
+      approvedTotalSen: totalSen,
+      customerUpdateNeeded: true,
+    });
+    const refused = { ok: false, error: 'customer-not-informed' };
+    expect(await bookings.approveRequest(changed, false)).toEqual(refused);
+    await bookings.approveRequest(changed, true);
+    expect(await read()).toMatchObject({
+      status: 'approved',
+      approvedTotalSen: changed.totalSen,
+      customerUpdateNeeded: false,
+    });
   });
 
   it('sets up and publishes the sample draft of the Couple demo', async () => {

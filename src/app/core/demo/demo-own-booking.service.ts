@@ -35,6 +35,8 @@ export class DemoOwnBookingService implements OwnBookingApi {
       priceSen: 129000,
       addons: SAMPLE_ADDON_LINES,
       totalSen: 133000,
+      approvedTotalSen: 133000,
+      customerUpdateNeeded: false,
     },
   ];
 
@@ -77,6 +79,8 @@ export class DemoOwnBookingService implements OwnBookingApi {
         priceSen: currentPriceSen(chosen),
         addons: [...addons],
         totalSen,
+        approvedTotalSen: null,
+        customerUpdateNeeded: false,
       },
       ...this.bookings,
     ];

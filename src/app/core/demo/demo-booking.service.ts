@@ -64,8 +64,17 @@ export class DemoBookingService implements BookingApi {
     return this.add(customerId, booking);
   }
 
-  async approveRequest({ id }: BookingRequest): Promise<BookingResult<void>> {
-    return this.changeOpen(id, { status: 'approved' });
+  async approveRequest(
+    { id, totalSen, customerUpdateNeeded }: BookingRequest,
+    customerInformed: boolean,
+  ): Promise<BookingResult<void>> {
+    return customerUpdateNeeded && !customerInformed
+      ? failure('customer-not-informed')
+      : this.changeOpen(id, {
+          status: 'approved',
+          approvedTotalSen: totalSen,
+          customerUpdateNeeded: false,
+        });
   }
 
   async correctDetails(id: string, details: BookingDetails): Promise<BookingResult<void>> {
@@ -74,11 +83,11 @@ export class DemoBookingService implements BookingApi {
 
   async changePackage(id: string, packageId: string): Promise<BookingResult<void>> {
     const agreedPackage = await this.agree(packageId);
-    return agreedPackage ? this.changeOpen(id, { agreedPackage }) : failure('package-unavailable');
+    return agreedPackage ? this.changeOffer(id, { agreedPackage }) : failure('package-unavailable');
   }
 
   async correctAddons(id: string, addons: readonly AddonLine[]): Promise<BookingResult<void>> {
-    return this.changeOpen(id, { addons: [...addons] });
+    return this.changeOffer(id, { addons: [...addons] });
   }
 
   async closeRequest(
@@ -90,7 +99,11 @@ export class DemoBookingService implements BookingApi {
     return this.changeOpen(id, { status, closingReason: reason });
   }
 
-  async confirmPayment(reviewed: BookingRequest, payment: Payment): Promise<BookingResult<string>> {
+  async confirmPayment(
+    reviewed: BookingRequest,
+    payment: Payment,
+    customerInformed: boolean,
+  ): Promise<BookingResult<string>> {
     const request = this.requests.find(({ id }) => id === reviewed.id);
     if (!request) {
       return failure('not-found');
@@ -101,11 +114,18 @@ export class DemoBookingService implements BookingApi {
     if (request.status !== 'approved') {
       return failure('not-approved');
     }
+    if (request.customerUpdateNeeded && !customerInformed) {
+      return failure('customer-not-informed');
+    }
     if (payment.amountSen !== request.totalSen) {
       return failure('amount-mismatch');
     }
     const eventId = crypto.randomUUID();
-    const booked = this.changeOpen(request.id, { status: 'booked', eventId });
+    const booked = this.changeOpen(request.id, {
+      status: 'booked',
+      eventId,
+      customerUpdateNeeded: false,
+    });
     if (!booked.ok) {
       return booked;
     }
@@ -141,7 +161,9 @@ export class DemoBookingService implements BookingApi {
     });
     // This one still needs a review.
     this.requests = this.requests.map((request) =>
-      request.customerId === 'c3' ? { ...request, status: 'submitted' } : request,
+      request.customerId === 'c3'
+        ? { ...request, status: 'submitted', approvedTotalSen: null }
+        : request,
     );
   }
 
@@ -175,6 +197,8 @@ export class DemoBookingService implements BookingApi {
         agreedPackage,
         addons: [...addons],
         totalSen: totalOf(agreedPackage, addons),
+        approvedTotalSen: totalOf(agreedPackage, addons),
+        customerUpdateNeeded: false,
         version: 'demo',
         closingReason: null,
       },
@@ -188,6 +212,18 @@ export class DemoBookingService implements BookingApi {
     return found.ok && found.value.status !== 'inactive'
       ? { priceSen: found.value.priceSen, contents: found.value }
       : null;
+  }
+
+  /** Another package or other add-ons. A changed total ends the approval, as in the database. */
+  private changeOffer(
+    id: string,
+    changes: Pick<BookingRequest, 'agreedPackage'> | Pick<BookingRequest, 'addons'>,
+  ): BookingResult<void> {
+    const result = this.changeOpen(id, { ...changes, customerUpdateNeeded: true });
+    const changed = this.requests.find((request) => request.id === id);
+    return result.ok && changed?.totalSen !== changed?.approvedTotalSen
+      ? this.changeOpen(id, { status: 'submitted' })
+      : result;
   }
 
   private changeOpen(id: string, changes: Partial<BookingRequest>): BookingResult<void> {

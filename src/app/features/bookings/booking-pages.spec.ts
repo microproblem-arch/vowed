@@ -55,7 +55,16 @@ const request: BookingRequest = {
     },
   ],
   totalSen: 11900,
+  approvedTotalSen: 11900,
+  customerUpdateNeeded: false,
   version: 'v1',
+};
+/** Approved at RM 105, then corrected. */
+const changed: BookingRequest = {
+  ...request,
+  status: 'submitted',
+  approvedTotalSen: 10500,
+  customerUpdateNeeded: true,
 };
 const printedQr: Addon = {
   id: 'a1',
@@ -440,11 +449,104 @@ describe('Admin booking pages', () => {
     expect(page.view().querySelector('app-booking-payment')).toBeNull();
     bookings.getRequest.mockResolvedValue(ok(request));
     await page.click('Approve booking');
-    expect(bookings.approveRequest).toHaveBeenCalledExactlyOnceWith({
-      ...request,
-      status: 'submitted',
-    });
+    expect(bookings.approveRequest).toHaveBeenCalledExactlyOnceWith(
+      { ...request, status: 'submitted' },
+      false,
+    );
     expect(page.view().querySelector('app-booking-payment')).not.toBeNull();
+  });
+
+  it('approves a changed booking only after the customer was told', async () => {
+    bookings.getRequest.mockResolvedValue(ok(changed));
+    bookings.approveRequest.mockResolvedValue(ok(undefined));
+    const page = await open('/admin/bookings/r1');
+    expect(page.text()).toContain('Approved: RM 105. New total: RM 119.');
+    await page.click('Approve booking');
+    expect(page.text()).toContain('Tell the customer about the changes, then tick the box');
+    expect(bookings.approveRequest).not.toHaveBeenCalled();
+    await page.pick('[name="informed"]');
+    expect(page.text()).not.toContain('then tick the box');
+    await page.click('Approve booking');
+    expect(bookings.approveRequest).toHaveBeenCalledExactlyOnceWith(changed, true);
+  });
+
+  it('asks again after every correction', async () => {
+    bookings.getRequest.mockResolvedValue(ok(changed));
+    bookings.correctAddons.mockResolvedValue(ok(undefined));
+    const page = await open('/admin/bookings/r1');
+    await page.pick('[name="informed"]');
+    await page.click('Correct add-ons');
+    await page.fill('quantity-a1', '3');
+    await page.click('Save add-ons');
+    expect(page.view().querySelector<HTMLInputElement>('[name="informed"]')!.checked).toBe(false);
+    await page.click('Approve booking');
+    expect(bookings.approveRequest).not.toHaveBeenCalled();
+  });
+
+  it('confirms a payment after changed services only when the customer was told', async () => {
+    // Another option at the same price, so the approval still counts.
+    const replaced = { ...request, customerUpdateNeeded: true };
+    bookings.getRequest.mockResolvedValue(ok(replaced));
+    bookings.confirmPayment.mockResolvedValue(ok('e2'));
+    const page = await open('/admin/bookings/r1');
+    expect(page.text()).toContain('The total is still RM 119.');
+    await page.fill('amount', '119');
+    await page.fill('reference', 'REF-1');
+    await page.pick('[name="verified"]');
+    await page.submit();
+    expect(page.text()).toContain('Tell the customer about the changes, then tick the box');
+    expect(bookings.confirmPayment).not.toHaveBeenCalled();
+    await page.pick('[name="informed"]');
+    await page.submit();
+    expect(bookings.confirmPayment).toHaveBeenCalledExactlyOnceWith(
+      replaced,
+      expect.objectContaining({ amountSen: 11900 }),
+      true,
+    );
+  });
+
+  it('asks for no confirmation when nothing changed', async () => {
+    const page = await open('/admin/bookings/r1');
+    expect(page.view().querySelector('[name="informed"]')).toBeNull();
+  });
+
+  it.each([
+    ['ended', changed, true],
+    ['kept', { ...request, customerUpdateNeeded: true }, false],
+  ])('says after a correction that the approval was %s', async (_, after, needsApproval) => {
+    bookings.correctAddons.mockResolvedValue(ok(undefined));
+    const page = await open('/admin/bookings/r1');
+    await page.click('Correct add-ons');
+    await page.fill('quantity-a1', '3');
+    bookings.getRequest.mockResolvedValue(ok(after));
+    await page.click('Save add-ons');
+    const notice = page.view().querySelector('[role="status"]')!.textContent!;
+    expect(notice).toContain('Add-ons corrected.');
+    expect(notice.includes('The total changed, so this booking needs approval again.')).toBe(
+      needsApproval,
+    );
+  });
+
+  it('lists the changed booking in the WhatsApp message', async () => {
+    const message = async (booking: BookingRequest) => {
+      bookings.getRequest.mockResolvedValue(ok(booking));
+      const page = await open('/admin/bookings/r1');
+      const links = page.view().querySelectorAll<HTMLAnchorElement>('a[href^="https://wa.me/"]');
+      const texts = [...links].map((link) => new URL(link.href).searchParams.get('text')!);
+      expect(new Set(texts).size).toBe(1);
+      return texts[0];
+    };
+    const text = await message(changed);
+    for (const line of [
+      'Booking: VWD-2026-000123',
+      '- Signature package: RM 79',
+      '- 20 × Printed QR code: RM 40',
+      'Earlier total: RM 105',
+      'New total: RM 119',
+      'Please wait for our approval before paying.',
+    ]) {
+      expect(text.split('\n')).toContain(line);
+    }
   });
 
   it('cannot approve a booking without a package', async () => {
@@ -502,11 +604,8 @@ describe('Admin booking pages', () => {
 
     await page.pick('[name="verified"]');
     await page.submit();
-    expect(bookings.confirmPayment).toHaveBeenCalledExactlyOnceWith(request, {
-      amountSen: 11900,
-      reference: 'REF-1',
-      paidOn: todayInMalaysia(),
-    });
+    const payment = { amountSen: 11900, reference: 'REF-1', paidOn: todayInMalaysia() };
+    expect(bookings.confirmPayment).toHaveBeenCalledExactlyOnceWith(request, payment, false);
     expect(page.text()).toContain('Payment confirmed.');
   });
 

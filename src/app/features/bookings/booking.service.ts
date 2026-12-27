@@ -58,6 +58,10 @@ export interface BookingRequest extends WeddingDetails {
   addons: AddonLine[];
   /** The package and all add-ons. Null until a package is chosen. */
   totalSen: number | null;
+  /** The total that an Admin approved last. Null before the first approval. */
+  approvedTotalSen: number | null;
+  /** The package or add-ons changed, and no Admin has confirmed yet that the customer knows. */
+  customerUpdateNeeded: boolean;
   /** Changes with every correction. Approving and confirming name the version that the Admin read. */
   version: string;
   /** Why an Admin declined or cancelled it. */
@@ -114,6 +118,7 @@ export type BookingErrorKind =
   | 'addon-unavailable'
   | 'quantity-exceeded'
   | 'option-conflict'
+  | 'customer-not-informed'
   | 'amount-mismatch'
   | 'not-open'
   | 'nothing-to-change'
@@ -144,6 +149,8 @@ interface RequestRow {
   contact_phone: string | null;
   addons: AddonLineRow[];
   total_sen: number | null;
+  approved_total_sen: number | null;
+  customer_update_needed: boolean;
   version: string;
 }
 
@@ -216,10 +223,14 @@ export class BookingService {
   }
 
   /** The customer can pay after this. Refused when the booking is no longer what the Admin saw. */
-  approveRequest(reviewed: BookingRequest): Promise<BookingResult<void>> {
+  approveRequest(
+    reviewed: BookingRequest,
+    customerInformed: boolean,
+  ): Promise<BookingResult<void>> {
     return this.call('approve_booking_request', {
       target_request_id: reviewed.id,
       reviewed_version: reviewed.version,
+      customer_informed: customerInformed,
     });
   }
 
@@ -256,13 +267,18 @@ export class BookingService {
   }
 
   /** Records the full payment and creates the event in one step. Returns the ID of the event. */
-  confirmPayment(reviewed: BookingRequest, payment: Payment): Promise<BookingResult<string>> {
+  confirmPayment(
+    reviewed: BookingRequest,
+    payment: Payment,
+    customerInformed: boolean,
+  ): Promise<BookingResult<string>> {
     return this.call('confirm_booking_payment', {
       target_request_id: reviewed.id,
       reviewed_version: reviewed.version,
       paid_amount_sen: payment.amountSen,
       paid_reference: payment.reference,
       paid_on: payment.paidOn,
+      customer_informed: customerInformed,
     });
   }
 
@@ -345,6 +361,8 @@ function toRequest(row: RequestRow): BookingRequest {
     contactPhone: row.contact_phone,
     addons: row.addons.map(toAddonLine),
     totalSen: row.total_sen,
+    approvedTotalSen: row.approved_total_sen,
+    customerUpdateNeeded: row.customer_update_needed,
     version: row.version,
   };
 }
@@ -374,6 +392,7 @@ const KIND_BY_DETAIL: Record<string, BookingErrorKind> = {
   ADDON_UNAVAILABLE: 'addon-unavailable',
   ADDON_QUANTITY_EXCEEDED: 'quantity-exceeded',
   ADDON_OPTION_CONFLICT: 'option-conflict',
+  CUSTOMER_NOT_INFORMED: 'customer-not-informed',
   AMOUNT_MISMATCH: 'amount-mismatch',
   REQUEST_NOT_OPEN: 'not-open',
   NOTHING_TO_CHANGE: 'nothing-to-change',

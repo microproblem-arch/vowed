@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { formatRm } from '../../core/models/booking.model';
 import { StatusChipComponent } from '../../shared/ui/status-chip.component';
 import { REQUEST_STATUS } from '../bookings/booking-feedback';
 import { BookingTotalComponent } from '../bookings/booking-total.component';
@@ -86,6 +87,9 @@ const WHATSAPP_GREETING = 'Hello Dua Dara, this is about my Vowed booking.';
               />
             } @else {
               <p>Dua Dara will suggest a package.</p>
+            }
+            @if (changeNotice(item); as notice) {
+              <p><b>Your booking changed.</b> {{ notice }}</p>
             }
             @if (item.status === 'submitted') {
               <p class="vw-hint">
@@ -241,6 +245,20 @@ export class OwnBookingsComponent {
   protected whatsappUrl(item: OwnBooking): string | null {
     const number = this.whatsappNumber();
     return number ? bookingWhatsappUrl(number, WHATSAPP_GREETING, item) : null;
+  }
+
+  /** Null when Dua Dara changed nothing that the customer still has to hear about. */
+  protected changeNotice(item: OwnBooking): string | null {
+    const { status, totalSen, approvedTotalSen, customerUpdateNeeded } = item;
+    if (!customerUpdateNeeded || totalSen === null || !this.canWithdraw(item)) {
+      return null;
+    }
+    if (status === 'approved') {
+      return `Dua Dara changed the package or add-ons of this booking. The total is still ${formatRm(totalSen)}.`;
+    }
+    return approvedTotalSen === null || approvedTotalSen === totalSen
+      ? 'Dua Dara changed the package or add-ons of this booking and will confirm it before you pay.'
+      : `The total changed from ${formatRm(approvedTotalSen)} to ${formatRm(totalSen)}. Dua Dara will confirm it before you pay.`;
   }
 
   protected canWithdraw({ status }: OwnBooking): boolean {

@@ -28,6 +28,8 @@ const booking: OwnBooking = {
     },
   ],
   totalSen: 11900,
+  approvedTotalSen: 11900,
+  customerUpdateNeeded: false,
 };
 const printedQr: AddonOption = {
   id: 'a1',
@@ -135,6 +137,35 @@ describe('Customer booking pages', () => {
       expect(page.view().querySelector('li')?.textContent).toContain('VWD-2026-000123');
     },
   );
+
+  it.each<[Partial<OwnBooking>, string]>([
+    [
+      { status: 'submitted', approvedTotalSen: 10500, customerUpdateNeeded: true },
+      'The total changed from RM 105 to RM 119. Dua Dara will confirm it before you pay.',
+    ],
+    [
+      { status: 'submitted', customerUpdateNeeded: true },
+      'Dua Dara changed the package or add-ons of this booking and will confirm it before you pay.',
+    ],
+    [
+      { status: 'approved', customerUpdateNeeded: true },
+      'Dua Dara changed the package or add-ons of this booking. The total is still RM 119.',
+    ],
+  ])('tells the customer about a change: %j', async (changes, notice) => {
+    payments.listBookings.mockResolvedValue(ok([{ ...booking, ...changes }]));
+    const page = await open('/couple/bookings');
+    expect(page.text().replace(/\s+/g, ' ')).toContain(notice);
+  });
+
+  it.each<Partial<OwnBooking>>([
+    {},
+    { status: 'submitted', approvedTotalSen: null },
+    { status: 'cancelled', customerUpdateNeeded: true, approvedTotalSen: 10500 },
+  ])('shows no change notice when there is nothing to know: %j', async (changes) => {
+    payments.listBookings.mockResolvedValue(ok([{ ...booking, ...changes }]));
+    const page = await open('/couple/bookings');
+    expect(page.text()).not.toMatch(/total changed|changed the package/);
+  });
 
   it('sends the customer of a paid booking to Dua Dara to move or cancel it', async () => {
     payments.listBookings.mockResolvedValue(ok([{ ...booking, status: 'booked' }]));

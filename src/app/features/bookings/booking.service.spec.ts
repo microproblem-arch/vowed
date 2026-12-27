@@ -50,6 +50,8 @@ const row = {
     },
   ],
   total_sen: 8990,
+  approved_total_sen: 7990,
+  customer_update_needed: true,
   version: 'v1',
 };
 
@@ -141,10 +143,11 @@ describe('BookingService', () => {
   it('approves the version of the booking that the Admin read', async () => {
     const reviewed = await readBooking();
     respond(200, null);
-    await service.approveRequest(reviewed);
+    expect(reviewed).toMatchObject({ approvedTotalSen: 7990, customerUpdateNeeded: true });
+    await service.approveRequest(reviewed, true);
     expect(sent()).toEqual({
       path: '/rest/v1/rpc/approve_booking_request',
-      body: { target_request_id: 'r1', reviewed_version: 'v1' },
+      body: { target_request_id: 'r1', reviewed_version: 'v1', customer_informed: true },
     });
   });
 
@@ -157,7 +160,10 @@ describe('BookingService', () => {
       paidOn: '2026-12-22',
     };
 
-    expect(await service.confirmPayment(reviewed, payment)).toEqual({ ok: true, value: 'event-1' });
+    expect(await service.confirmPayment(reviewed, payment, false)).toEqual({
+      ok: true,
+      value: 'event-1',
+    });
     expect(sent()).toEqual({
       path: '/rest/v1/rpc/confirm_booking_payment',
       body: {
@@ -166,6 +172,7 @@ describe('BookingService', () => {
         paid_amount_sen: 8990,
         paid_reference: 'REF-1',
         paid_on: '2026-12-22',
+        customer_informed: false,
       },
     });
   });
@@ -180,6 +187,7 @@ describe('BookingService', () => {
     [409, { code: 'PT409', details: 'ADDON_UNAVAILABLE' }, 'addon-unavailable'],
     [409, { code: 'PT409', details: 'AMOUNT_MISMATCH' }, 'amount-mismatch'],
     [409, { code: 'PT409', details: 'ADDON_OPTION_CONFLICT' }, 'option-conflict'],
+    [409, { code: 'PT409', details: 'CUSTOMER_NOT_INFORMED' }, 'customer-not-informed'],
     [404, { code: 'PT404', details: 'CUSTOMER_NOT_FOUND' }, 'not-found'],
     [404, { code: 'PGRST202', details: 'No function matches' }, 'unavailable'],
     [403, { code: '42501' }, 'forbidden'],

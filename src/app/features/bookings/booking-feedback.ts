@@ -18,6 +18,7 @@ export const BOOKING_ERROR_MESSAGES: Record<BookingErrorKind, string> = {
   'quantity-exceeded':
     'The largest quantity of an add-on has changed. Check the add-ons, then save again.',
   'option-conflict': 'Choose one option of each service.',
+  'customer-not-informed': 'Tell the customer about the changes, then tick the box to confirm it.',
   'amount-mismatch':
     'The amount must equal the booking total, and the total may have changed. Reload the page to check it.',
   'not-open':

@@ -26,6 +26,10 @@ export interface OwnBooking {
   addons: AddonLine[];
   /** The package and all add-ons. Null until a package is chosen. */
   totalSen: number | null;
+  /** The total that Dua Dara approved last. Null before the first approval. */
+  approvedTotalSen: number | null;
+  /** Dua Dara changed the package or add-ons, and has not confirmed yet that the customer knows. */
+  customerUpdateNeeded: boolean;
 }
 
 export type OwnBookingErrorKind =
@@ -66,6 +70,8 @@ interface OwnBookingRow {
   price_sen: number | null;
   addons: AddonLineRow[];
   total_sen: number | null;
+  approved_total_sen: number | null;
+  customer_update_needed: boolean;
 }
 
 interface PublicPackageRow {
@@ -207,5 +213,7 @@ function toOwnBooking(row: OwnBookingRow): OwnBooking {
     priceSen: row.price_sen,
     addons: row.addons.map(toAddonLine),
     totalSen: row.total_sen,
+    approvedTotalSen: row.approved_total_sen,
+    customerUpdateNeeded: row.customer_update_needed,
   };
 }
