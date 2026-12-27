@@ -33,18 +33,104 @@ The app needs **no environment variables** in Cloudflare. The staging URL and pu
 
 In the new project, turn off preview deployments for other branches. A Pages project serves Angular routes after a refresh without extra settings.
 
-## Next release: manual payment, add-ons and WhatsApp (not deployed)
+## Stage 1 release plan for staging (not approved, not deployed)
 
-Built and tested locally on the branch `vowed-manual-booking`. **Staging still has the simulated FPX bank.** Deploy only after approval, all parts from the same commit, because the old website cannot work with the new database:
+Everything in Stage 1 that can be tested without a production environment: manual payment, add-ons, WhatsApp links, real packages on the homepage, Bookings as the Admin start page, the publishing switch, and stronger passwords. It is on the local branch `vowed-manual-booking`, on top of `staging` at `59cd455`.
 
-1. Apply `20261225100000`, `20261225110000`, `20261225120000`, `20261225130000` and `20261225140000`. They end open test payments, switch the test bank off, and add the QR code and downloads to packages that lack them. `20261225130000` removes videos from every package. `20261225140000` pauses publishing. Bookings, events and purchases stay.
-2. Deploy the website.
-3. Delete the old function: `npx supabase functions delete payment`.
-4. As an Admin, open **Settings** and **turn publishing on**, because the migration pauses it and staging needs it for testing.
-5. Enter the WhatsApp number there. Then create the packages and add-ons, and make them active. The homepage shows them to everyone at once, so enter approved prices only. The seed file never runs on staging.
-6. On a phone and a computer, open the WhatsApp links on the homepage and on a booking. Check that they reach the business account with the message filled in.
+**Do not start before the plan is approved.** Staging still has the simulated FPX bank. The database and website must be released together, because neither works with the old version of the other. Bookings are unavailable for the few minutes between steps 4 and 5.
 
-An unpaid booking from before this release has no phone number. An Admin adds one with **Correct details**.
+### What changes
+
+| Part           | Change                                                                                                                                   |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Database       | Five migrations, in the order below. Staging is at `20261222170000`, checked on 27 December                                              |
+| Edge Functions | Delete `payment`. `create-customer`, `resend-invitation` and `guest-media` did not change, so do not deploy them                         |
+| Website        | New build of the Pages project `vowed-staging`. The build command, URL and publishable key stay the same, and there are no new variables |
+| Auth           | Password rules and Site URL, by hand in the dashboard                                                                                    |
+
+| Migration        | Effect on existing records                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `20261225100000` | Ends open test payments, switches the test bank off, and adds the QR code and downloads to packages that lack them |
+| `20261225110000` | Adds add-ons, phone numbers and manual payment. Older unpaid bookings stay valid, without a phone number           |
+| `20261225120000` | Adds the business settings, without a WhatsApp number                                                              |
+| `20261225130000` | Removes videos from packages. Bookings and events that were sold with them keep them                               |
+| `20261225140000` | Pauses publishing until an Admin turns it on. Published invitations keep working                                   |
+
+### Before the release
+
+- [ ] The release plan is approved, and `vowed-manual-booking` is merged into `staging` and pushed.
+- [ ] Nobody is testing on staging.
+- [ ] Custom SMTP is set up. Without it, invitations reach only members of the Supabase project, and part 3 of the acceptance checklist needs such an address.
+
+### Steps
+
+1. From a clean checkout of `staging`, with `npm ci` done, check the target and the pending changes. The project must be `ncrykbpjsjkurmjbkcuk`, with exactly the five migrations above pending. Otherwise stop.
+
+   ```bash
+   npx supabase link --project-ref ncrykbpjsjkurmjbkcuk
+   npx supabase migration list --remote
+   npx supabase db push --remote --dry-run
+   ```
+
+2. Save a backup outside the repository. It contains customer details, so never commit or share it.
+
+   ```bash
+   npx supabase db dump --remote --file <private-folder>/staging-schema.sql
+   npx supabase db dump --remote --data-only --use-copy --file <private-folder>/staging-data.sql
+   ```
+
+3. Build the website first, so a broken build stops the release before the database changes: `npm run build:staging`.
+4. Apply the migrations: `npx supabase db push --remote`. Never add `--include-seed`. Each migration is applied completely or not at all. If one fails, the ones before it stay: go to [Rollback](#rollback).
+5. Deploy the website at once:
+
+   ```bash
+   npx wrangler pages deploy dist/vowed/browser --project-name vowed-staging --branch staging
+   ```
+
+6. In the Supabase dashboard, set the password rules and the Site URL from the [Auth table](#3-set-up-auth-in-the-supabase-dashboard). Existing passwords keep working.
+7. As an Admin, open **Settings**, turn publishing on and enter the WhatsApp number. Create the packages and add-ons. The homepage shows active ones to everyone at once.
+8. Check that login, the homepage, **Bookings** and an existing invitation work. Then do the [acceptance checklist](ACCEPTANCE_CHECKLIST.md).
+9. When it is accepted, delete the old function: `npx supabase functions delete payment`. Until then it only returns errors, and keeping it makes a rollback easier.
+
+### Rollback
+
+Prefer a correction with a new migration. Roll back only when staging is unusable and nobody has used the new version yet.
+
+| Problem                                     | What to do                                                                                                                                                                                  |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The build fails, or step 1 shows a surprise | Stop. Nothing has changed                                                                                                                                                                   |
+| A migration fails                           | The failed one left nothing behind. Correct it and run `db push` again. To go back instead, note which ones were applied. The script below only undoes all five, so ask the developer first |
+| Only the website is wrong                   | Correct it and deploy again. The previous website does not work with the new database                                                                                                       |
+| Everything must go back                     | Follow the steps below, in this order                                                                                                                                                       |
+
+1. Run [`20261225_booking_release.sql`](supabase/rollback/20261225_booking_release.sql) in the SQL editor of `vowed-staging`. It keeps customers, bookings, events, purchases and history. It deletes add-ons, booking phone numbers and settings.
+2. Mark the migrations as undone:
+
+   ```bash
+   npx supabase migration repair 20261225100000 20261225110000 20261225120000 20261225130000 20261225140000 --status reverted --remote
+   ```
+
+3. In Cloudflare, open the project `vowed-staging`, **Deployments**, and roll back to the previous deployment.
+4. If the function `payment` was deleted, deploy it again from commit `59cd455`: `npx supabase functions deploy payment --remote --use-api`.
+5. To use the test bank again, set `allowed_server_url` of `mock_fpx` in `cfg_payment_provider` to the project URL.
+
+**The script stops without changing anything once someone has saved an add-on or a setting,** because the old version does not know those history entries. After step 7 of the release, correct problems with a new migration. The backup is the last resort, and restoring it on the hosted project has not been tested.
+
+The password rules can stay after a rollback. The old activation page asks for 6 characters, and then reports a weaker password as refused.
+
+### Rehearsed locally on 27 December
+
+On a separate, temporary Supabase stack. The commands against the hosted project were not run, except listing its migrations and functions.
+
+| Check                                                                                                                   | Result |
+| ----------------------------------------------------------------------------------------------------------------------- | ------ |
+| Upgrade from `20261222170000` with events, purchases, open bookings, test payments and a package with videos            | Passed |
+| Events, purchases, revenue, bookings, storage, profiles and logins are identical after it                               | Passed |
+| Afterwards, old passwords log in, the published invitation opens, and an old booking without a phone number can be paid | Passed |
+| The rollback script restores the old structure exactly and keeps the records                                            | Passed |
+| The rollback script refuses after an add-on was saved, and changes nothing                                              | Passed |
+| A failing migration leaves nothing behind                                                                               | Passed |
+| All 18 migrations and the seed file on an empty database, followed by all nine database suites                          | Passed |
 
 ## Production (planned)
 
@@ -75,23 +161,7 @@ Commit `55c933b`: Admin packages, bookings, simulated payments, Admin events and
 
 **Before testing:** staging has no packages. An Admin creates one first.
 
-### Manual test
-
-Use an iPhone with Safari and an Android phone with Chrome for the guest steps.
-
-- [ ] Admin: log in, open **Packages**, and create an active package with all features except video.
-- [ ] Couple: log in, and see that there are no events. Send a booking.
-- [ ] Admin: approve the booking.
-- [ ] Admin: confirm the full payment.
-- [ ] Couple: **Set up your event**.
-- [ ] Couple: save the event details, choose a theme, write a welcome message and publish.
-- [ ] Phone: scan the QR code, join with a name, and send a wish.
-- [ ] Phone: take one photo and choose one from the gallery. Both upload.
-- [ ] Couple: see the photos in **Guest album** and the wish in **Guest wishes**.
-- [ ] Couple: change the welcome message. The same link shows the new text.
-- [ ] Couple: switch photos off in **Guest sharing**. The phone no longer offers them after a refresh.
-- [ ] Phone: open the link inside WhatsApp.
-- [ ] Admin: cancel the event. The link shows that it is not available.
+**Manual test:** use the [acceptance checklist](ACCEPTANCE_CHECKLIST.md) after the next release.
 
 ## Customer accounts release (20 December 2026)
 
@@ -145,11 +215,12 @@ Do not run `supabase config push` from the repository, because its file holds lo
 
 | Setting                    | Value                                                                                     |
 | -------------------------- | ----------------------------------------------------------------------------------------- |
-| Site URL                   | `https://vowed.duadara.com`. Use the `pages.dev` address until the domain moves           |
+| Site URL                   | `https://vowed-staging.pages.dev`. Invitation links are built from it                     |
 | Redirect URLs              | None needed. The invitation link is built from the Site URL                               |
 | Allow new users to sign up | Off (done)                                                                                |
 | Anonymous sign-ins         | Off (done). Guests do not use them                                                        |
-| Minimum password length    | At least 8. The address is public                                                         |
+| Minimum password length    | 10. Existing shorter passwords keep working                                               |
+| Password requirements      | Letters and digits                                                                        |
 | SMTP                       | A custom provider. The built-in one sends only to the project's own team                  |
 | Invite email               | Subject and content of [`supabase/templates/invite.html`](supabase/templates/invite.html) |
 

@@ -1,0 +1,2 @@
+# Windows checkouts would otherwise put CRLF inside stored function bodies, which then differ between databases.
+*.sql text eol=lf

@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -6,6 +7,9 @@ export const localUrl = 'http://127.0.0.1:54321';
 export const clientOptions = {
   auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
 };
+
+/** A random password that meets the Auth rules. Random characters alone sometimes have no number. */
+export const newPassword = () => `${randomBytes(24).toString('base64url')}a1`;
 
 async function runCli(...args) {
   const cli = fileURLToPath(

@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { createEventFixtures, dateFromToday } from './event-fixtures.mjs';
-import { changeLocalDatabase, localUrl, queryLocalDatabase } from './local-supabase.mjs';
+import {
+  changeLocalDatabase,
+  localUrl,
+  newPassword,
+  queryLocalDatabase,
+} from './local-supabase.mjs';
 
 const GIGABYTE = 1_000_000_000;
 
@@ -402,7 +407,7 @@ test('local guest photos', async (t) => {
     const withdrawn = await client.rpc('withdraw_booking_request', withdrawal);
     assert.equal(withdrawn.error?.details, 'REQUEST_NOT_OPEN');
     assert.ok((await client.auth.getUser()).error);
-    const password = randomBytes(24).toString('base64url');
+    const password = newPassword();
     assert.ok((await client.auth.updateUser({ password })).error);
 
     // Guests are not affected.

@@ -11,9 +11,9 @@ import { AuthService } from '../../core/auth/auth.service';
 import { PORTAL_PATH_BY_ROLE } from '../../core/auth/portal-role';
 import { IconComponent } from '../../shared/ui/icon.component';
 
-// Mirrors auth.minimum_password_length in supabase/config.jsonc. Auth stays the authority and
-// reports a weak password if a hosted project is configured more strictly.
-export const MINIMUM_PASSWORD_LENGTH = 6;
+// Mirrors minimum_password_length and password_requirements in supabase/config.jsonc. Auth stays the
+// authority and reports a weak password if a hosted project is configured more strictly.
+export const MINIMUM_PASSWORD_LENGTH = 10;
 // Supabase Auth rejects passwords longer than 72 bytes of UTF-8.
 export const MAXIMUM_PASSWORD_BYTES = 72;
 
@@ -26,6 +26,10 @@ const passwordValidator: ValidatorFn = (control) => {
   }
   if (password.length < MINIMUM_PASSWORD_LENGTH) {
     return { tooShort: true };
+  }
+  // Auth counts only the letters A to Z.
+  if (!/[a-z]/i.test(password) || !/[0-9]/.test(password)) {
+    return { tooSimple: true };
   }
   return new TextEncoder().encode(password).length > MAXIMUM_PASSWORD_BYTES
     ? { tooLong: true }
@@ -155,7 +159,7 @@ export class ActivateAccountComponent {
           break;
         case 'weak-password':
           this.error.set(
-            'This password does not meet the account requirements. Choose a longer password.',
+            'This password does not meet the account requirements. Choose a longer one with letters and numbers.',
           );
           break;
         case 'too-long':
@@ -176,6 +180,9 @@ function passwordMessage(errors: ValidationErrors | null): string {
   }
   if (errors?.['tooShort']) {
     return `Use at least ${MINIMUM_PASSWORD_LENGTH} characters.`;
+  }
+  if (errors?.['tooSimple']) {
+    return 'Use at least one letter from A to Z and one number.';
   }
   return errors?.['tooLong']
     ? `Use a shorter password. The limit is ${MAXIMUM_PASSWORD_BYTES} bytes, and accented letters and emoji count as more than one.`

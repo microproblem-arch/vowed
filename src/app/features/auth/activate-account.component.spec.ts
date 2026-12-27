@@ -79,10 +79,10 @@ describe('ActivateAccountComponent', () => {
 
     expect(view.querySelector('h1')?.textContent).toBe('Set your password');
     expect(verifyInvitation).not.toHaveBeenCalled();
-    await submit(harness, view, 'correct horse');
+    await submit(harness, view, 'correct horse 1');
 
     expect(verifyInvitation).toHaveBeenCalledWith('token-fixture');
-    expect(setPassword).toHaveBeenCalledWith('correct horse');
+    expect(setPassword).toHaveBeenCalledWith('correct horse 1');
     expect(TestBed.inject(Router).url).toBe('/couple');
   });
 
@@ -101,7 +101,7 @@ describe('ActivateAccountComponent', () => {
     verifyInvitation.mockResolvedValue('invalid-link');
     const { harness, view } = await open();
 
-    await submit(harness, view, 'correct horse');
+    await submit(harness, view, 'correct horse 1');
 
     expect(view.textContent).toContain('has expired, or has already been used');
     expect(view.querySelector('form')).toBeNull();
@@ -112,7 +112,7 @@ describe('ActivateAccountComponent', () => {
     verifyInvitation.mockResolvedValue('not-customer');
     const { harness, view } = await open();
 
-    await submit(harness, view, 'correct horse');
+    await submit(harness, view, 'correct horse 1');
 
     expect(view.textContent).toContain('not for a Vowed customer account');
     expect(setPassword).not.toHaveBeenCalled();
@@ -121,8 +121,11 @@ describe('ActivateAccountComponent', () => {
 
   it.each([
     ['', '', 'Enter a password.'],
-    ['short', 'short', 'Use at least 6 characters.'],
-    ['é'.repeat(37), 'é'.repeat(37), 'The limit is 72 bytes'],
+    ['short1', 'short1', 'Use at least 10 characters.'],
+    ['nine char', 'nine char', 'Use at least 10 characters.'],
+    ['0123456789', '0123456789', 'one letter from A to Z and one number'],
+    ['only letters', 'only letters', 'one letter from A to Z and one number'],
+    ['a1' + 'é'.repeat(36), 'a1' + 'é'.repeat(36), 'The limit is 72 bytes'],
   ])('rejects the password %j before calling Auth', async (password, confirmation, message) => {
     const { harness, view } = await open();
 
@@ -136,7 +139,7 @@ describe('ActivateAccountComponent', () => {
   it('requires a matching confirmation', async () => {
     const { harness, view } = await open();
 
-    await submit(harness, view, 'correct horse', 'correct horses');
+    await submit(harness, view, 'correct horse 1', 'correct horses 1');
 
     expect(view.querySelector('#activate-confirmation-error')?.textContent).toContain(
       'The passwords do not match.',
@@ -164,7 +167,7 @@ describe('ActivateAccountComponent', () => {
     setPassword.mockResolvedValue('saved');
     const { harness, view } = await open();
 
-    await submit(harness, view, 'correct horse');
+    await submit(harness, view, 'correct horse 1');
     view.querySelector('form')!.dispatchEvent(new Event('submit'));
     harness.fixture.detectChanges();
 
@@ -182,13 +185,13 @@ describe('ActivateAccountComponent', () => {
     setPassword.mockResolvedValueOnce('unavailable').mockResolvedValueOnce('saved');
     const { harness, view } = await open();
 
-    await submit(harness, view, 'correct horse');
+    await submit(harness, view, 'correct horse 1');
     expect(view.querySelector('[role="alert"]')?.textContent).toContain(
       'Your password could not be saved',
     );
     expect(TestBed.inject(Router).url).toBe(validLink);
 
-    await submit(harness, view, 'correct horse');
+    await submit(harness, view, 'correct horse 1');
     expect(verifyInvitation).toHaveBeenCalledTimes(1);
     expect(setPassword).toHaveBeenCalledTimes(2);
     expect(TestBed.inject(Router).url).toBe('/couple');
@@ -199,7 +202,7 @@ describe('ActivateAccountComponent', () => {
     setPassword.mockResolvedValue('weak-password');
     const { harness, view } = await open();
 
-    await submit(harness, view, 'correct horse');
+    await submit(harness, view, 'correct horse 1');
 
     expect(view.querySelector('[role="alert"]')?.textContent).toContain(
       'does not meet the account requirements',

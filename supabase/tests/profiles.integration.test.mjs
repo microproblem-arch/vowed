@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { createClient } from '@supabase/supabase-js';
-import { clientOptions, localUrl, readLocalKeys } from './local-supabase.mjs';
+import {
+  changeLocalDatabase,
+  clientOptions,
+  localUrl,
+  newPassword,
+  readLocalKeys,
+} from './local-supabase.mjs';
 
 test('local Auth and profile permissions', async (t) => {
   const { publishableKey, secretKey } = await readLocalKeys();
@@ -22,7 +28,7 @@ test('local Auth and profile permissions', async (t) => {
 
   async function provisionUser(label) {
     const email = `vow7-${label}-${randomUUID()}@example.test`;
-    const password = randomBytes(24).toString('base64url');
+    const password = newPassword();
     const { data, error } = await provisioner.auth.admin.createUser({
       email,
       password,
@@ -58,10 +64,24 @@ test('local Auth and profile permissions', async (t) => {
   const coupleClient = await signIn(couple);
   const unassignedClient = await signIn(unassigned);
 
+  await t.test('a password from before the stricter rules still logs in', async () => {
+    const user = await provisionUser('old-password');
+    // Set in the database, because Auth no longer accepts it.
+    await changeLocalDatabase([
+      `update auth.users set encrypted_password = extensions.crypt('old123', extensions.gen_salt('bf'))
+       where id = '${user.id}'`,
+    ]);
+    const client = await signIn({ ...user, password: 'old123' });
+    assert.equal((await client.auth.refreshSession()).error, null);
+    const weaker = await client.auth.updateUser({ password: 'old1234' });
+    assert.equal(weaker.error?.code, 'weak_password', 'A new password must meet the rules');
+    await signIn({ ...user, password: 'old123' });
+  });
+
   await t.test('local Auth rejects public registration and invalid credentials', async () => {
     const signup = await anonymous.auth.signUp({
       email: `vow7-signup-${randomUUID()}@example.test`,
-      password: randomBytes(24).toString('base64url'),
+      password: newPassword(),
     });
     if (signup.data.user) {
       createdUserIds.push(signup.data.user.id);
@@ -70,7 +90,7 @@ test('local Auth and profile permissions', async (t) => {
 
     const invalidLogin = await anonymous.auth.signInWithPassword({
       email: admin.email,
-      password: randomBytes(24).toString('base64url'),
+      password: newPassword(),
     });
     assert.equal(invalidLogin.error?.code, 'invalid_credentials');
   });

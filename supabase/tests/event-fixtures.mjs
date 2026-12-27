@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import {
   changeLocalDatabase,
   clientOptions,
   localUrl,
+  newPassword,
   queryLocalDatabase,
   readLocalKeys,
 } from './local-supabase.mjs';
@@ -69,7 +70,7 @@ export async function createEventFixtures(t, suite) {
 
   async function signInAs(role, label) {
     const email = `${suite}-${label}-${runId}@example.test`;
-    const password = randomBytes(24).toString('base64url');
+    const password = newPassword();
     const { data, error } = await trusted.auth.admin.createUser({
       email,
       password,

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createClient } from '@supabase/supabase-js';
@@ -10,6 +10,7 @@ import {
   changeLocalDatabase,
   clientOptions,
   localUrl,
+  newPassword,
   queryLocalDatabase,
   readLocalKeys,
 } from './local-supabase.mjs';
@@ -81,7 +82,7 @@ test('local customer management', async (t) => {
 
   async function account(label, role) {
     const email = emailFor(label);
-    const password = role ? randomBytes(24).toString('base64url') : undefined;
+    const password = role ? newPassword() : undefined;
     const { data, error } = await trusted.auth.admin.createUser({
       email,
       password,
@@ -247,7 +248,7 @@ test('local customer management', async (t) => {
     assert.ok(tokenHash, 'Invitation token is missing');
 
     const customer = createClient(localUrl, publishableKey, clientOptions);
-    const password = randomBytes(24).toString('base64url');
+    const password = newPassword();
     const beforeActivation = await customer.auth.signInWithPassword({
       email: customerEmail,
       password,
@@ -271,6 +272,11 @@ test('local customer management', async (t) => {
       'SENT',
       'Using the link alone must not count as activation',
     );
+    for (const weak of ['Nine12345', 'onlyletters', '0123456789']) {
+      const refusal = await customer.auth.updateUser({ password: weak });
+      assert.equal(refusal.error?.code, 'weak_password', weak);
+    }
+    assert.equal((await readCustomer(customerId)).invitation_status, 'SENT');
     assert.equal((await customer.auth.updateUser({ password })).error, null);
     const activatedCustomer = await readCustomer(customerId);
     assert.equal(activatedCustomer.invitation_status, 'ACTIVATED');
@@ -577,7 +583,7 @@ test('local customer management', async (t) => {
       await passResendLimit(id);
       assert.deepEqual((await resend(id, admin.token)).body, { invitation_status: 'SENT' });
 
-      const password = randomBytes(24).toString('base64url');
+      const password = newPassword();
       assert.ok((await abandoned.auth.updateUser({ password })).error, 'The old session must end');
       assert.equal((await useLink(newClient(), oldLink)).error?.code, 'otp_expired');
 
@@ -630,7 +636,7 @@ test('local customer management', async (t) => {
   await t.test('a deactivated customer is locked out at once and can be reactivated', async () => {
     const customer = await account('deactivated', 'COUPLE');
     const email = emailFor('deactivated');
-    const password = randomBytes(24).toString('base64url');
+    const password = newPassword();
     assert.equal((await customer.client.auth.updateUser({ password })).error, null);
     const readOwnProfile = () => customer.client.from('mst_profile').select('role');
     assert.equal((await readOwnProfile()).data.length, 1);
@@ -670,7 +676,7 @@ test('local customer management', async (t) => {
     assert.equal((await resend(id, admin.token)).body.code, 'INVITATION_NOT_ALLOWED');
     const client = newClient();
     const opened = await useLink(client, await readTokenHash(mailId));
-    const password = randomBytes(24).toString('base64url');
+    const password = newPassword();
     const saved = opened.error ?? (await client.auth.updateUser({ password })).error;
     assert.ok(saved, 'A deactivated customer must not activate the account');
     assert.notEqual((await readCustomer(id)).invitation_status, 'ACTIVATED');

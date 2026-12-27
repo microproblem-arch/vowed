@@ -15,7 +15,7 @@ Status labels used below:
 
 Snapshot from 25 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
 
-**Branch:** `vowed-manual-booking`, created from `staging`. It holds items 1 to 5 of [Stage 1](#development-roadmap), which are approved and committed, and the publishing restriction of item 6, which awaits review. Local only: not pushed, merged or deployed. `staging` includes the customer account changes from `vowed-customer-management`, which are deployed to staging but not merged into `dev`.
+**Branch:** `vowed-manual-booking`, created from `staging`. It holds items 1 to 5 of [Stage 1](#development-roadmap), and the publishing switch of item 6, which are approved and committed. The stronger password rules and the [staging release plan](DEPLOYMENT_READINESS.md#stage-1-release-plan-for-staging-not-approved-not-deployed) await review. Local only: not pushed, merged or deployed. `staging` includes the customer account changes from `vowed-customer-management`, which are deployed to staging but not merged into `dev`.
 
 | Commit    | Contents                                                        |
 | --------- | --------------------------------------------------------------- |
@@ -42,7 +42,9 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Admin portal start page:** Admins land on Bookings. The dashboard and storage monitoring only had sample data, so they have no route or link, and their old addresses lead to Bookings. The components stay in the repository. **Approved.** Local only.
 
-**Publishing switch:** an Admin pauses or allows publishing for all events at **Settings**. The database enforces it and records each change. It starts paused in a new database. It is on locally, and stays off in production until Stage 2 is accepted. The rules are in the [settings section](supabase/README.md#business-settings). Local only, awaits review.
+**Publishing switch:** an Admin pauses or allows publishing for all events at **Settings**. The database enforces it and records each change. It starts paused in a new database. It is on locally, and stays off in production until Stage 2 is accepted. The rules are in the [settings section](supabase/README.md#business-settings). **Approved.** Local only.
+
+**Passwords:** a new password needs at least 10 characters, with a letter and a number. Existing passwords keep working. Local only, awaits review.
 
 **Payments:** customers pay Dua Dara directly, and an Admin confirms it. The [payments section](supabase/README.md#payments) has the workflow. The simulated FPX bank is removed on this branch, and is still on staging.
 
@@ -56,7 +58,7 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Last test results**, on the local Supabase stack:
 
-| Check, 25 December                                                                  | Result            |
+| Check, 25 and 27 December                                                           | Result            |
 | ----------------------------------------------------------------------------------- | ----------------- |
 | Bookings, add-ons and payments integration suite                                    | 22 of 22 passed   |
 | Settings integration suite                                                          | 6 of 6 passed     |
@@ -66,8 +68,8 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 | Guests integration suite                                                            | 12 of 12 passed   |
 | Customers integration suite                                                         | 20 of 20 passed   |
 | Media integration suite                                                             | 12 of 12 passed   |
-| Profiles integration suite                                                          | 5 of 5 passed     |
-| All Angular tests                                                                   | 449 of 449 passed |
+| Profiles integration suite                                                          | 6 of 6 passed     |
+| All Angular tests                                                                   | 452 of 452 passed |
 | Production, staging and demo builds                                                 | Passed            |
 | Booking to event, with add-ons, a price change and a wrong amount, in headless Edge | Passed            |
 | Guest pages and couple albums in headless Edge                                      | Passed            |
@@ -75,12 +77,14 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 | Homepage packages and add-ons, at four screen widths, in headless Edge              | Passed            |
 | Admin start page, navigation and access by role, in headless Edge                   | Passed            |
 | Pausing publishing for a couple, their guests and an Admin, in headless Edge        | Passed            |
-| All migrations on an empty database                                                 | Passed            |
+| Password rules on the activation page, in headless Edge                             | Passed            |
+| All migrations and the seed file on an empty database, then all database suites     | Passed            |
+| Upgrade and rollback of the staging version, with existing records                  | Passed            |
 
 **Next steps**
 
-1. Review the publishing switch, then continue with the rest of item 6 of [Stage 1](#development-roadmap).
-2. Do the [manual staging test](DEPLOYMENT_READINESS.md#manual-test) on real phones, and check the open Auth settings in the same file.
+1. Approve or change the [staging release plan](DEPLOYMENT_READINESS.md#stage-1-release-plan-for-staging-not-approved-not-deployed), then release Stage 1 to staging.
+2. Do the [acceptance checklist](ACCEPTANCE_CHECKLIST.md) on staging with real phones.
 3. Review the photo module, then test it on real phones with the list below.
 4. Build deleting media, retention and cleanup. The order and drafts are in the [migration sequence](supabase/DATABASE_DESIGN.md#migration-sequence). Ask before running `db reset`, because it erases local data.
 5. Build [downloads](supabase/DATABASE_DESIGN.md#downloads) and videos as separate tasks.
@@ -96,11 +100,27 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Outstanding before production launch**, recorded on 25 December 2026:
 
-- [ ] **Payment reuse for cancelled events.** Review it with the client, above all when the new booking has a different total. Today the event records the new total, and any difference must be settled outside Vowed first, so recorded revenue can differ from the money received.
+- [ ] **Payment reuse for cancelled events.** Reviewed on 27 December. It needs a [decision](#payment-reuse-review), and a correction before production.
 - [x] **Temporary publishing restriction.** Built and tested locally. A new database starts with publishing paused. Turn it on in production only after Stage 2 is accepted.
 - [x] **WhatsApp integration** with the number from **Settings**: checked by hand and accepted. Enter the client's number before launch.
 - [ ] **No sale of unavailable features.** Customers must not be able to buy a package that advertises something that does not work yet. Videos are paused in the database and downloads are not advertised. Purchased packages keep the download entitlement, which starts working in Stage 2. Tell customers who ask, because albums end with their retention period.
-- [ ] **Manual acceptance testing** of the complete workflow, on real phones too, before any deployment.
+- [ ] **Manual acceptance testing** of the complete workflow on staging, on real phones too, with the [checklist](ACCEPTANCE_CHECKLIST.md).
+
+### Payment reuse review
+
+When an Admin books a cancelled event again, the new purchase replaces the old one in the revenue. The amount must equal the new total, whatever was really paid. Tested on 27 December:
+
+| Case                                                                         | Money received | Recorded revenue |
+| ---------------------------------------------------------------------------- | -------------- | ---------------- |
+| RM 49 paid, then booked again at RM 79 with the same payment                 | RM 49          | RM 79            |
+| RM 79 paid, then booked again at RM 49 with the same payment                 | RM 79          | RM 49            |
+| RM 49 paid and kept, then a second transfer of RM 49 marked as a replacement | RM 98          | RM 49            |
+
+Nothing records a top-up or refund. The form only asks the Admin to settle the difference first.
+
+**Proposed:** allow a replacement only with the same reference and the same total. For another total, the customer gets a refund and pays the new total in full, with a new reference and without marking a replacement. This follows the approved rule of full payment only, and needs a small migration. A cancelled event that was refunded would still count as revenue, which needs the refund policy. **Alternative:** record top-ups and refunds as payments of their own. That is more work and is close to the partial payments that are deferred.
+
+Until this is decided, do not book a cancelled event again with another total.
 
 **Known issues**
 
@@ -334,7 +354,7 @@ Do not build these without explicit scope approval:
 3. WhatsApp links on the homepage and on bookings. **Accepted** on 25 December 2026 after a manual check of the links.
 4. Real packages and add-ons on the homepage. Remove claims about videos and downloads, and stop offering videos in packages. Built. A later forward migration allows videos again when they work. Purchased entitlements never change.
 5. Hide the sample dashboard and storage pages. Admins land on Bookings. Built.
-6. Production: its own Supabase project and website, domain, account emails, stronger password rules, and publishing switched off. The publishing switch is built, awaiting review. The rest needs accounts and decisions.
+6. Production: its own Supabase project and website, domain, account emails, stronger password rules, and publishing switched off. The publishing switch and password rules are built. The rest starts after Stage 1 is accepted on staging.
 
 Done when a customer that an Admin created books with add-ons in production, an Admin confirms the payment, and the draft event appears.
 

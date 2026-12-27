@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { createClient } from '@supabase/supabase-js';
-import { clientOptions, localUrl, queryLocalDatabase, readLocalKeys } from './local-supabase.mjs';
+import {
+  clientOptions,
+  localUrl,
+  newPassword,
+  queryLocalDatabase,
+  readLocalKeys,
+} from './local-supabase.mjs';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -28,7 +34,7 @@ test('local package management', async (t) => {
 
   async function signInAs(role) {
     const email = `packages-${role.toLowerCase()}-${runId}@example.test`;
-    const password = randomBytes(24).toString('base64url');
+    const password = newPassword();
     const { data, error } = await trusted.auth.admin.createUser({
       email,
       password,
