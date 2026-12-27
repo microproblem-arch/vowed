@@ -1,6 +1,6 @@
 # Vowed staging deployment
 
-**27 December 2026. Status: Stage 1 and booking references are released to `vowed-staging` and accepted. Packages and service options are released there and await acceptance.** Address: https://vowed-staging.pages.dev. The domain `vowed.duadara.com` still shows the demo.
+**27 December 2026. Status: Stage 1, booking references, and packages and service options are released to `vowed-staging` and accepted.** For the last one, P5 to P9 were not checked by hand. Address: https://vowed-staging.pages.dev. The domain `vowed.duadara.com` still shows the demo.
 
 ## What is live today
 
@@ -71,17 +71,17 @@ Two migrations, `20261227110000_booking_references.sql` and `20261227120000_rest
 
 ## Packages and service options release
 
-**Released to `vowed-staging` on 27 December 2026** from commit `6c3cf2e`, both the database and the website. **Not accepted yet:** P1 to P10 must be done by hand. Four migrations, `20261227130000` to `20261227160000`, and the website. No function or Auth change.
+**Released to `vowed-staging` on 27 December 2026** from commit `6c3cf2e`, both the database and the website. **Accepted by the project owner on the same day.** P5 to P9 were checked by automated tests only, not by hand on staging. Four migrations, `20261227130000` to `20261227160000`, and the website. No function or Auth change.
 
-| Check on staging                                                                                                                                         | Result              |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Project `ncrykbpjsjkurmjbkcuk`, with exactly the four migrations pending                                                                                 | Passed              |
-| Backup of structure and data, saved outside the repository. It was not restored as a test                                                                | Saved               |
-| Website built before the migrations, and the live files are from that build                                                                              | Passed              |
-| The 4 bookings kept their reference, status, agreed package and price. Payments, purchases, events, storage, customers, photos and history are identical | Passed              |
-| Visitors cannot read services, bookings or history. Sign-up is off                                                                                       | Passed              |
-| Homepage on phone and desktop width, login and protected pages, in headless Edge                                                                         | Passed              |
-| Pages after signing in, by hand                                                                                                                          | **Open:** P1 to P10 |
+| Check on staging                                                                                                                                         | Result                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Project `ncrykbpjsjkurmjbkcuk`, with exactly the four migrations pending                                                                                 | Passed                                     |
+| Backup of structure and data, saved outside the repository. It was not restored as a test                                                                | Saved                                      |
+| Website built before the migrations, and the live files are from that build                                                                              | Passed                                     |
+| The 4 bookings kept their reference, status, agreed package and price. Payments, purchases, events, storage, customers, photos and history are identical | Passed                                     |
+| Visitors cannot read services, bookings or history. Sign-up is off                                                                                       | Passed                                     |
+| Homepage on phone and desktop width, login and protected pages, in headless Edge                                                                         | Passed                                     |
+| Pages after signing in, by hand                                                                                                                          | P1 to P4 and P10 passed. P5 to P9 not done |
 
 After the website was live, SQL added the service "TEST Ice cream booth" (50 servings RM 300, 100 servings RM 450, 100 matcha servings RM 450) and "TEST Extra printed card" (RM 3, up to 100). They are active, so the staging homepage shows them. The history records them without an Admin.
 
