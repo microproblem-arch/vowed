@@ -29,6 +29,8 @@ const booking: OwnBooking = {
   ],
   totalSen: 11900,
   approvedTotalSen: 11900,
+  printedInvitations: 20,
+  storageGb: 5,
   customerUpdateNeeded: false,
 };
 const printedQr: AddonOption = {
@@ -197,6 +199,28 @@ describe('Customer booking pages', () => {
     addons: booking.addons,
     totalSen: 11900,
   };
+
+  it('shows printed invitations and storage with the package and in the total', async () => {
+    const page = await fillBooking();
+    const included = '20 printed invitations · 5 GB of photo storage';
+    expect(page.view().querySelector('.option')?.textContent).toContain(included);
+    expect(page.view().querySelector('app-booking-total')?.textContent).toContain(included);
+    expect(page.text().split('Printing and delivery are arranged')).toHaveLength(2);
+  });
+
+  it('leaves out printing when the package has no printed invitations', async () => {
+    const listed = await payments.listPackages();
+    const [offer] = listed.ok ? listed.value : expect.fail();
+    payments.listPackages.mockResolvedValue(ok([{ ...offer, printedInvitations: 0 }]));
+    const page = await fillBooking();
+    expect(page.view().querySelector('.option')?.textContent).toContain('5 GB of photo storage');
+    expect(page.text()).not.toMatch(/printed invitation|Printing and delivery/);
+  });
+
+  it('shows what the package of a booking agreed', async () => {
+    const page = await open('/couple/bookings');
+    expect(page.text()).toContain('20 printed invitations · 5 GB of photo storage');
+  });
 
   it('sends a booking with its package, add-ons and total', async () => {
     payments.send.mockResolvedValue(ok('r1'));

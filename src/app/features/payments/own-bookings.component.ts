@@ -7,6 +7,7 @@ import { REQUEST_STATUS } from '../bookings/booking-feedback';
 import { BookingTotalComponent } from '../bookings/booking-total.component';
 import { bookingWhatsappUrl } from '../bookings/booking-whatsapp';
 import { COUPLE_PAGE_STYLES } from '../couple/couple-page.styles';
+import { formatInclusions } from '../packages/package-feedback';
 import { injectWhatsappNumber } from '../settings/whatsapp-number';
 import {
   OWN_BOOKING_ERROR_MESSAGES,
@@ -81,6 +82,7 @@ const WHATSAPP_GREETING = 'Hello Dua Dara, this is about my Vowed booking.';
             @if (item.packageName && item.priceSen !== null && item.totalSen !== null) {
               <app-booking-total
                 [packageName]="item.packageName + ' package'"
+                [includes]="formatInclusions(item)"
                 [priceSen]="item.priceSen"
                 [addons]="item.addons"
                 [totalSen]="item.totalSen"
@@ -221,6 +223,7 @@ export class OwnBookingsComponent {
   protected readonly withdrawingId = signal<string | null>(null);
   protected readonly actionError = signal<OwnBookingErrorKind | null>(null);
   protected readonly chips = REQUEST_STATUS;
+  protected readonly formatInclusions = formatInclusions;
   protected readonly messages = OWN_BOOKING_ERROR_MESSAGES;
 
   constructor() {

@@ -122,9 +122,18 @@ const EN = {
     albumPeriod: (days: number) => `${enDays(days)} after the event`,
     themes: 'Themes',
     photoStyles: 'Photo styles',
+    printed: (count: number) =>
+      count === 1 ? '1 printed invitation' : `${count} printed invitations`,
+    compare: 'Compare packages',
+    price: 'Price',
+    printedInvitations: 'Printed invitations',
+    none: 'None',
+    storage: 'Storage limit',
+    storageLimit: (gb: number) => `${gb} GB of photo storage`,
     addonsTitle: 'Add-ons',
     addonsBody: 'Add these to any package. We confirm availability for your date.',
     eachUpTo: (quantity: number) => `each, up to ${quantity}`,
+    chooseOne: 'Choose one',
     features: {
       invitation: 'Digital invitation',
       qr: 'QR code',
@@ -156,7 +165,7 @@ const EN = {
       {
         question: 'How are photos uploaded?',
         answer:
-          'Straight from the guest’s browser to your album. There is no fixed number of photos per guest, subject to fair use.',
+          'Straight from the guest’s browser to your album. There is no fixed number of photos per guest. All photos together share the storage of your package.',
       },
       {
         question: 'Who can see the wedding album?',
@@ -310,10 +319,18 @@ const MS: PublicText = {
     albumPeriod: (days) => `${days} hari selepas majlis`,
     themes: 'Tema',
     photoStyles: 'Gaya gambar',
+    printed: (count) => `${count} jemputan bercetak`,
+    compare: 'Bandingkan pakej',
+    price: 'Harga',
+    printedInvitations: 'Jemputan bercetak',
+    none: 'Tiada',
+    storage: 'Had storan',
+    storageLimit: (gb) => `Storan gambar ${gb} GB`,
     addonsTitle: 'Perkhidmatan tambahan',
     addonsBody:
       'Boleh ditambah pada mana-mana pakej. Kami akan mengesahkan ketersediaan untuk tarikh anda.',
     eachUpTo: (quantity) => `seunit, hingga ${quantity}`,
+    chooseOne: 'Pilih satu',
     features: {
       invitation: 'Jemputan digital',
       qr: 'Kod QR',
@@ -345,7 +362,7 @@ const MS: PublicText = {
       {
         question: 'Bagaimana gambar dimuat naik?',
         answer:
-          'Terus dari pelayar tetamu ke album anda. Tiada had tetap bilangan gambar bagi setiap tetamu, tertakluk kepada penggunaan berpatutan.',
+          'Terus dari pelayar tetamu ke album anda. Tiada had tetap bilangan gambar bagi setiap tetamu. Semua gambar berkongsi storan pakej anda.',
       },
       {
         question: 'Siapa boleh melihat album perkahwinan?',

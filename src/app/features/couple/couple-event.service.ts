@@ -42,6 +42,8 @@ export interface CoupleEvent extends EventSetup {
   photoFilters: readonly PhotoFilter[];
   uploadsEndOn: string;
   retentionEndsOn: string;
+  /** Printed cards that come with the package. */
+  printedInvitations: number;
 }
 
 export interface EventActivity {
@@ -102,7 +104,7 @@ const COLUMN_OF: Record<keyof EventSetup, string> = {
 };
 
 const EVENT_COLUMNS = `id, slug, event_name, event_date, status, package_name, features, themes,
-  photo_filters, uploads_end_on, retention_ends_on, ${Object.values(COLUMN_OF).join(', ')}`;
+  photo_filters, uploads_end_on, retention_ends_on, printed_invitations, ${Object.values(COLUMN_OF).join(', ')}`;
 
 interface EventRow {
   id: string;
@@ -116,6 +118,7 @@ interface EventRow {
   photo_filters: PhotoFilter[];
   uploads_end_on: string;
   retention_ends_on: string;
+  printed_invitations: number;
   bride_name: string | null;
   groom_name: string | null;
   start_time: string | null;
@@ -256,6 +259,7 @@ function toCoupleEvent(row: EventRow): CoupleEvent {
     photoFilters: row.photo_filters,
     uploadsEndOn: row.uploads_end_on,
     retentionEndsOn: row.retention_ends_on,
+    printedInvitations: row.printed_invitations,
     brideName: row.bride_name ?? '',
     groomName: row.groom_name ?? '',
     startTime: row.start_time?.slice(0, 5) ?? '',

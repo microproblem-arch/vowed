@@ -5,6 +5,7 @@ import { WEDDING_THEME_NAMES } from '../../core/models/wedding-event.model';
 import { whatsappUrl } from '../../core/phone';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { SampleBadgeComponent } from '../../shared/ui/sample-badge.component';
+import { type AddonEntry, addonEntries } from '../addons/addon-entries';
 import { currentPriceSen, type PublicPackage } from '../packages/package.service';
 import { OwnBookingService } from '../payments/own-booking.service';
 import { type AdvertisedFeature, injectPublicText } from './public-text';
@@ -34,7 +35,9 @@ export class PublicOffersComponent {
         this.bookings.listPackages(),
         this.bookings.listAddons(),
       ]);
-      return packages.ok && addons.ok ? { packages: packages.value, addons: addons.value } : null;
+      return packages.ok && addons.ok
+        ? { packages: packages.value, addons: addonEntries(addons.value) }
+        : null;
     },
   });
 

@@ -12,6 +12,7 @@ import { CoupleEventService, type CoupleEvent } from './couple-event.service';
 import { CoupleEventStore } from './couple-event.store';
 import { CoupleEventsComponent } from './couple-events.component';
 import { CoupleInvitationComponent } from './couple-invitation.component';
+import { CouplePackageComponent } from './couple-package.component';
 import { CoupleSharingComponent } from './couple-sharing.component';
 import { CoupleWishesComponent } from './couple-wishes.component';
 
@@ -27,6 +28,7 @@ const draft: CoupleEvent = {
   photoFilters: ['original'],
   uploadsEndOn: '2090-09-19',
   retentionEndsOn: '2090-10-12',
+  printedInvitations: 20,
   brideName: 'Sofea',
   groomName: 'Irfan',
   startTime: '11:00',
@@ -101,6 +103,7 @@ describe('Couple event pages', () => {
               page('invitation', CoupleInvitationComponent),
               page('sharing', CoupleSharingComponent),
               page('wishes', CoupleWishesComponent),
+              page('package', CouplePackageComponent),
             ],
           },
         ]),
@@ -295,6 +298,16 @@ describe('Couple event pages', () => {
     expect(page.view().querySelector<HTMLInputElement>('[name=wishesEnabled]')?.disabled).toBe(
       true,
     );
+  });
+
+  it.each([
+    [20, true],
+    [0, false],
+  ])('shows %i printed invitations of the package: %s', async (printedInvitations, isShown) => {
+    const { view } = await open('package', [{ ...draft, printedInvitations }]);
+    const facts = view().querySelector('.facts')!.textContent!;
+    expect(facts.includes('Printed invitations')).toBe(isShown);
+    expect(facts).not.toContain('GB');
   });
 
   it('lists wishes a page at a time', async () => {

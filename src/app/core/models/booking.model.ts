@@ -20,7 +20,7 @@ export interface ServicePackage {
   retentionMonths: number;
   features: PackageFeature[];
   themes: WeddingTheme[];
-  /** Admin-only internal allocation. Never expose it in Couple or guest views. */
+  /** The storage limit of all photos of an event. */
   internalStorageGb: number;
   recommendedFor: string;
   status: PackageStatus;

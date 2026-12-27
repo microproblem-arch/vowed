@@ -9,7 +9,12 @@ import type { AddonLine } from '../addons/addon-validation';
   template: `
     <dl>
       <div>
-        <dt>{{ packageName() }}</dt>
+        <dt>
+          {{ packageName() }}
+          @if (includes()) {
+            <span class="vw-hint">{{ includes() }}</span>
+          }
+        </dt>
         <dd>{{ formatRm(priceSen()) }}</dd>
       </div>
       @for (line of addons(); track line.addonId) {
@@ -64,6 +69,8 @@ import type { AddonLine } from '../addons/addon-validation';
 })
 export class BookingTotalComponent {
   readonly packageName = input.required<string>();
+  /** What comes with the package, such as printed invitations. */
+  readonly includes = input('');
   readonly priceSen = input.required<number>();
   readonly addons = input.required<readonly AddonLine[]>();
   readonly totalSen = input.required<number>();

@@ -34,6 +34,13 @@
           <p>{{ item.description }}</p>
         }
         <ul class="included">
+          @if (item.printedInvitations > 0) {
+            <li>
+              <app-icon name="check" [size]="16" [stroke]="2.4" />{{
+                copy.printed(item.printedInvitations)
+              }}
+            </li>
+          }
           @for (feature of featuresOf(item); track feature) {
             <li><app-icon name="check" [size]="16" [stroke]="2.4" />{{ feature }}</li>
           }
@@ -66,24 +73,108 @@
       <li class="vw-pane failure">{{ copy.empty }}</li>
     }
   </ul>
+  @if (current.packages.length) {
+    <details class="compare">
+      <summary>{{ copy.compare }}</summary>
+      <div class="compare-scroll" role="region" tabindex="0" [attr.aria-label]="copy.compare">
+        <table>
+          <thead>
+            <tr>
+              <td></td>
+              @for (item of current.packages; track item.id) {
+                <th scope="col">{{ item.name }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">{{ copy.price }}</th>
+              @for (item of current.packages; track item.id) {
+                <td>{{ formatRm(currentPriceSen(item)) }}</td>
+              }
+            </tr>
+            <tr>
+              <th scope="row">{{ copy.printedInvitations }}</th>
+              @for (item of current.packages; track item.id) {
+                <td>{{ item.printedInvitations || copy.none }}</td>
+              }
+            </tr>
+            <tr>
+              <th scope="row">{{ copy.storage }}</th>
+              @for (item of current.packages; track item.id) {
+                <td>{{ copy.storageLimit(item.storageGb) }}</td>
+              }
+            </tr>
+            <tr>
+              <th scope="row">{{ copy.uploads }}</th>
+              @for (item of current.packages; track item.id) {
+                <td>{{ copy.uploadPeriod(item.uploadDays) }}</td>
+              }
+            </tr>
+            <tr>
+              <th scope="row">{{ copy.album }}</th>
+              @for (item of current.packages; track item.id) {
+                <td>{{ copy.albumPeriod(item.retentionDays) }}</td>
+              }
+            </tr>
+            <tr>
+              <th scope="row">{{ copy.themes }}</th>
+              @for (item of current.packages; track item.id) {
+                <td>{{ themesOf(item) }}</td>
+              }
+            </tr>
+            <tr>
+              <th scope="row">{{ copy.photoStyles }}</th>
+              @for (item of current.packages; track item.id) {
+                <td>{{ item.photoFilters.length }}</td>
+              }
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  }
   @if (current.addons.length) {
     <div class="addons-head">
       <h3 class="vw-serif">{{ copy.addonsTitle }}</h3>
       <p>{{ copy.addonsBody }}</p>
     </div>
     <ul class="addons">
-      @for (addon of current.addons; track addon.id) {
+      @for (entry of current.addons; track entry.id) {
         <li class="vw-pane addon">
-          <b>{{ addon.name }}</b>
-          @if (addon.description) {
-            <span class="vw-hint">{{ addon.description }}</span>
-          }
-          <span class="addon-price">
-            {{ formatRm(addon.unitPriceSen) }}
-            @if (addon.maxQuantity > 1) {
-              <span class="vw-hint">{{ copy.eachUpTo(addon.maxQuantity) }}</span>
+          @if (entry.group) {
+            @let service = entry.group;
+            <b>{{ service.name }}</b>
+            @if (service.description) {
+              <span class="vw-hint">{{ service.description }}</span>
             }
-          </span>
+            <span class="vw-hint">{{ copy.chooseOne }}</span>
+            <ul class="options">
+              @for (option of entry.options; track option.id) {
+                <li>
+                  <span
+                    >{{ option.name }}
+                    @if (option.description) {
+                      <span class="vw-hint">{{ option.description }}</span>
+                    }
+                  </span>
+                  <b>{{ formatRm(option.unitPriceSen) }}</b>
+                </li>
+              }
+            </ul>
+          } @else {
+            @let addon = entry.addon;
+            <b>{{ addon.name }}</b>
+            @if (addon.description) {
+              <span class="vw-hint">{{ addon.description }}</span>
+            }
+            <span class="addon-price">
+              {{ formatRm(addon.unitPriceSen) }}
+              @if (addon.maxQuantity > 1) {
+                <span class="vw-hint">{{ copy.eachUpTo(addon.maxQuantity) }}</span>
+              }
+            </span>
+          }
         </li>
       }
     </ul>

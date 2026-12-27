@@ -3,6 +3,7 @@ import { todayInMalaysia } from '../../core/business-date';
 import { AddonChoiceComponent } from '../addons/addon-choice.component';
 import type { AddonOption } from '../addons/addon.service';
 import { type AddonQuantities, quantityProblem, toAddonLines } from '../addons/addon-validation';
+import { formatInclusions } from '../packages/package-feedback';
 import { currentPriceSen, type PackageOption } from '../packages/package.service';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
 import { BookingTotalComponent } from './booking-total.component';
@@ -57,10 +58,16 @@ import { WeddingDetailsFieldsComponent } from './wedding-details-fields.componen
         @if (chosenPackage(); as chosen) {
           <app-booking-total
             [packageName]="chosen.name + ' package'"
+            [includes]="formatInclusions(chosen)"
             [priceSen]="currentPriceSen(chosen)"
             [addons]="lines()"
             [totalSen]="totalSen()"
           />
+          @if (chosen.printedInvitations > 0) {
+            <span class="vw-hint">
+              Printing and delivery are arranged with Dua Dara on WhatsApp.
+            </span>
+          }
           <span class="vw-hint">
             The booking keeps these prices and what the package includes, even if they change later.
           </span>
@@ -114,6 +121,7 @@ export class BookingFormComponent {
     );
   });
   protected readonly currentPriceSen = currentPriceSen;
+  protected readonly formatInclusions = formatInclusions;
 
   protected submit(event: Event): void {
     event.preventDefault();

@@ -15,6 +15,7 @@ const row = {
   photo_filters: [],
   uploads_end_on: '2090-09-19',
   retention_ends_on: '2090-10-12',
+  printed_invitations: 20,
   start_time: '11:00:00',
   bride_name: null,
 };
@@ -48,6 +49,7 @@ describe('CoupleEventService', () => {
     expect(result.ok && result.value[0]).toMatchObject({
       stage,
       startTime: '11:00',
+      printedInvitations: 20,
       brideName: '',
     });
   });

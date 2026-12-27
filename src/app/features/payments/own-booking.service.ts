@@ -23,6 +23,10 @@ export interface OwnBooking {
   /** Null for an older booking whose customer asked for advice. */
   packageName: string | null;
   priceSen: number | null;
+  /** As agreed. 0 for a booking from before packages had them. */
+  printedInvitations: number;
+  /** As agreed. Null until a package is chosen. */
+  storageGb: number | null;
   addons: AddonLine[];
   /** The package and all add-ons. Null until a package is chosen. */
   totalSen: number | null;
@@ -68,6 +72,8 @@ interface OwnBookingRow {
   status: RequestStatus;
   package_name: string | null;
   price_sen: number | null;
+  printed_invitations: number;
+  storage_gb: number | null;
   addons: AddonLineRow[];
   total_sen: number | null;
   approved_total_sen: number | null;
@@ -211,6 +217,8 @@ function toOwnBooking(row: OwnBookingRow): OwnBooking {
     status: row.status,
     packageName: row.package_name,
     priceSen: row.price_sen,
+    printedInvitations: row.printed_invitations,
+    storageGb: row.storage_gb,
     addons: row.addons.map(toAddonLine),
     totalSen: row.total_sen,
     approvedTotalSen: row.approved_total_sen,

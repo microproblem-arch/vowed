@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
 import { formatRm } from '../../core/models/booking.model';
 import { StatusChipComponent } from '../../shared/ui/status-chip.component';
+import { formatInclusions } from '../packages/package-feedback';
 import { currentPriceSen, type PackageOption } from '../packages/package.service';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
 
@@ -33,6 +34,7 @@ import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
             }
             uploads for {{ item.uploadDays }} days · kept for {{ item.retentionDays }} days
           </span>
+          <span class="muted small">{{ formatInclusions(item) }}</span>
           @if (item.status === 'hidden') {
             <app-status-chip class="start" kind="hidden" />
           }
@@ -85,5 +87,6 @@ export class PackageChoiceComponent {
   readonly packages = input.required<readonly PackageOption[]>();
   readonly chosenId = model.required<string | null>();
   protected readonly formatRm = formatRm;
+  protected readonly formatInclusions = formatInclusions;
   protected readonly currentPriceSen = currentPriceSen;
 }

@@ -45,12 +45,14 @@ describe('PublicOffersComponent', () => {
   beforeEach(() => {
     localStorage.clear();
     service.listPackages.mockReset().mockResolvedValue(ok([signature]));
-    service.listAddons.mockReset().mockResolvedValue(
-      ok([
-        addon('a1', 'Printed QR', { description: 'A card', unitPriceSen: 200, maxQuantity: 50 }),
-        addon('a2', 'Booth', { unitPriceSen: 45000 }),
-      ]),
-    );
+    service.listAddons
+      .mockReset()
+      .mockResolvedValue(
+        ok([
+          addon('a1', 'Printed QR', { description: 'A card', unitPriceSen: 200, maxQuantity: 50 }),
+          addon('a2', 'Booth', { unitPriceSen: 45000 }),
+        ]),
+      );
     TestBed.configureTestingModule({
       providers: [{ provide: OwnBookingService, useValue: service }],
     });
@@ -75,8 +77,10 @@ describe('PublicOffersComponent', () => {
 
   it('never mentions videos or downloads', async () => {
     const { view, text } = await show();
-    const features = [...view.querySelectorAll('.included li')].map((item) => item.textContent);
-    expect(features).toEqual(['Digital invitation', 'QR code']);
+    const features = [...view.querySelectorAll('.included li')].map((item) =>
+      item.textContent!.trim(),
+    );
+    expect(features).toEqual(['20 printed invitations', 'Digital invitation', 'QR code']);
     expect(text()).not.toMatch(/video|download/i);
   });
 
@@ -87,6 +91,62 @@ describe('PublicOffersComponent', () => {
     );
     expect(printed).toBe('RM 2 each, up to 50');
     expect(booth).toBe('RM 450');
+  });
+
+  it('leaves out printed invitations on the card when there are none', async () => {
+    service.listPackages.mockResolvedValue(ok([{ ...signature, printedInvitations: 0 }]));
+    const { view } = await show();
+    expect(view.querySelector('.package')!.textContent).not.toMatch(/printed/i);
+  });
+
+  it.each([
+    ['en', '5 GB of photo storage', '20 printed invitations', 'None'],
+    ['ms', 'Storan gambar 5 GB', '20 jemputan bercetak', 'Tiada'],
+  ] as const)(
+    'shows the storage limit in the comparison only, in %s',
+    async (language, storage, printed, none) => {
+      TestBed.inject(LanguageService).choose(language);
+      service.listPackages.mockResolvedValue(
+        ok([signature, { ...signature, id: 'p2', name: 'Intimate', printedInvitations: 0 }]),
+      );
+      const { view } = await show();
+      const cards = view.querySelector('.packages')!.textContent!;
+      expect(cards).toContain(printed);
+      expect(cards).not.toMatch(/GB|storage|storan/i);
+      const comparison = view.querySelector('details')!;
+      expect(comparison.open).toBe(false);
+      const rows = [...comparison.querySelectorAll('tbody tr')].map((row) =>
+        [...row.querySelectorAll('td')].map((cell) => cell.textContent!.trim()),
+      );
+      expect(rows).toContainEqual(['RM 79.50', 'RM 79.50']);
+      expect(rows).toContainEqual(['20', none]);
+      expect(rows).toContainEqual([storage, storage]);
+    },
+  );
+
+  it('lists a service once, with its options and prices', async () => {
+    const booth = { id: 'g1', name: 'Ice cream booth', description: 'At your venue' };
+    service.listAddons.mockResolvedValue(
+      ok([
+        addon('a50', '50 servings', { group: booth }),
+        addon('a100', '100 servings', { group: booth, unitPriceSen: 45000 }),
+        addon('sign', 'Acrylic sign'),
+      ]),
+    );
+    const { view } = await show();
+    const [booths, sign, ...others] = view.querySelectorAll('.addon');
+    expect(booths.querySelector('b')!.textContent).toBe('Ice cream booth');
+    expect(booths.textContent).toContain('At your venue');
+    expect(booths.textContent).toContain('Choose one');
+    const options = [...booths.querySelectorAll('.options li')].map((item) =>
+      [...item.children].map((part) => part.textContent!.trim()),
+    );
+    expect(options).toEqual([
+      ['50 servings', 'RM 300'],
+      ['100 servings', 'RM 450'],
+    ]);
+    expect(sign.querySelector('b')!.textContent).toBe('Acrylic sign');
+    expect(others).toEqual([]);
   });
 
   it('asks about the chosen package on WhatsApp, in the chosen language', async () => {

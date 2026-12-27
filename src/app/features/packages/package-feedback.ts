@@ -23,6 +23,19 @@ export function formatStorage(storageGb: number): string {
   return `${storageGb.toLocaleString()} GB of photo storage`;
 }
 
+/** What customers compare next to the price. Storage is null when no package is agreed yet. */
+export function formatInclusions(item: {
+  printedInvitations: number;
+  storageGb: number | null;
+}): string {
+  return [
+    item.printedInvitations > 0 ? formatPrintedInvitations(item.printedInvitations) : null,
+    item.storageGb === null ? null : formatStorage(item.storageGb),
+  ]
+    .filter((text) => text !== null)
+    .join(' · ');
+}
+
 export const PACKAGE_ERROR_MESSAGES: Record<PackageErrorKind, string> = {
   'invalid-input': 'The package was not accepted. Check the values and try again.',
   'name-exists': 'Another package already uses this name. Choose a different name.',

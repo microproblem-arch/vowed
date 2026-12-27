@@ -10,7 +10,7 @@ import { CoupleEventStateComponent } from './couple-event-state.component';
 import { CoupleEventStore } from './couple-event.store';
 import { COUPLE_PAGE_STYLES } from './couple-page.styles';
 
-/** What the selected event includes. Couples never see storage figures. */
+/** What the selected event includes. The storage limit is shown with the packages, not here yet. */
 @Component({
   selector: 'app-couple-package',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,6 +44,12 @@ import { COUPLE_PAGE_STYLES } from './couple-page.styles';
             </p>
           }
           <dl class="facts">
+            @if (event.printedInvitations > 0) {
+              <div>
+                <dt>Printed invitations</dt>
+                <dd>{{ event.printedInvitations.toLocaleString() }}</dd>
+              </div>
+            }
             <div>
               <dt>Invitation themes</dt>
               <dd>{{ themesOf(event) }}</dd>
