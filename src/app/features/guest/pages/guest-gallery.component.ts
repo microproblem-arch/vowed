@@ -41,6 +41,11 @@ interface Preview {
       <app-icon name="album" [size]="18" />{{ text().gallery.pick }}
     </label>
     <p class="vw-hint center">{{ text().gallery.limit(limit) }}</p>
+    @if (session.leftOutCount(); as leftOut) {
+      <p class="notice" role="alert">
+        {{ text().gallery.leftOut(session.pickedFiles().length, leftOut) }}
+      </p>
+    }
     @if (unreadableCount(); as count) {
       <p class="problem" role="alert">{{ text().gallery.unreadable(count) }}</p>
     }
@@ -101,6 +106,15 @@ interface Preview {
         inline-size: 1px;
         opacity: 0;
         position: absolute;
+      }
+
+      .notice {
+        background: var(--v-warning-soft);
+        border-radius: 12px;
+        color: var(--v-text);
+        font-size: 14px;
+        line-height: 1.45;
+        padding: 10px 12px;
       }
 
       .grid {
@@ -220,7 +234,7 @@ export class GuestGalleryComponent {
     this.uploads.add(
       this.selected().map(({ file }) => ({ file, source: 'gallery', filter: 'original' })),
     );
-    this.session.pickedFiles.set([]);
+    this.session.clearPickedFiles();
     void this.router.navigate(this.session.path('upload'));
   }
 

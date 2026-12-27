@@ -26,7 +26,10 @@ export type GuestPage =
   | 'thanks'
   | 'uploads-closed';
 
-/** Keeps the gallery page, which shows full-size previews, usable on a phone. */
+/**
+ * Keeps the gallery page, which shows full-size previews, usable on a phone.
+ * It limits one selection, not the guest: they can send as many batches as they like.
+ */
 export const MAX_PHOTOS_PER_PICK = 30;
 
 /**
@@ -46,8 +49,12 @@ export class GuestSessionService {
   /** The last wish without a confirmed answer, so sending it again cannot store it twice. */
   private unconfirmedWish?: { readonly id: string; readonly message: string };
 
+  /** Every photo of the last pick, including those over the limit. */
+  private readonly lastPick = signal<readonly File[]>([]);
   /** Files picked from the phone gallery, waiting for selection on the gallery page. */
-  readonly pickedFiles = signal<readonly File[]>([]);
+  readonly pickedFiles = computed(() => this.lastPick().slice(0, MAX_PHOTOS_PER_PICK));
+  /** Photos of the last pick that were left out, because of the limit for one selection. */
+  readonly leftOutCount = computed(() => this.lastPick().length - this.pickedFiles().length);
 
   readonly event = this.openEvent.asReadonly();
   readonly bride = computed(() => this.openEvent()?.bride ?? '');
@@ -97,7 +104,7 @@ export class GuestSessionService {
     }
 
     if (slug !== this.openEvent()?.slug) {
-      this.pickedFiles.set([]);
+      this.clearPickedFiles();
       this.unconfirmedWish = undefined;
     }
     this.openEvent.set(invitation.value);
@@ -110,7 +117,11 @@ export class GuestSessionService {
   pickFiles(files: FileList | null): void {
     // Some phones and Windows give a HEIC photo no type, so only known non-photos are left out.
     const photos = [...(files ?? [])].filter(({ type }) => !type || type.startsWith('image/'));
-    this.pickedFiles.set(photos.slice(0, MAX_PHOTOS_PER_PICK));
+    this.lastPick.set(photos);
+  }
+
+  clearPickedFiles(): void {
+    this.lastPick.set([]);
   }
 
   /** Router commands for a guest page of the open event. */

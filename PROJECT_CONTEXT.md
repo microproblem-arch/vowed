@@ -38,7 +38,7 @@ Snapshot from 27 December 2026. Check it against `git status`, `git log` and `np
 
 The later commits link rebookings to cancelled events, connect the guest pages to the database, and add guest photos. The events rules, guest sessions and connected guest pages are **approved**. Guest photos work on staging. Android and the phone checks below are open.
 
-**Photos per selection:** the gallery page takes up to 30 photos at a time, because it shows full-size previews and must stay usable on a phone. This is **not a limit per guest**: guests can send more batches, up to 300 files an hour as protection against abuse, while the event has storage left. Three batches (30, 30 and 15 of 75 chosen photos) passed in a local browser test. **Known gap:** the page only says "Up to 30 photos at a time". It does not say that the other photos were left out.
+**Photos per selection:** the gallery page takes up to 30 photos at a time, because it shows full-size previews and must stay usable on a phone. This is **not a limit per guest**: guests can send more batches, up to 300 files an hour as protection against abuse, while the event has storage left. Three batches (30, 30 and 15 of 75 chosen photos) passed in a local browser test. When a guest chooses more than 30, the page says how many were added and how many were not. That message is built and tested locally, and is not on staging yet.
 
 **Customer accounts:** Admins can see the invitation status, resend invitations, and deactivate, reactivate or delete customers. The rules are in the [customer section](supabase/README.md#invitation-status). Creating and activating a customer is accepted. The other actions await review.
 
@@ -102,7 +102,7 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 1. Save the WhatsApp number at **Settings** on staging, and create test add-ons.
 2. Do the steps [still to verify](ACCEPTANCE_CHECKLIST.md#still-to-verify), starting with Android and the refused payment.
-3. Decide whether the gallery page should say how many photos were left out. Finish the phone checks below.
+3. Release the message about photos that were left out to staging. Finish the phone checks below.
 4. Build deleting media, retention and cleanup. The order and drafts are in the [migration sequence](supabase/DATABASE_DESIGN.md#migration-sequence). Ask before running `db reset`, because it erases local data.
 5. Build [downloads](supabase/DATABASE_DESIGN.md#downloads) and videos as separate tasks.
 

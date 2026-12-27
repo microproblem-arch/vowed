@@ -196,9 +196,15 @@ describe('GuestSessionService', () => {
     const pick = (files: File[]) => session.pickFiles(files as unknown as FileList);
     pick([file('a.jpg', 'image/jpeg'), file('b.heic', ''), file('c.mp4', 'video/mp4')]);
     expect(session.pickedFiles().map(({ name }) => name)).toEqual(['a.jpg', 'b.heic']);
+    expect(session.leftOutCount()).toBe(0);
 
     pick(Array.from({ length: MAX_PHOTOS_PER_PICK + 1 }, () => file('a.jpg', 'image/jpeg')));
     expect(session.pickedFiles()).toHaveLength(MAX_PHOTOS_PER_PICK);
+    expect(session.leftOutCount()).toBe(1);
+
+    await openSession('another-event');
+    expect(session.pickedFiles()).toEqual([]);
+    expect(session.leftOutCount()).toBe(0);
   });
 
   it('keeps sample events away from the backend', async () => {

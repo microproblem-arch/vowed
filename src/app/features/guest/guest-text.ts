@@ -89,6 +89,8 @@ const EN = {
     empty: 'No photos chosen yet.',
     pick: 'Open my gallery',
     limit: (count: number) => `Up to ${count} photos at a time`,
+    leftOut: (added: number, leftOut: number) =>
+      `${added} of ${added + leftOut} photos added, ${leftOut} not added. Upload these first, then select the remaining photos.`,
     selected: (count: number) => `${count} selected`,
     unreadable: (count: number) =>
       count === 1
@@ -285,6 +287,8 @@ const MS: GuestText = {
     empty: 'Belum ada gambar dipilih.',
     pick: 'Buka galeri saya',
     limit: (count: number) => `Sehingga ${count} gambar setiap kali`,
+    leftOut: (added: number, leftOut: number) =>
+      `${added} daripada ${added + leftOut} gambar ditambah, ${leftOut} tidak ditambah. Muat naik gambar ini dahulu, kemudian pilih gambar yang selebihnya.`,
     selected: (count: number) => `${count} dipilih`,
     unreadable: (count: number) =>
       `Pelayar ini tidak dapat membuka ${count} gambar. Cuba salinan JPEG atau PNG.`,
