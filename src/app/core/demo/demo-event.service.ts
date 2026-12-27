@@ -93,9 +93,11 @@ export class DemoEventService implements EventApi {
       return failure('payment-recorded');
     }
     const { event } = found;
-    const { name, uploadDays, retentionDays, storageGb, features } = chosen.value;
+    const { name, printedInvitations, uploadDays, retentionDays, storageGb, features } =
+      chosen.value;
     const result = this.change(id, 'event_upgraded', {
       packageName: name,
+      printedInvitations: Math.max(event.printedInvitations, printedInvitations),
       uploadDays: Math.max(event.uploadDays, uploadDays),
       retentionDays: Math.max(event.retentionDays, retentionDays),
       storageGb: Math.max(event.storageGb, storageGb),
@@ -163,6 +165,7 @@ export class DemoEventService implements EventApi {
       venueName: request.venueName,
       expectedAttendance: request.expectedAttendance,
       packageName: contents.name,
+      printedInvitations: contents.printedInvitations,
       uploadDays: contents.uploadDays,
       retentionDays: contents.retentionDays,
       features: contents.features,
@@ -272,6 +275,7 @@ function sampleEvent(): DemoEvent {
     brideName: null,
     groomName: null,
     packageName: 'Intimate',
+    printedInvitations: 0,
     uploadDays: 3,
     retentionDays: 30,
     features: ['invitation', 'camera', 'wishes'],

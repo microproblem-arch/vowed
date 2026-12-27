@@ -26,6 +26,7 @@ const event: AdminEvent = {
   brideName: 'Sofea',
   groomName: 'Irfan',
   packageName: 'Signature',
+  printedInvitations: 20,
   uploadDays: 7,
   retentionDays: 30,
   features: ['camera', 'wishes'],
@@ -107,6 +108,8 @@ describe('Admin event pages', () => {
                   priceSen: 14900,
                   uploadDays: 30,
                   retentionDays: 90,
+                  storageGb: 60,
+                  printedInvitations: 50,
                   status: 'active',
                 },
               ]),
@@ -172,6 +175,35 @@ describe('Admin event pages', () => {
     }
     for (const link of ['/admin/customers/c1', '/admin/bookings/r1', `/e/${event.slug}`]) {
       expect(page.view().querySelector(`a[href="${link}"]`)).toBeTruthy();
+    }
+  });
+
+  it('shows printed invitations and changed totals in words', async () => {
+    const entry = { actorName: 'Dua Dara Admin', reason: null, createdAt: '2026-12-22T08:00:00Z' };
+    events.listHistory.mockResolvedValue(
+      ok([
+        {
+          ...entry,
+          id: 2,
+          action: 'event_upgraded',
+          changes: [{ field: 'printed_invitations', before: 20, after: 50 }],
+        },
+        {
+          ...entry,
+          id: 1,
+          action: 'request_reapproved',
+          changes: [{ field: 'total_sen', before: 10500, after: 20550 }],
+        },
+      ]),
+    );
+    const page = await open('/admin/events/e1');
+    for (const text of [
+      '20 printed invitations',
+      'Printed invitations: 20 → 50',
+      'New total approved. The customer was told',
+      'Total: RM 105 → RM 205.50',
+    ]) {
+      expect(page.text()).toContain(text);
     }
   });
 

@@ -15,6 +15,7 @@ const values: PackageValues = {
   themes: ['ivory'],
   photoFilters: ['original'],
   storageGb: 30,
+  printedInvitations: 20,
   status: 'active',
 };
 
@@ -29,6 +30,7 @@ const columns = {
   themes: ['ivory'],
   photo_filters: ['original'],
   storage_allocation_gb: 30,
+  printed_invitations: 20,
   status: 'active',
 };
 

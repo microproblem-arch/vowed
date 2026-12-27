@@ -18,6 +18,7 @@ const signature: Package = {
   themes: ['ivory'],
   photoFilters: ['original', 'signature'],
   storageGb: 30,
+  printedInvitations: 20,
   status: 'active',
 };
 const retired: Package = { ...signature, id: 'p2', name: 'Retired', status: 'inactive' };
@@ -77,6 +78,7 @@ describe('Admin package pages', () => {
     expect(rows()).toHaveLength(2);
     expect(rows()[0]).toContain('RM 79.90');
     expect(rows()[0]).toContain('30 GB');
+    expect(rows()[0]).toContain('20 printed invitations');
 
     await page.click('Inactive');
     expect(rows()).toHaveLength(1);
@@ -112,6 +114,7 @@ describe('Admin package pages', () => {
       uploadDays: 3,
       retentionDays: 14,
       storageGb: 10,
+      printedInvitations: 0,
       features: ['qr', 'download', 'camera'],
       themes: ['ivory'],
       photoFilters: ['original'],
@@ -119,6 +122,24 @@ describe('Admin package pages', () => {
     });
     expect(TestBed.inject(Router).url).toBe('/admin/packages');
     expect(page.view().querySelector('[role="status"]')?.textContent).toContain('Essential');
+  });
+
+  it('sets the printed invitations, and says that customers see the storage limit', async () => {
+    service.updatePackage.mockResolvedValue({ ok: true, value: undefined });
+    const page = await open('/admin/packages/p1');
+    expect(page.view().textContent).toContain('Customers see this limit');
+    expect(page.view().textContent).not.toContain('Never shown to couples');
+    page.fill('printedInvitations', '');
+    await page.submit();
+    expect(page.view().textContent).toContain('Enter a whole number, 0 or more.');
+    expect(service.updatePackage).not.toHaveBeenCalled();
+
+    page.fill('printedInvitations', '50');
+    await page.submit();
+    expect(service.updatePackage).toHaveBeenCalledExactlyOnceWith(
+      'p1',
+      expect.objectContaining({ printedInvitations: 50 }),
+    );
   });
 
   it('does not offer videos, which are not built yet', async () => {

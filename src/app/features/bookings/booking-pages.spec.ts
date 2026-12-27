@@ -24,6 +24,7 @@ const contents: Package = {
   themes: ['ivory'],
   photoFilters: ['original'],
   storageGb: 30,
+  printedInvitations: 20,
   status: 'active',
 };
 const request: BookingRequest = {

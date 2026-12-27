@@ -1,5 +1,6 @@
+import { formatRm } from '../../core/models/booking.model';
 import type { StatusKind } from '../../shared/ui/status-chip.component';
-import type { EventErrorKind, EventStage } from './event.service';
+import type { EventErrorKind, EventStage, FieldChange } from './event.service';
 
 export const EVENT_STAGE: Record<EventStage, { kind: StatusKind; label: string }> = {
   draft: { kind: 'draft', label: 'Not published' },
@@ -31,6 +32,7 @@ export const EVENT_ERROR_MESSAGES: Record<EventErrorKind, string> = {
 const ACTION_LABELS: Record<string, string> = {
   request_created: 'Booking recorded',
   request_approved: 'Booking approved',
+  request_reapproved: 'New total approved. The customer was told',
   request_corrected: 'Booking details corrected',
   request_package_corrected: 'Booking package changed',
   request_addons_corrected: 'Booking add-ons changed',
@@ -51,6 +53,8 @@ const FIELD_LABELS: Record<string, string> = {
   venue_name: 'Venue',
   expected_attendance: 'Expected attendance',
   package_name: 'Package',
+  printed_invitations: 'Printed invitations',
+  total_sen: 'Total',
   upload_days: 'Upload days',
   retention_days: 'Album days',
   storage_gb: 'Storage (GB)',
@@ -64,3 +68,5 @@ const FIELD_LABELS: Record<string, string> = {
 
 export const actionLabel = (action: string): string => ACTION_LABELS[action] ?? action;
 export const fieldLabel = (field: string): string => FIELD_LABELS[field] ?? field;
+export const fieldValue = (field: string, value: FieldChange['before']): string =>
+  field === 'total_sen' && value !== null ? formatRm(Number(value)) : String(value ?? '–');

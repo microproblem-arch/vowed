@@ -57,6 +57,8 @@ describe('Customer booking pages', () => {
           features: ['qr', 'download'],
           themes: ['ivory'],
           photoFilters: ['original'],
+          storageGb: 5,
+          printedInvitations: 20,
         },
       ]),
     );

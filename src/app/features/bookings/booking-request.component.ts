@@ -9,6 +9,7 @@ import { StatusChipComponent } from '../../shared/ui/status-chip.component';
 import { AddonChoiceComponent } from '../addons/addon-choice.component';
 import { AddonService, type Addon, type AddonOption } from '../addons/addon.service';
 import { type AddonQuantities, quantityProblem, toAddonLines } from '../addons/addon-validation';
+import { formatPrintedInvitations } from '../packages/package-feedback';
 import { PackageService, type Package } from '../packages/package.service';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
 import { BookingErrorComponent } from './booking-error.component';
@@ -258,8 +259,12 @@ const WHATSAPP_GREETING = 'Hello, this is Dua Dara about your Vowed booking.';
                 <dd>{{ agreed.contents.retentionDays }} days after the event</dd>
               </div>
               <div>
-                <dt>Internal allocation <span class="admin-only">Admin only</span></dt>
+                <dt>Photo storage</dt>
                 <dd>{{ agreed.contents.storageGb }} GB</dd>
+              </div>
+              <div>
+                <dt>Printed invitations</dt>
+                <dd>{{ formatPrintedInvitations(agreed.contents.printedInvitations) }}</dd>
               </div>
             </dl>
             <span class="vw-hint">
@@ -495,6 +500,7 @@ export class BookingRequestComponent {
   protected readonly chips = REQUEST_STATUS;
   protected readonly closing = CLOSING;
   protected readonly formatRm = formatRm;
+  protected readonly formatPrintedInvitations = formatPrintedInvitations;
   protected readonly formatPhone = formatPhone;
   protected readonly reasonMaxLength = REASON_MAX_LENGTH;
 

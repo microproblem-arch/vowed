@@ -4,7 +4,7 @@ import { formatRm } from '../../core/models/booking.model';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { StatusChipComponent } from '../../shared/ui/status-chip.component';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
-import { PACKAGE_ERROR_MESSAGES } from './package-feedback';
+import { PACKAGE_ERROR_MESSAGES, formatPrintedInvitations } from './package-feedback';
 import {
   PackageService,
   type Package,
@@ -108,7 +108,8 @@ type DirectoryState =
                 <th>Recommended for</th>
                 <th>Guest uploads</th>
                 <th>Album kept</th>
-                <th>Internal allocation</th>
+                <th>Printed</th>
+                <th>Storage limit</th>
                 <th>Status</th>
                 <th><span class="vw-visually-hidden">Actions</span></th>
               </tr>
@@ -124,7 +125,8 @@ type DirectoryState =
                   <td>{{ item.recommendedFor }}</td>
                   <td>{{ item.uploadDays }} days</td>
                   <td>{{ item.retentionDays }} days</td>
-                  <td class="muted">{{ item.storageGb }} GB</td>
+                  <td>{{ formatPrintedInvitations(item.printedInvitations) }}</td>
+                  <td>{{ item.storageGb }} GB</td>
                   <td><app-status-chip [kind]="item.status" /></td>
                   <td>
                     <a [routerLink]="item.id" [attr.aria-label]="'Edit ' + item.name">Edit</a>
@@ -132,7 +134,7 @@ type DirectoryState =
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="8" class="muted">No packages with this status.</td>
+                  <td colspan="9" class="muted">No packages with this status.</td>
                 </tr>
               }
             </tbody>
@@ -140,8 +142,8 @@ type DirectoryState =
         </div>
       </div>
       <p class="vw-hint">
-        Guest uploads and album retention count from the event date. Internal allocation is for Dua
-        Dara’s planning only and is never shown or sold to couples.
+        Guest uploads and album retention count from the event date. The storage limit applies to
+        all photos of an event together, and customers see it before they book.
       </p>
     }
   `,
@@ -203,6 +205,7 @@ export class PackageDirectoryComponent {
       : [];
   });
   protected readonly formatRm = formatRm;
+  protected readonly formatPrintedInvitations = formatPrintedInvitations;
 
   constructor() {
     void this.load();

@@ -81,6 +81,8 @@ interface PublicPackageRow {
   themes: PublicPackage['themes'];
   photo_filters: PublicPackage['photoFilters'];
   badge: 'recommended' | 'popular' | null;
+  printed_invitations: number;
+  storage_gb: number;
 }
 
 /**
@@ -186,6 +188,8 @@ function toPublicPackage(row: PublicPackageRow): PublicPackage {
     themes: row.themes,
     photoFilters: row.photo_filters,
     badge: row.badge ?? undefined,
+    printedInvitations: row.printed_invitations,
+    storageGb: row.storage_gb,
     status: 'active',
   };
 }

@@ -32,8 +32,10 @@ export interface Package {
   features: readonly PackageFeature[];
   themes: readonly WeddingTheme[];
   photoFilters: readonly PhotoFilter[];
-  /** Admin only. Never show it to couples or guests. */
+  /** The limit for all photos of an event together. Customers see it before they book. */
   storageGb: number;
+  /** Printed cards that the package includes. 0 for none. */
+  printedInvitations: number;
   status: PackageStatus;
 }
 
@@ -47,10 +49,12 @@ export type PackageOption = Pick<
   | 'promoPriceSen'
   | 'uploadDays'
   | 'retentionDays'
+  | 'storageGb'
+  | 'printedInvitations'
   | 'status'
 >;
 
-/** What visitors may see of a package on sale. Its storage is internal. */
+/** What visitors may see of a package on sale. */
 export type PublicPackage = PackageOption &
   Pick<Package, 'description' | 'features' | 'themes' | 'photoFilters'> & {
     badge?: 'recommended' | 'popular';
@@ -90,13 +94,16 @@ export interface PackageRow {
   themes: WeddingTheme[];
   photo_filters: PhotoFilter[];
   storage_allocation_gb: number;
+  /** Missing in the copy of a booking from before packages could include them. */
+  printed_invitations?: number;
   status: PackageStatus;
 }
 
 // Promotions, badges and display order cannot be edited yet, so they are never overwritten.
 const COLUMNS =
   'id, name, description, recommended_for, price_sen, promo_price_sen, promo_starts_at, ' +
-  'promo_ends_at, upload_days, retention_days, features, themes, photo_filters, storage_allocation_gb, status';
+  'promo_ends_at, upload_days, retention_days, features, themes, photo_filters, storage_allocation_gb, ' +
+  'printed_invitations, status';
 
 /**
  * Reads and changes `cfg_package` as documented in supabase/README.md. The row policy enforces Admin
@@ -169,6 +176,7 @@ export function toPackage(row: PackageRow): Package {
     themes: row.themes,
     photoFilters: row.photo_filters,
     storageGb: row.storage_allocation_gb,
+    printedInvitations: row.printed_invitations ?? 0,
     status: row.status,
   };
 }
@@ -201,6 +209,7 @@ function toColumns(values: PackageValues): EditableColumns {
     themes: [...values.themes],
     photo_filters: [...values.photoFilters],
     storage_allocation_gb: values.storageGb,
+    printed_invitations: values.printedInvitations,
     status: values.status,
   };
 }

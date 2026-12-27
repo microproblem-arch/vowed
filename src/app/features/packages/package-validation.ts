@@ -3,12 +3,13 @@ import type { PackageValues } from './package.service';
 /** The form's values. A cleared number field is null, and the price is in ringgit. */
 export type PackageDraft = Omit<
   PackageValues,
-  'priceSen' | 'uploadDays' | 'retentionDays' | 'storageGb'
+  'priceSen' | 'uploadDays' | 'retentionDays' | 'storageGb' | 'printedInvitations'
 > & {
   priceRm: number | null;
   uploadDays: number | null;
   retentionDays: number | null;
   storageGb: number | null;
+  printedInvitations: number | null;
 };
 
 export type PackageProblems = Partial<Record<keyof PackageDraft, string>>;
@@ -51,6 +52,9 @@ export function packageProblems(draft: PackageDraft): PackageProblems {
   if (!isWholeNumberFrom(1, draft.storageGb)) {
     problems.storageGb = 'Enter a whole number of GB, 1 or more.';
   }
+  if (!isWholeNumberFrom(0, draft.printedInvitations)) {
+    problems.printedInvitations = 'Enter a whole number, 0 or more.';
+  }
 
   const hasVideoSource =
     draft.features.includes('camera') || draft.features.includes('gallery_upload');
@@ -65,7 +69,7 @@ export function packageProblems(draft: PackageDraft): PackageProblems {
 
 /** Call only with a draft that has no problems. */
 export function toPackageValues(draft: PackageDraft): PackageValues {
-  const { priceRm, uploadDays, retentionDays, storageGb, ...rest } = draft;
+  const { priceRm, uploadDays, retentionDays, storageGb, printedInvitations, ...rest } = draft;
   return {
     ...rest,
     name: draft.name.trim(),
@@ -75,6 +79,7 @@ export function toPackageValues(draft: PackageDraft): PackageValues {
     uploadDays: uploadDays!,
     retentionDays: retentionDays!,
     storageGb: storageGb!,
+    printedInvitations: printedInvitations!,
   };
 }
 

@@ -8,7 +8,7 @@ import { formatRm } from '../../core/models/booking.model';
 import { StatusChipComponent } from '../../shared/ui/status-chip.component';
 import type { AddonLine } from '../addons/addon-validation';
 import { BookingService } from '../bookings/booking.service';
-import { FEATURE_LABELS } from '../packages/package-feedback';
+import { FEATURE_LABELS, formatPrintedInvitations } from '../packages/package-feedback';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
 import { EventCancelFormComponent } from './event-cancel-form.component';
 import { EventDateFormComponent } from './event-date-form.component';
@@ -250,6 +250,10 @@ const NOTE_MAX_LENGTH = 500;
               <dd>{{ event.packageName }}</dd>
             </div>
             <div>
+              <dt>Printed invitations</dt>
+              <dd>{{ formatPrintedInvitations(event.printedInvitations) }}</dd>
+            </div>
+            <div>
               <dt>Guest uploads end</dt>
               <dd>
                 {{ event.uploadsEndOn | date: 'd MMM y' }}
@@ -458,6 +462,7 @@ export class EventDetailComponent {
   protected readonly today = todayInMalaysia();
   protected readonly stages = EVENT_STAGE;
   protected readonly formatRm = formatRm;
+  protected readonly formatPrintedInvitations = formatPrintedInvitations;
   protected readonly noteMaxLength = NOTE_MAX_LENGTH;
 
   constructor() {

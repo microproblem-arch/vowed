@@ -11,6 +11,18 @@ export const FEATURE_LABELS: Record<PackageFeature, string> = {
   download: 'Album download',
 };
 
+export function formatPrintedInvitations(count: number): string {
+  if (count === 0) {
+    return 'No printed invitations';
+  }
+  return `${count.toLocaleString()} printed ${count === 1 ? 'invitation' : 'invitations'}`;
+}
+
+/** The limit for all photos of an event together. */
+export function formatStorage(storageGb: number): string {
+  return `${storageGb.toLocaleString()} GB of photo storage`;
+}
+
 export const PACKAGE_ERROR_MESSAGES: Record<PackageErrorKind, string> = {
   'invalid-input': 'The package was not accepted. Check the values and try again.',
   'name-exists': 'Another package already uses this name. Choose a different name.',

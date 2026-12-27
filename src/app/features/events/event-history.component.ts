@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
-import { actionLabel, fieldLabel } from './event-feedback';
+import { actionLabel, fieldLabel, fieldValue } from './event-feedback';
 import type { HistoryEntry } from './event.service';
 
 /** Who changed the event or its booking, when and why. */
@@ -26,8 +26,8 @@ import type { HistoryEntry } from './event.service';
             }
             @for (change of entry.changes; track change.field) {
               <div class="muted small">
-                {{ fieldLabel(change.field) }}: {{ change.before ?? '–' }} →
-                {{ change.after ?? '–' }}
+                {{ fieldLabel(change.field) }}: {{ fieldValue(change.field, change.before) }} →
+                {{ fieldValue(change.field, change.after) }}
               </div>
             }
           </li>
@@ -61,4 +61,5 @@ export class EventHistoryComponent {
   readonly entries = input.required<readonly HistoryEntry[]>();
   protected readonly actionLabel = actionLabel;
   protected readonly fieldLabel = fieldLabel;
+  protected readonly fieldValue = fieldValue;
 }

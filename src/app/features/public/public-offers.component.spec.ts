@@ -18,6 +18,8 @@ const signature: PublicPackage = {
   features: ['invitation', 'qr', 'video', 'download'],
   themes: ['ivory', 'rose'],
   photoFilters: ['original', 'heritage'],
+  storageGb: 5,
+  printedInvitations: 20,
   badge: 'recommended',
   status: 'active',
 };

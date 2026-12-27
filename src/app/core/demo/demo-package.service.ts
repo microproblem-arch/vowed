@@ -11,6 +11,9 @@ import { SAMPLE_PACKAGES } from '../data/sample-bookings';
 /** The public members of PackageService, so the demo stand-in must keep the same contract. */
 type PackageApi = { [K in keyof PackageService]: PackageService[K] };
 
+/** SAMPLE quantities. The client has not confirmed any. */
+const SAMPLE_PRINTED_INVITATIONS: Partial<Record<string, number>> = { classic: 20, grand: 50 };
+
 /** In-memory package management for the client demo. Changes last until the page is reloaded. */
 @Injectable()
 export class DemoPackageService implements PackageApi {
@@ -27,6 +30,7 @@ export class DemoPackageService implements PackageApi {
     themes: sample.themes,
     photoFilters: ALL_PHOTO_FILTERS,
     storageGb: sample.internalStorageGb,
+    printedInvitations: SAMPLE_PRINTED_INVITATIONS[sample.id] ?? 0,
     status: sample.status,
   }));
 

@@ -14,7 +14,12 @@ import { formatRm } from '../../core/models/booking.model';
 import { WeddingTheme } from '../../core/models/wedding-event.model';
 import { PRESETS } from '../guest/camera/camera-presets';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
-import { FEATURE_LABELS, PACKAGE_ERROR_MESSAGES } from './package-feedback';
+import {
+  FEATURE_LABELS,
+  PACKAGE_ERROR_MESSAGES,
+  formatPrintedInvitations,
+  formatStorage,
+} from './package-feedback';
 import {
   PackageDraft,
   PackageProblems,
@@ -54,6 +59,7 @@ const NEW_PACKAGE: PackageDraft = {
   uploadDays: null,
   retentionDays: null,
   storageGb: null,
+  printedInvitations: 0,
   features: STANDARD_FEATURES,
   themes: [],
   photoFilters: ['original'],
@@ -180,6 +186,28 @@ type EditState = { status: 'loading' | 'ready' } | { status: 'error'; error: Pac
               }
               <span class="vw-hint">
                 Guidance such as “Up to 300 guests”. The number of guests is never limited.
+              </span>
+            </label>
+          </section>
+          <section class="vw-card box">
+            <h2>Printed invitations</h2>
+            <label class="vw-field">
+              Printed invitations included
+              <input
+                class="vw-input"
+                type="number"
+                min="0"
+                name="printedInvitations"
+                [attr.aria-invalid]="issues.printedInvitations ? true : null"
+                [ngModel]="values.printedInvitations"
+                (ngModelChange)="change({ printedInvitations: $event })"
+              />
+              @if (issues.printedInvitations) {
+                <span class="problem">{{ issues.printedInvitations }}</span>
+              }
+              <span class="vw-hint">
+                How many printed cards the package includes. Enter 0 for none. Design, printing and
+                delivery are arranged with the customer on WhatsApp.
               </span>
             </label>
           </section>
@@ -312,6 +340,9 @@ type EditState = { status: 'loading' | 'ready' } | { status: 'error'; error: Pac
               @if (values.recommendedFor) {
                 {{ values.recommendedFor }}<br />
               }
+              @if (values.printedInvitations) {
+                {{ formatPrintedInvitations(values.printedInvitations) }}<br />
+              }
               @for (feature of includedFeatures(); track feature.id) {
                 {{ feature.label }}<br />
               }
@@ -319,14 +350,14 @@ type EditState = { status: 'loading' | 'ready' } | { status: 'error'; error: Pac
               }}<br />
               Guest uploads for {{ values.uploadDays ?? '–' }} days after the event<br />
               Album kept for {{ values.retentionDays ?? '–' }} days after the event
+              @if (values.storageGb) {
+                <br />{{ formatStorage(values.storageGb) }}
+              }
             </div>
             <div class="vw-serif price">{{ priceLabel() }}</div>
           </section>
           <section class="vw-card box">
-            <div class="row">
-              <h2>Internal allocation</h2>
-              <span class="admin-only">Admin only</span>
-            </div>
+            <h2>Storage limit</h2>
             <label class="vw-field">
               Storage per event (GB)
               <input
@@ -347,7 +378,9 @@ type EditState = { status: 'loading' | 'ready' } | { status: 'error'; error: Pac
               Guests can’t upload once the event reaches this limit. As a guide, 1 GB holds about
               650 photos of 1.5 MB.
             </p>
-            <span class="vw-hint">Never shown to couples.</span>
+            <span class="vw-hint">
+              Customers see this limit when they compare packages and in their booking.
+            </span>
           </section>
         </aside>
       </div>
@@ -490,6 +523,8 @@ export class PackageEditComponent {
   private readonly submitted = signal(false);
 
   protected readonly isNew = this.packageId === null;
+  protected readonly formatPrintedInvitations = formatPrintedInvitations;
+  protected readonly formatStorage = formatStorage;
   protected readonly state = signal<EditState>({ status: this.isNew ? 'ready' : 'loading' });
   protected readonly draft = signal<PackageDraft>(NEW_PACKAGE);
   protected readonly saving = signal(false);

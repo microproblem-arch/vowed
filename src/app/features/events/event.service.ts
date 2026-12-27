@@ -31,6 +31,8 @@ export interface AdminEvent {
   brideName: string | null;
   groomName: string | null;
   packageName: string;
+  /** Printed cards that were agreed. 0 for none. */
+  printedInvitations: number;
   /** Days after the event date. */
   uploadDays: number;
   retentionDays: number;
@@ -41,8 +43,9 @@ export interface AdminEvent {
   keptUploadsEndOn: string | null;
   keptRetentionEndsOn: string | null;
   stage: EventStage;
-  /** Admin only. Never show it to couples or guests. */
+  /** The limit for all photos of the event together. */
   storageGb: number;
+  /** Admin only. Never show it to couples or guests. */
   internalNote: string;
 }
 
@@ -135,6 +138,7 @@ interface EventRow {
   kept_retention_ends_on: string | null;
   stage: EventStage;
   allocation_gb: number;
+  printed_invitations: number;
   internal_note: string;
 }
 
@@ -328,6 +332,7 @@ function toEvent(row: EventRow): AdminEvent {
     brideName: row.bride_name,
     groomName: row.groom_name,
     packageName: row.package_name,
+    printedInvitations: row.printed_invitations,
     uploadDays: row.upload_days,
     retentionDays: row.retention_days,
     features: row.features,

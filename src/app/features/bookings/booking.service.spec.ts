@@ -74,6 +74,8 @@ describe('BookingService', () => {
 
     expect(result.ok && result.value.agreedPackage?.priceSen).toBe(4990);
     expect(result.ok && result.value.agreedPackage?.contents.storageGb).toBe(30);
+    // This copy is from before packages could include printed invitations.
+    expect(result.ok && result.value.agreedPackage?.contents.printedInvitations).toBe(0);
     expect(result.ok && result.value).toMatchObject({
       reference: 'VWD-2026-000123',
       contactPhone: '60123456789',
