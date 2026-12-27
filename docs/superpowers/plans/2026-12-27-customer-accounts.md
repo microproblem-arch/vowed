@@ -37,7 +37,9 @@ These apply to Tasks 2 to 7:
 - Verify the security check and the rate limits on the server, by calling Auth without the page (Task 6).
 - Document that switching sign-up off prevents new accounts only. **Existing accounts can still log in with a code.**
 - **Follow-up, Task 4:** an ended session shows empty lists. The app must notice it and send the person to log in.
-- **Follow-up, before production:** signed photo links outlive a session (view 1 hour, upload 2 hours). Decide whether shorter view links are worth the extra requests, or accept it in writing.
+- **Follow-up, before production:** signed photo links outlive a session, and a couple's token can make view links that last for years. Make the links in an Edge Function with a fixed lifetime, and remove the policy that lets couples sign their own.
+- **Follow-up, with the authenticator app:** a session from an email code can set a new password, and the login with it is an Admin login. The second factor must also be required for changing an Admin's password or factors.
+- **Follow-up, next migration:** `anon` and `authenticated` still have rights on the sequence `aud_activity_log_id_seq`. No way to use it through the API was found.
 - An authenticator app for Admins is **required before production,** enforced in the database, with safe enrolment and recovery. It is a separate task with its own plan.
 
 ## Global Constraints

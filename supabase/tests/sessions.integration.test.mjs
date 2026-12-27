@@ -135,9 +135,9 @@ test('sessions decide what an account can reach', async (t) => {
     assert.equal(verified.error, null);
     return client;
   }
-  const callCreateCustomer = async (token) => {
+  const callAdminFunction = async (name, token) => {
     // The empty body is refused with 400, but only after the access checks.
-    const response = await fetch(`${localUrl}/functions/v1/create-customer`, {
+    const response = await fetch(`${localUrl}/functions/v1/${name}`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: '{}',
@@ -189,7 +189,9 @@ test('sessions decide what an account can reach', async (t) => {
       assert.equal(data.length, 1, table);
     }
     assert.equal((await client.rpc('list_customers')).error, null);
-    assert.equal(await callCreateCustomer(token), 400);
+    for (const name of ['create-customer', 'resend-invitation']) {
+      assert.equal(await callAdminFunction(name, token), 400, name);
+    }
   }
 
   async function expectNoAdminAccess(token) {
@@ -216,7 +218,9 @@ test('sessions decide what an account can reach', async (t) => {
       .eq('event_id', event.id)
       .select('event_id');
     assert.deepEqual(note.data, []);
-    assert.ok([401, 403].includes(await callCreateCustomer(token)));
+    for (const name of ['create-customer', 'resend-invitation']) {
+      assert.ok([401, 403].includes(await callAdminFunction(name, token)), name);
+    }
   }
 
   // Null for each argument without a value above, so that PostgREST finds the function.
@@ -294,7 +298,7 @@ test('sessions decide what an account can reach', async (t) => {
   await t.test('a session past its own end has no access', async () => {
     const { client, id: adminId } = await signInAs('ADMIN', 'expired');
     const token = await tokenOf(client);
-    // Auth sets this when a project limits how long sessions last.
+    // The end that Auth can store on a session. The app does not set one.
     await changeLocalDatabase([
       `update auth.sessions set not_after = now() - interval '1 second' where user_id = '${adminId}'`,
     ]);
@@ -326,7 +330,10 @@ test('sessions decide what an account can reach', async (t) => {
 
   await t.test('an ended couple session loses bookings, events and photos at once', async () => {
     const customer = await signInAs('COUPLE', 'ended');
-    const own = await bookAndPublish(customer);
+    const withWishes = await createPackage('Wishes', {
+      features: ['invitation', 'camera', 'wishes'],
+    });
+    const own = await bookAndPublish(customer, { target_package_id: withWishes.id });
     const draft = await record(customer, {});
     const guest_token = randomBytes(32).toString('hex');
     const joined = await anonymous.rpc('join_event', {
@@ -342,7 +349,29 @@ test('sessions decide what an account can reach', async (t) => {
     const old = withToken(token);
     const photos = old.storage.from('event-photo');
     const rowsOf = (table) => old.from(table).select('id').limit(5);
-    const readable = ['mst_event', 'trn_booking_request', 'mst_guest', 'trn_media'];
+    const sent = await anonymous.rpc('send_wish', {
+      guest_token,
+      wish_id: randomUUID(),
+      wish_message: 'Selamat pengantin baru',
+    });
+    assert.equal(sent.error, null);
+    // Payments of the former test bank are history that couples can still read.
+    await changeLocalDatabase([
+      `insert into public.trn_payment
+         (booking_request_id, customer_id, provider, is_simulated, amount_sen, status)
+       values ('${draft}', '${customer.id}', (select min(name) from public.cfg_payment_provider),
+         true, 100, 'failed')`,
+    ]);
+    const readable = [
+      'mst_event',
+      'trn_booking_request',
+      'mst_guest',
+      'trn_wish',
+      'trn_media',
+      'trn_payment',
+    ];
+    const readAlbums = () =>
+      old.rpc('list_guest_albums', { target_event_id: own.id, page_limit: 10, page_offset: 0 });
 
     for (const table of readable) {
       assert.ok((await rowsOf(table)).data.length > 0, table);
@@ -350,6 +379,7 @@ test('sessions decide what an account can reach', async (t) => {
     assert.equal((await old.from('mst_profile').select('role')).data.length, 1);
     assert.equal((await old.rpc('list_own_bookings')).data.length, 2);
     assert.equal((await photos.download(path)).error, null);
+    assert.equal((await readAlbums()).data.length, 1);
     const earlierLink = (await photos.createSignedUrl(path, 60)).data.signedUrl;
 
     const changed = await customer.client.auth.updateUser({ password: newPassword() });
@@ -360,13 +390,8 @@ test('sessions decide what an account can reach', async (t) => {
     }
     assert.deepEqual((await old.from('mst_profile').select('role')).data, []);
     assert.deepEqual((await old.rpc('list_own_bookings')).data, []);
-    const albums = await old.rpc('list_guest_albums', {
-      ...exampleArguments.list_guest_albums,
-      target_event_id: own.id,
-      page_limit: 10,
-      page_offset: 0,
-    });
-    assert.equal(albums.data?.length ?? 0, 0);
+    const albums = await readAlbums();
+    assert.deepEqual([albums.error, albums.data], [null, []]);
     assert.notEqual((await photos.download(path)).error, null);
     assert.notEqual((await photos.createSignedUrl(path, 60)).error, null);
 
@@ -390,8 +415,8 @@ test('sessions decide what an account can reach', async (t) => {
 
     // The device that changed the password, and guests, continue.
     assert.equal((await customer.client.rpc('list_own_bookings')).data.length, 2);
-    const sent = await customer.client.rpc('submit_booking_request', submission);
-    assert.equal(sent.error, null);
+    const accepted = await customer.client.rpc('submit_booking_request', submission);
+    assert.equal(accepted.error, null);
     assert.equal((await anonymous.rpc('get_guest_session', { guest_token })).error, null);
   });
 

@@ -108,8 +108,9 @@ An access token stays valid for up to an hour after its session ended, and the A
 
 **What this does not cover:**
 
-- **Someone who controls an Admin's inbox can still set a new password and log in with it.** Only a second factor closes this. It is required before production.
-- **Signed photo links keep working until they expire,** because Storage does not ask for a session again: view links for 1 hour, upload links for 2 hours. Files that were already downloaded cannot be taken back.
+- **A session that Auth still accepts can set a new password without the old one,** also a session from an email code. Whoever holds an Admin's session or controls their inbox can therefore log in with a new password and become Admin. A session that was logged out, or a banned account, cannot. Only a second factor that the database enforces closes this. It is required before production.
+- **A ban does not delete the session** when it is set in the dashboard or with the Admin API. After the ban is lifted, the old session works again. `set_customer_active` deletes the sessions. If an Admin account was misused, change its password too.
+- **Signed photo links keep working after the session ends,** because Storage does not ask for a session again. The app asks for view links of 1 hour, and guests get the same. **This is not a limit for couples:** with their own token, someone can ask Storage directly for a link that lasts for years. It works until the file is deleted or the signing key changes. Upload links last 2 hours. Files that were already downloaded cannot be taken back.
 - A request that is already running finishes.
 - When Auth refuses a refresh token that is used twice, it does not end the session by itself. Log out everywhere or change the password.
 - An ended couple session reads empty lists instead of an error, until the app next refreshes the session.
@@ -199,7 +200,7 @@ Creating users and sending invitations use the supported Admin API. These parts 
 
 - If an Auth upgrade changes behaviour, activation, deactivation or deletion could stop working. The customer tests cover each row above and check that bans from the app and the Admin API mean the same, so run them before and after such an upgrade.
 - Business records do not depend on these functions. Foreign keys refuse to delete a login that has events, booking requests or confirmed purchases, also from the dashboard.
-- Photo links that the couple opened before being deactivated keep working for up to an hour, like any [view link](DATABASE_DESIGN.md#7-security-and-data-integrity).
+- Photo links that the couple opened before being deactivated keep working for an hour, or longer when they were [made outside the app](#sessions-and-admin-access), like any [view link](DATABASE_DESIGN.md#7-security-and-data-integrity).
 
 ### Account activation
 

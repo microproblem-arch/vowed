@@ -367,7 +367,7 @@ Cost beyond the Supabase Pro plan's included 100 GB of [storage](https://supabas
 - **Concurrent uploads:** `reserve_upload` locks the event's storage row, so one event's reservations are checked one at a time. Events do not block each other.
 - **Retries:** the browser chooses the media ID, so repeating a request does not create a second file.
 - **Real files are checked.** Signed URLs do not enforce the declared size, so `confirm_upload` rejects larger files. A link cannot replace a file that already arrived.
-- **View links work for one hour,** also after an event is cancelled or a session ends. Anyone who receives a link can open that one file until then.
+- **The app makes view links that work for one hour,** also after an event is cancelled or a session ends. Anyone who receives a link can open that one file until then. A couple can make longer ones by calling Storage directly. Closing that needs a function that makes the links for them.
 - **Abuse guards:** 10 wishes per guest per hour, and 1,000 new guests per event in 10 minutes. The drafted total of 5,000 guests is removed, because it was a fixed capacity and anyone with the link could have used it up. 20 unfinished uploads and 300 files per guest per hour. Drafted for videos: 30 per guest per hour. Rejoining resets the guest guards, which is accepted for the MVP. Add a CAPTCHA only if real abuse appears.
 - **Location data:** processed photos lose it. Gallery videos may keep it, so tell guests or remove it.
 
