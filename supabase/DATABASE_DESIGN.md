@@ -359,6 +359,7 @@ Cost beyond the Supabase Pro plan's included 100 GB of [storage](https://supabas
 
 - **Isolation:** every table has RLS enabled, and all default permissions are removed first. The server key can use only `mst_profile` and the functions granted to it.
 - **Roles** come only from `mst_profile`, never from the browser.
+- **Sessions** are checked in the database, so an ended session or a banned account loses access at once. Admin access needs a login with the password. See [Sessions and Admin access](README.md#sessions-and-admin-access).
 - **Guest sessions:** the browser creates a 256-bit secret for one event, and only its SHA-256 hash is stored. Every guest function finds the guest and event from that secret, so a guest cannot name another guest or event. No function returns other guests' information. Clearing the browser creates a new guest.
 - **Session expiry** follows the event instead of a stored date, so an extension, a date change or a cancellation applies at once.
 - **Supabase anonymous sign-in was not used.** It would create an Auth account per guest and give guests the same database role as couples.

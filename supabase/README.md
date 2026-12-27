@@ -92,6 +92,35 @@ The test reads the local CLI status in its Node process, verifies that the API U
 
 Hosted projects need their own Auth configuration and the same migrations before enabling portal access. Password recovery and production account provisioning are outside this workflow.
 
+### Sessions and Admin access
+
+An access token stays valid for up to an hour after its session ended, and the API cannot know that. The database therefore asks for the session itself:
+
+| Function              | True when                                                                                             |
+| --------------------- | ----------------------------------------------------------------------------------------------------- |
+| `is_account_active()` | The session in the token still exists and has not passed its own end, and the account is not banned   |
+| `is_admin()`          | The above, the session comes from a **login with the password**, and the profile has the role `ADMIN` |
+
+- Every Admin function calls `require_customer_admin()`, which asks `is_admin()`. The Admin policies ask `is_admin()` too, and the Admin Edge Functions call `require_customer_admin()` as the user.
+- Logging out, a new password, a ban, a deleted account and a removed Admin role take effect with the next request. A refreshed session keeps its access.
+- A session from an email code or a password recovery can use the Couple portal, but no Admin operation. Saving a password does not change that. The Admin must log in with it.
+- API users cannot read the `auth` schema. `is_account_active()` runs as the owner and answers only yes or no about the caller.
+
+**What this does not cover:**
+
+- **Someone who controls an Admin's inbox can still set a new password and log in with it.** Only a second factor closes this. It is required before production.
+- **Signed photo links keep working until they expire,** because Storage does not ask for a session again: view links for 1 hour, upload links for 2 hours. Files that were already downloaded cannot be taken back.
+- A request that is already running finishes.
+- When Auth refuses a refresh token that is used twice, it does not end the session by itself. Log out everywhere or change the password.
+- An ended couple session reads empty lists instead of an error, until the app next refreshes the session.
+- Guests have no account. Their access follows the event and does not depend on sessions.
+
+```bash
+node --test supabase/tests/sessions.integration.test.mjs
+```
+
+The test uses real Auth sessions and sends the old tokens directly to the API. It also fails when a function that signed-in users can call is in neither of its lists. Decide who may call a new function, and add it there.
+
 ## Customer management
 
 A customer is a `COUPLE` profile linked to a Supabase Auth identity. The profile owns the name and application role. Auth owns the email. Customer responses join those values at read time. A database role check reads the caller's own profile, and the customer RPCs expose only the customer fields listed below. Existing own-profile access stays on the `mst_profile` table.
@@ -152,20 +181,21 @@ Local invitations are delivered to Mailpit at `http://127.0.0.1:54324`. [Supabas
 
 ### Deactivation and deletion
 
-- **Deactivation** sets `auth.users.banned_until`, which is the only record of it. Auth then refuses sign-in and refresh, and the customer's sessions are deleted. Access tokens last up to an hour, so row policies also block deactivated accounts from profiles, events, requests, guests, wishes and photos. `publish_event` and `withdraw_booking_request` check the account themselves. Events stay online for guests.
+- **Deactivation** sets `auth.users.banned_until`, which is the only record of it. Auth then refuses sign-in and refresh, and the customer's sessions are deleted. Access tokens last up to an hour, so the database also [checks the session](#sessions-and-admin-access) for profiles, events, requests, guests, wishes and photos. `publish_event` and `withdraw_booking_request` check the account themselves. Events stay online for guests.
 - **Deletion** is allowed only without events and booking requests. It removes the Auth user and profile and writes the history in one transaction, so it cannot stop halfway. The history keeps the customer ID, name, creation date and last invitation status, but not the email.
 
 ### Dependencies on Supabase Auth internals
 
 Creating users and sending invitations use the supported Admin API. These parts work on the `auth` schema directly:
 
-| Dependency                                                                                  | Why not the Admin API                                                                              |
-| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Trigger on `auth.users.encrypted_password`, which also reads `email_confirmed_at`           | Auth has no event for a saved password. Without it, activation would depend on the browser         |
-| `start_invitation_resend` clears `email_confirmed_at`                                       | The API can confirm an email but not undo it, and it does not invite confirmed users               |
-| `set_customer_active` writes `banned_until` and deletes `auth.sessions`                     | The API writes the same column, but cannot end another user's sessions or save the history with it |
-| `delete_customer` deletes from `auth.users`                                                 | The API deletes the same row, but a booking could arrive between the check and the deletion        |
-| `vw_customer` and `is_account_active` read `email`, `email_confirmed_at` and `banned_until` | Row policies and lists cannot call an API                                                          |
+| Dependency                                                                                               | Why not the Admin API                                                                              |
+| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Trigger on `auth.users.encrypted_password`, which also reads `email_confirmed_at`                        | Auth has no event for a saved password. Without it, activation would depend on the browser         |
+| `start_invitation_resend` clears `email_confirmed_at`                                                    | The API can confirm an email but not undo it, and it does not invite confirmed users               |
+| `set_customer_active` writes `banned_until` and deletes `auth.sessions`                                  | The API writes the same column, but cannot end another user's sessions or save the history with it |
+| `delete_customer` deletes from `auth.users`                                                              | The API deletes the same row, but a booking could arrive between the check and the deletion        |
+| `vw_customer` and `is_account_active` read `email`, `email_confirmed_at` and `banned_until`              | Row policies and lists cannot call an API                                                          |
+| `is_account_active` reads `auth.sessions` and the token's `session_id`, and `is_admin` the token's `amr` | A token does not show that its session ended                                                       |
 
 - If an Auth upgrade changes behaviour, activation, deactivation or deletion could stop working. The customer tests cover each row above and check that bans from the app and the Admin API mean the same, so run them before and after such an upgrade.
 - Business records do not depend on these functions. Foreign keys refuse to delete a login that has events, booking requests or confirmed purchases, also from the dashboard.
@@ -389,7 +419,7 @@ An account that bought an event or confirmed a payment cannot be deleted. Deacti
 await trusted.auth.admin.updateUserById(userId, { ban_duration: '876000h' }); // 'none' reactivates
 ```
 
-A session that is already open keeps working until its access token expires, at most one hour with the current settings.
+This applies at once, also to sessions that are already open.
 
 ### Run the bookings and events tests
 

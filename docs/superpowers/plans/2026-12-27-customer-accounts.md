@@ -10,7 +10,7 @@
 
 **Spec:** [Customer onboarding design](../specs/2026-12-27-customer-onboarding-design.md), sections 3, 8, 11 and 12.
 
-**Status: waiting for review. Nothing is built.** The [decisions](#decisions-needed) at the end come first.
+**Status: approved on 27 December 2026, with the [decisions](#decisions) at the end.** Task 1 is built and tested locally, and waits for approval of its release. **Do not start Task 2 before that.**
 
 ## Security findings
 
@@ -25,6 +25,18 @@ Tested on 27 December 2026 on the local stack (Auth v2.200.0) with temporary acc
 | S5  | The standard Auth emails contain a login link. Email scanners can use it up, and it opens without the page's checks                                                                    | Yes, except the invitation                                         | Medium   | Task 3                                       |
 
 S1 and S2 need a stolen token or access to the inbox, so this is not an open door. **They do not depend on registration, so Task 1 should be released first, on its own.**
+
+## Added with the approval
+
+These apply to Tasks 2 to 7:
+
+- Verify that registration cannot be completed by calling the RPC or Auth API directly (Tasks 2 and 7).
+- Test account takeover before registration, interrupted onboarding, simultaneous registration, stale sessions, and invited customers (Task 7).
+- A session that the page keeps in memory is not a security boundary. The database must refuse whatever the page would not do, such as booking before the account is finished (Tasks 2 and 4).
+- **Confirm with the project owner that existing customers may log in with a code instead of a password,** before Task 4. The API allows it already.
+- Verify the security check and the rate limits on the server, by calling Auth without the page (Task 6).
+- Document that switching sign-up off prevents new accounts only. **Existing accounts can still log in with a code.**
+- An authenticator app for Admins is **required before production,** enforced in the database, with safe enrolment and recovery. It is a separate task with its own plan.
 
 ## Global Constraints
 
@@ -66,9 +78,11 @@ S1 and S2 need a stolen token or access to the inbox, so this is not an open doo
 
 **Files:** create `<timestamp>_end_sessions_at_once.sql`. Test in `profiles` and `customers`. Update `supabase/README.md`.
 
+**Built as planned, with these differences:** the tests are in their own file, `sessions.integration.test.mjs`. They call all 27 Admin functions with each kind of token. The session is found by its ID instead of text, and its own end (`not_after`) counts. `submit_booking_request` asks after the lock, so a deactivated customer still gets `CUSTOMER_DEACTIVATED`.
+
 **Interfaces:** `is_account_active()`, `is_admin()` and `require_customer_admin()` keep their names, results and grants. Every later task relies on `is_account_active()` being false for an ended session.
 
-- [ ] **Step 1: Write the failing tests.** Use the raw access token in an `Authorization` header, because the client library drops an ended session itself.
+- [x] **Step 1: Write the failing tests.** Use the raw access token in an `Authorization` header, because the client library drops an ended session itself.
 
 | Test                                                                                                                                             | Expect                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
@@ -81,8 +95,8 @@ S1 and S2 need a stolen token or access to the inbox, so this is not an open doo
 
 Get a code without sending an email with `admin.generateLink({ type: 'magiclink', email })` and its `email_otp`.
 
-- [ ] **Step 2: Run them.** `node --test supabase/tests/profiles.integration.test.mjs`. Expected: the first three and the fifth fail, because access is still allowed.
-- [ ] **Step 3: Write the migration.**
+- [x] **Step 2: Run them.** `node --test supabase/tests/profiles.integration.test.mjs`. Expected: the first three and the fifth fail, because access is still allowed.
+- [x] **Step 3: Write the migration.**
 
 ```sql
 create or replace function public.is_account_active()
@@ -113,11 +127,11 @@ $$;
 
 `require_customer_admin()` keeps its message and error code, and only asks `is_admin()`. The policy "Admins can manage packages" uses `is_admin()` instead of its own query. `submit_booking_request` raises `42501` when `is_account_active()` is false. Do not put that check in `lock_customer_for_booking`, because Admins use it for customers.
 
-- [ ] **Step 4: Run all nine database suites.** Every Admin function depends on this change. Expected: all pass.
-- [ ] **Step 5: Compare the speed** of `list_customers` and a 100-row `list_booking_requests` before and after with `explain analyze`. Expected: no per-row call of `is_admin`.
-- [ ] **Step 6: Commit** `fix(auth): end sessions at once and require a password for Admin access`.
+- [x] **Step 4: Run all nine database suites.** Every Admin function depends on this change. Expected: all pass.
+- [x] **Step 5: Compare the speed** of `list_customers` and a 100-row `list_booking_requests` before and after with `explain analyze`. Expected: no per-row call of `is_admin`.
+- [x] **Step 6: Commit** `fix(auth): end sessions at once and require a password for Admin access`.
 
-**Stop here for the separate release,** if approved in [decision 1](#decisions-needed).
+**Stop here for the separate release,** as approved in [decision 1](#decisions).
 
 ### Task 2: Create the profile after registration
 
@@ -282,7 +296,9 @@ The secret key goes only into the Supabase dashboard, never into Cloudflare Page
 
 To go back, switch sign-up off. If the check locks people out, switch it off in Auth. Keep the database, and correct it with a new migration.
 
-## Decisions needed
+## Decisions
+
+All recommendations are approved. The authenticator app is mandatory before production. Production emails use Resend with a verified Dua Dara subdomain, and staging keeps Gmail for now. Sign-up is on only during approved acceptance tests on staging.
 
 | #   | Question                                              | Recommendation                                                                                                                                           |
 | --- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -293,7 +309,7 @@ To go back, switch sign-up off. If the check locks people out, switch it off in 
 | 5   | Leave sign-up on in staging after the test?           | **No.** Switch it on for A1 to A10, then off until the provider and privacy notice exist                                                                 |
 | 6   | Language of these pages?                              | English now, like the login page. Malay comes with part 4                                                                                                |
 
-**Required before the public can register in production:** the email provider, a privacy notice approved by the client, the security check, and decision 2's authenticator app or your written choice to go without it.
+**Required before the public can register in production:** the email provider, a privacy notice approved by the client, the security check, and the authenticator app for Admins.
 
 ## Already tried
 
