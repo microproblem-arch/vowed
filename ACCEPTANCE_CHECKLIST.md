@@ -146,18 +146,18 @@ Payment reuse passed on staging in a database test that was undone afterwards. I
 
 Not on staging yet. Use test packages and services, because the client has not confirmed names, prices or quantities.
 
-| #   | Do this                                                                                       | Expected                                                                                   | Result |
-| --- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------ |
-| P1  | Create a package with 20 printed invitations and open the homepage                            | The card shows them. **Compare packages** also shows the storage limit                     |        |
-| P2  | Create a service with three options, then an add-on for each. Book as the customer            | The customer can choose one option or **None**                                             |        |
-| P3  | Send a booking with an option and extra printed cards                                         | The customer, the Admin and the WhatsApp message show the full name, quantity and price    |        |
-| P4  | Change the price and printed invitations of that package                                      | The booking keeps what was agreed                                                          |        |
-| P5  | Change the add-ons of an approved booking to another total                                    | It needs approval again, and the payment form is gone                                      |        |
-| P6  | Approve it without and with the confirmation that you told the customer                       | Refused without it. The customer sees both totals before, and the history shows both after |        |
-| P7  | Replace an option of an approved booking with one at the same price, then confirm the payment | It stays approved. The payment is refused until you confirm that you told the customer     |        |
-| P8  | Approve and pay a booking from before the release                                             | It works, at the agreed price and with no printed invitations                              |        |
-| P9  | Upgrade an event from 20 to 50 printed invitations                                            | It has 50                                                                                  |        |
-| P10 | Compare existing bookings, references and events with those from before the release           | Nothing changed                                                                            |        |
+| #   | Do this                                                                                       | Expected                                                                                                                                                       | Result |
+| --- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| P1  | Create a package with 20 printed invitations and open the homepage                            | The card shows them. **Compare packages** also shows the storage limit                                                                                         |        |
+| P2  | Create a service with three options, then an add-on for each. Book as the customer            | The customer can choose one option or **None**                                                                                                                 |        |
+| P3  | Send a booking with an option and extra printed cards                                         | The customer, the Admin and the WhatsApp message show the full name, quantity and price                                                                        |        |
+| P4  | Change the price and printed invitations of that package                                      | The booking keeps what was agreed                                                                                                                              |        |
+| P5  | Change the add-ons of an approved booking to another total                                    | It needs approval again, and the payment form is gone                                                                                                          |        |
+| P6  | Approve it without and with the confirmation that you told the customer                       | Refused without it. The customer sees both totals before. The history of the booking and event shows who told the customer, when, what changed and both totals |        |
+| P7  | Replace an option of an approved booking with one at the same price, then confirm the payment | It stays approved. The payment is refused until you confirm that you told the customer                                                                         |        |
+| P8  | Approve and pay a booking from before the release                                             | It works, at the agreed price and with no printed invitations                                                                                                  |        |
+| P9  | Upgrade an event from 20 to 50 printed invitations                                            | It has 50                                                                                                                                                      |        |
+| P10 | Compare existing bookings, references and events with those from before the release           | Nothing changed                                                                                                                                                |        |
 
 ## After the test
 

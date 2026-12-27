@@ -151,6 +151,19 @@ describe('BookingService', () => {
     });
   });
 
+  it('reads the history of a booking', async () => {
+    const row = { id: 1, action: 'request_reapproved', reason: null, changes: null };
+    respond(200, [{ ...row, actor_name: 'Aina', created_at: 'now', customer_informed: true }]);
+    expect(await service.listHistory('r1')).toEqual({
+      ok: true,
+      value: [{ ...row, actorName: 'Aina', createdAt: 'now', changes: [], customerInformed: true }],
+    });
+    expect(sent()).toEqual({
+      path: '/rest/v1/rpc/list_booking_history',
+      body: { target_request_id: 'r1' },
+    });
+  });
+
   it('confirms the payment of the booking that the Admin read', async () => {
     const reviewed = await readBooking();
     respond(200, 'event-1');

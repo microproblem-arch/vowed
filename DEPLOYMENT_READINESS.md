@@ -71,7 +71,7 @@ Two migrations, `20261227110000_booking_references.sql` and `20261227120000_rest
 
 ## Packages and service options release (planned)
 
-**Not approved for release yet.** Three migrations, `20261227130000` to `20261227150000`, and the website. No function or Auth change.
+**Not approved for release yet.** Four migrations, `20261227130000` to `20261227160000`, and the website. No function or Auth change.
 
 1. Save a backup, and record the bookings, purchases and events to compare afterwards.
 2. Apply the migrations. Compare: totals, references, statuses and events stay the same. Approved bookings stay payable.

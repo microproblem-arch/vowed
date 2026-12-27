@@ -220,6 +220,7 @@ export class DemoEventService implements EventApi {
       reason,
       changes: [],
       createdAt: new Date().toISOString(),
+      customerInformed: false,
     };
     this.items = this.items.map((item) =>
       item.event.id === id ? { ...item, history: [entry, ...item.history] } : item,

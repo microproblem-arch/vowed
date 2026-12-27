@@ -121,6 +121,7 @@ describe('Admin booking pages', () => {
     correctAddons: vi.fn<BookingService['correctAddons']>(),
     confirmPayment: vi.fn<BookingService['confirmPayment']>(),
     listCustomerEvents: vi.fn<BookingService['listCustomerEvents']>(),
+    listHistory: vi.fn<BookingService['listHistory']>(),
   };
   let customerIsActive: boolean;
   const listPackages = vi.fn<PackageService['listPackages']>();
@@ -132,6 +133,7 @@ describe('Admin booking pages', () => {
     bookings.listRequests.mockResolvedValue(ok({ requests: [request], hasNextPage: false }));
     bookings.getRequest.mockResolvedValue(ok(request));
     bookings.listCustomerEvents.mockResolvedValue(ok([]));
+    bookings.listHistory.mockResolvedValue(ok([]));
     listAddons.mockReset().mockResolvedValue(ok([booth, printedQr]));
     const retired = { ...contents, id: 'p2', name: 'Retired', status: 'inactive' as const };
     listPackages.mockReset().mockResolvedValue(ok([contents, retired]));
@@ -571,6 +573,44 @@ describe('Admin booking pages', () => {
       .view()
       .querySelectorAll<HTMLInputElement>('app-addon-choice [type="checkbox"]');
     expect([...boxes].filter((box) => box.checked)).toHaveLength(1);
+  });
+
+  it('shows who told the customer, when, and about what', async () => {
+    const entry = { actorName: 'Aina', reason: null, customerInformed: false };
+    bookings.listHistory.mockResolvedValue(
+      ok([
+        {
+          ...entry,
+          id: 2,
+          action: 'request_reapproved',
+          createdAt: '2026-12-22T08:00:00Z',
+          changes: [{ field: 'total_sen', before: 10500, after: 11900 }],
+          customerInformed: true,
+        },
+        {
+          ...entry,
+          id: 1,
+          action: 'request_addons_corrected',
+          createdAt: '2026-12-22T07:00:00Z',
+          changes: [{ field: 'addons', before: 'Booth × 1', after: 'Sign × 1' }],
+        },
+      ]),
+    );
+    const page = await open('/admin/bookings/r1');
+    const told = page.view().querySelector('app-event-history li')!.textContent!;
+    expect(told).toContain('Aina');
+    expect(told).toContain('22 Dec 2026');
+    expect(told).toContain('The customer was told');
+    expect(told).toContain('Add-ons: Booth × 1 → Sign × 1');
+    expect(told).toContain('Total: RM 105 → RM 119');
+    expect(bookings.listHistory).toHaveBeenCalledWith('r1');
+  });
+
+  it('still shows the booking when its history cannot be loaded', async () => {
+    bookings.listHistory.mockResolvedValue({ ok: false, error: 'unavailable' });
+    const page = await open('/admin/bookings/r1');
+    expect(page.text()).toContain('History could not be loaded.');
+    expect(page.text()).toContain('Sofea Aziz');
   });
 
   it('cannot approve a booking without a package', async () => {

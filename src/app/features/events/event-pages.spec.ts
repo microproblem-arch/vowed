@@ -85,6 +85,7 @@ describe('Admin event pages', () => {
           reason: 'New hall date',
           changes: [{ field: 'event_date', before: '2090-09-01', after: '2090-09-12' }],
           createdAt: '2026-12-22T08:00:00Z',
+          customerInformed: false,
         },
       ]),
     );
@@ -187,12 +188,14 @@ describe('Admin event pages', () => {
           id: 2,
           action: 'event_upgraded',
           changes: [{ field: 'printed_invitations', before: 20, after: 50 }],
+          customerInformed: false,
         },
         {
           ...entry,
           id: 1,
           action: 'request_reapproved',
           changes: [{ field: 'total_sen', before: 10500, after: 20550 }],
+          customerInformed: true,
         },
       ]),
     );
@@ -200,7 +203,8 @@ describe('Admin event pages', () => {
     for (const text of [
       '20 printed invitations',
       'Printed invitations: 20 → 50',
-      'New total approved. The customer was told',
+      'Booking approved again',
+      'The customer was told',
       'Total: RM 105 → RM 205.50',
     ]) {
       expect(page.text()).toContain(text);

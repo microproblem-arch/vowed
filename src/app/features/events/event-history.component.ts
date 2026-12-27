@@ -1,8 +1,9 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
+import { confirmedChanges } from './confirmed-changes';
 import { actionLabel, fieldLabel, fieldValue } from './event-feedback';
-import type { HistoryEntry } from './event.service';
+import type { FieldChange, HistoryEntry } from './event.service';
 
 /** Who changed the event or its booking, when and why. */
 @Component({
@@ -24,11 +25,17 @@ import type { HistoryEntry } from './event.service';
             @if (entry.reason) {
               <div class="small">Reason: {{ entry.reason }}</div>
             }
-            @for (change of entry.changes; track change.field) {
+            @if (entry.customerInformed) {
+              <div class="small"><b>The customer was told</b> about the changes:</div>
+            }
+            @for (change of changesOf(entry); track change.field) {
               <div class="muted small">
                 {{ fieldLabel(change.field) }}: {{ fieldValue(change.field, change.before) }} →
                 {{ fieldValue(change.field, change.after) }}
               </div>
+            }
+            @if (entry.customerInformed && !changesTotal(entry)) {
+              <div class="muted small">The total is the same as before the changes.</div>
             }
           </li>
         } @empty {
@@ -62,4 +69,18 @@ export class EventHistoryComponent {
   protected readonly actionLabel = actionLabel;
   protected readonly fieldLabel = fieldLabel;
   protected readonly fieldValue = fieldValue;
+
+  /** A confirmation shows what the customer was told, from the corrections before it. */
+  protected changesOf(entry: HistoryEntry): FieldChange[] {
+    if (!entry.customerInformed) {
+      return entry.changes;
+    }
+    const told = confirmedChanges(entry, this.entries());
+    const own = entry.changes.filter(({ field }) => !told.some((change) => change.field === field));
+    return [...told, ...own];
+  }
+
+  protected changesTotal(entry: HistoryEntry): boolean {
+    return this.changesOf(entry).some(({ field }) => field === 'total_sen');
+  }
 }

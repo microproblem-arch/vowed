@@ -848,6 +848,36 @@ test('local bookings, add-ons and manual payments', async (t) => {
     assert.equal((await readRequest(other)).addons[0].name, `${renamed.name}: ${options[0].name}`);
   });
 
+  await t.test(
+    'add-ons that were booked before a service do not allow two in new bookings',
+    async () => {
+      const [first, second] = [await createAddon('Early A'), await createAddon('Early B')];
+      const both = {
+        chosen_addons: [one(first), one(second)],
+        reviewed_total_sen: PRICE + 400,
+      };
+      const early = await submit(both);
+      const agreed = (await readRequest(early)).addons;
+      const group = await createAddonGroup('Grandfathered');
+      for (const { id } of [first, second]) {
+        await changeAddon(id, { group_id: group.id, unit_price_sen: 900 });
+      }
+
+      const current = { ...both, reviewed_total_sen: PRICE + 1800 };
+      for (const changes of [both, current].map(detailsOf)) {
+        const byCustomer = await rpc('submit_booking_request', changes, couple);
+        assert.equal(detailsCode(byCustomer), 'ADDON_OPTION_CONFLICT');
+        const recorded = { target_customer_id: couple.id, ...changes };
+        const byAdmin = await rpc('create_booking_request', recorded);
+        assert.equal(detailsCode(byAdmin), 'ADDON_OPTION_CONFLICT');
+      }
+      // The earlier booking keeps both, at the agreed prices, and can still be paid.
+      assert.deepEqual((await readRequest(early)).addons, agreed);
+      assert.equal((await approve(early)).error, null);
+      assert.equal((await confirm(early)).error, null);
+    },
+  );
+
   await t.test('options have a name per service and a quantity of 1', async () => {
     const [first, second] = [await createAddonGroup('Names A'), await createAddonGroup('Names B')];
     const name = `Standard ${printedQr.name}`;
@@ -1040,6 +1070,50 @@ test('local bookings, add-ons and manual payments', async (t) => {
     assert.equal((await correctAddons(id, { addon_id: printedQr.id, quantity: 1 })).error, null);
     assert.equal(detailsCode(await approve(id, { reviewed_version, ...told })), 'REQUEST_CHANGED');
   });
+
+  await t.test(
+    'Admins read when a customer was told, in the booking and event history',
+    async () => {
+      const id = await record();
+      assert.equal((await correctAddons(id, one(booth))).error, null);
+      assert.equal((await approve(id, told)).error, null);
+      const booking = await rpc('list_booking_history', { target_request_id: id });
+      assert.equal(booking.error, null);
+      assert.deepEqual(
+        booking.data.map((row) => [row.action, row.actor_name, row.customer_informed]),
+        [
+          ['request_reapproved', 'Test admin', true],
+          ['request_addons_corrected', 'Test admin', false],
+          ['request_created', 'Test admin', false],
+        ],
+      );
+      assert.ok(booking.data.every(({ created_at }) => !Number.isNaN(Date.parse(created_at))));
+      assert.deepEqual(booking.data[1].changes, [
+        { field: 'addons', before: null, after: `${booth.name} × 1` },
+        { field: 'total_sen', before: PRICE, after: PRICE + BOOTH_PRICE },
+      ]);
+
+      const booked = await confirm(id);
+      assert.equal(booked.error, null);
+      const event = await rpc('list_event_history', { target_event_id: booked.data });
+      const after = await rpc('list_booking_history', { target_request_id: id });
+      assert.deepEqual(event.data, after.data);
+      assert.deepEqual(
+        [event.data[0].action, event.data[0].customer_informed],
+        ['event_booked', false],
+      );
+
+      for (const { client } of [couple, { client: anonymous }, { client: trusted }]) {
+        const refused = await client.rpc('list_booking_history', { target_request_id: id });
+        assert.equal(refused.error?.code, '42501');
+        const internal = await client.rpc('history_entries', {
+          target_event_id: booked.data,
+          target_request_id: id,
+        });
+        assert.ok(internal.error, 'Only the two Admin functions use it');
+      }
+    },
+  );
 
   await t.test('approving a booking as it was sent needs no confirmation', async () => {
     const id = await submit(withAddons);

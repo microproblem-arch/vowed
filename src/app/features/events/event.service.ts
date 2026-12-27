@@ -79,6 +79,8 @@ export interface HistoryEntry {
   reason: string | null;
   changes: FieldChange[];
   createdAt: string;
+  /** The Admin confirmed here that the customer knows about the changed booking. */
+  customerInformed: boolean;
 }
 
 export interface EventDetails {
@@ -142,13 +144,26 @@ interface EventRow {
   internal_note: string;
 }
 
-interface HistoryRow {
+export interface HistoryRow {
   id: number;
   action: string;
   actor_name: string;
   reason: string | null;
   changes: FieldChange[] | null;
   created_at: string;
+  customer_informed: boolean;
+}
+
+export function toHistoryEntry(row: HistoryRow): HistoryEntry {
+  return {
+    id: row.id,
+    action: row.action,
+    actorName: row.actor_name,
+    reason: row.reason,
+    changes: row.changes ?? [],
+    createdAt: row.created_at,
+    customerInformed: row.customer_informed,
+  };
 }
 
 /**
@@ -215,19 +230,7 @@ export class EventService {
   /** The newest entries about the event and the booking it came from. */
   async listHistory(id: string): Promise<EventResult<HistoryEntry[]>> {
     const result = await this.call<HistoryRow[]>('list_event_history', { target_event_id: id });
-    return result.ok
-      ? {
-          ok: true,
-          value: result.value.map((row) => ({
-            id: row.id,
-            action: row.action,
-            actorName: row.actor_name,
-            reason: row.reason,
-            changes: row.changes ?? [],
-            createdAt: row.created_at,
-          })),
-        }
-      : result;
+    return result.ok ? { ok: true, value: result.value.map(toHistoryEntry) } : result;
   }
 
   correctDetails(id: string, details: EventDetails): Promise<EventResult<void>> {

@@ -32,7 +32,9 @@ export const EVENT_ERROR_MESSAGES: Record<EventErrorKind, string> = {
 const ACTION_LABELS: Record<string, string> = {
   request_created: 'Booking recorded',
   request_approved: 'Booking approved',
-  request_reapproved: 'New total approved. The customer was told',
+  request_reapproved: 'Booking approved again',
+  request_declined: 'Booking declined',
+  request_cancelled: 'Booking cancelled',
   request_corrected: 'Booking details corrected',
   request_package_corrected: 'Booking package changed',
   request_addons_corrected: 'Booking add-ons changed',

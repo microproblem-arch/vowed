@@ -13,6 +13,7 @@ import {
   type NewBooking,
   type BookingDetails,
 } from '../../features/bookings/booking.service';
+import type { HistoryEntry } from '../../features/events/event.service';
 import { CustomerService } from '../../features/customers/customer.service';
 import { PackageService } from '../../features/packages/package.service';
 import type { AddonLine } from '../../features/addons/addon-validation';
@@ -135,6 +136,11 @@ export class DemoBookingService implements BookingApi {
 
   async listCustomerEvents(customerId: string): Promise<BookingResult<CustomerEvent[]>> {
     return { ok: true, value: this.events.ofCustomer(customerId) };
+  }
+
+  /** The demo keeps no booking history. */
+  async listHistory(): Promise<BookingResult<HistoryEntry[]>> {
+    return { ok: true, value: [] };
   }
 
   /** SAMPLE bookings of the sample customers. */

@@ -68,6 +68,7 @@ describe('Vowed application routes', () => {
           useValue: {
             listRequests: async () => ({ ok: true, value: { requests: [], hasNextPage: false } }),
             getRequest: async () => ({ ok: false, error: 'not-found' }),
+            listHistory: async () => ({ ok: true, value: [] }),
             listCustomerEvents: async () => ({ ok: true, value: [] }),
             listPayments: async () => ({ ok: true, value: [] }),
           },

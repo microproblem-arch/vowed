@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { SUPABASE_CLIENT } from '../../core/supabase/supabase-client';
 import type { AddonLine } from '../addons/addon-validation';
+import { type HistoryEntry, type HistoryRow, toHistoryEntry } from '../events/event.service';
 import { type Package, type PackageRow, toPackage } from '../packages/package.service';
 
 export const BOOKING_PAGE_SIZE = 25;
@@ -212,6 +213,12 @@ export class BookingService {
     }
     // The ID is the only input, so a rejected ID (such as a malformed link) means no such request.
     return result.error === 'invalid-input' ? { ok: false, error: 'not-found' } : result;
+  }
+
+  /** The newest entries about the booking, up to its payment. */
+  async listHistory(id: string): Promise<BookingResult<HistoryEntry[]>> {
+    const result = await this.call<HistoryRow[]>('list_booking_history', { target_request_id: id });
+    return result.ok ? { ok: true, value: result.value.map(toHistoryEntry) } : result;
   }
 
   /** Returns the ID of the new request, which waits for payment. */

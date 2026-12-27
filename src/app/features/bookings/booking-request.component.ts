@@ -9,6 +9,8 @@ import { StatusChipComponent } from '../../shared/ui/status-chip.component';
 import { AddonChoiceComponent } from '../addons/addon-choice.component';
 import { AddonService, type Addon, type AddonOption } from '../addons/addon.service';
 import { type AddonQuantities, quantityProblem, toAddonLines } from '../addons/addon-validation';
+import { EventHistoryComponent } from '../events/event-history.component';
+import type { HistoryEntry } from '../events/event.service';
 import { formatPrintedInvitations } from '../packages/package-feedback';
 import { PackageService, type Package } from '../packages/package.service';
 import { ADMIN_PAGE_STYLES } from '../portal/admin-page.styles';
@@ -35,7 +37,8 @@ import { WeddingDetailsFieldsComponent } from './wedding-details-fields.componen
 
 type PageState =
   | { status: 'loading' }
-  | { status: 'ready'; request: BookingRequest }
+  /** The history is null when it could not be loaded. */
+  | { status: 'ready'; request: BookingRequest; history: HistoryEntry[] | null }
   | { status: 'error'; error: BookingErrorKind };
 
 type ClosingTask = 'decline' | 'cancel';
@@ -69,6 +72,7 @@ const WHATSAPP_GREETING = 'Hello, this is Dua Dara about your Vowed booking.';
     BookingPaymentComponent,
     BookingTotalComponent,
     DatePipe,
+    EventHistoryComponent,
     FormsModule,
     PackageChoiceComponent,
     RouterLink,
@@ -458,6 +462,11 @@ const WHATSAPP_GREETING = 'Hello, this is Dua Dara about your Vowed booking.';
           </div>
         </form>
       }
+      @if (current.history; as history) {
+        <app-event-history [entries]="history" />
+      } @else {
+        <p class="vw-card info">History could not be loaded. Reload the page to see it.</p>
+      }
     }
   `,
   styles: [
@@ -566,10 +575,17 @@ export class BookingRequestComponent {
     this.notice.set('');
     this.customerInformed.set(false);
     this.state.set({ status: 'loading' });
-    const result = await this.bookings.getRequest(this.requestId);
+    const [result, history] = await Promise.all([
+      this.bookings.getRequest(this.requestId),
+      this.bookings.listHistory(this.requestId),
+    ]);
     this.state.set(
       result.ok
-        ? { status: 'ready', request: result.value }
+        ? {
+            status: 'ready',
+            request: result.value,
+            history: history.ok ? history.value : null,
+          }
         : { status: 'error', error: result.error },
     );
   }
