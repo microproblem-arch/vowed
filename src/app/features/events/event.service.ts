@@ -289,7 +289,7 @@ export class EventService {
     });
   }
 
-  /** Cannot be undone, and refunds nothing. */
+  /** Cannot be undone, and does not refund the payment. */
   cancel(id: string, reason: string): Promise<EventResult<void>> {
     return this.call('cancel_event', { target_event_id: id, change_reason: reason });
   }

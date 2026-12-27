@@ -73,7 +73,6 @@ const cancelledEvent: CustomerEvent = {
   retentionEndsOn: '2090-02-01',
   paidSen: 4900,
   isSimulated: false,
-  replacesEventId: null,
 };
 const ok = <T>(value: T) => ({ ok: true as const, value });
 
@@ -351,7 +350,6 @@ describe('Admin booking pages', () => {
       amountSen: 11900,
       reference: 'REF-1',
       paidOn: todayInMalaysia(),
-      replacedEventId: null,
     });
     expect(page.text()).toContain('Payment confirmed.');
   });
@@ -367,17 +365,7 @@ describe('Admin booking pages', () => {
     expect(bookings.confirmPayment).not.toHaveBeenCalled();
     await page.fill('amount', '119');
     await page.submit();
-    expect(page.text()).toContain('already recorded for another booking');
-  });
-
-  it('lets a booking replace a cancelled event, unless it was replaced already', async () => {
-    const replaced = { ...cancelledEvent, id: 'e0', eventName: 'Old' };
-    const newer = { ...cancelledEvent, replacesEventId: 'e0' };
-    bookings.listCustomerEvents.mockResolvedValue(ok([newer, replaced]));
-    const page = await open('/admin/bookings/r1');
-    const options = page.view().querySelector('[name="replacedEventId"]')?.textContent;
-    expect(options).toContain('Nikah');
-    expect(options).not.toContain('Old');
+    expect(page.text()).toContain('cannot be used again, also when its event was cancelled');
   });
 
   it('allows no other action while a payment is being confirmed', async () => {
@@ -430,15 +418,6 @@ describe('Admin booking pages', () => {
     bookings.getRequest.mockResolvedValue(ok({ ...request, eventDate: '2020-01-01' }));
     const page = await open('/admin/bookings/r1');
     expect(page.text()).toContain('Correct the wedding date first.');
-  });
-
-  it('says when cancelled events could not be loaded', async () => {
-    bookings.listCustomerEvents.mockResolvedValue({ ok: false, error: 'unavailable' });
-    const page = await open('/admin/bookings/r1');
-    expect(page.text()).toContain('Cancelled events could not be loaded');
-    bookings.listCustomerEvents.mockResolvedValue(ok([cancelledEvent]));
-    await page.click('Load again');
-    expect(page.view().querySelector('[name="replacedEventId"]')).not.toBeNull();
   });
 
   it('offers no actions once a booking is closed, and shows why', async () => {

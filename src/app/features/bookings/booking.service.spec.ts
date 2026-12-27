@@ -130,7 +130,6 @@ describe('BookingService', () => {
       amountSen: 8990,
       reference: 'REF-1',
       paidOn: '2026-12-22',
-      replacedEventId: null,
     };
 
     expect(await service.confirmPayment(reviewed, payment)).toEqual({ ok: true, value: 'event-1' });
@@ -142,7 +141,6 @@ describe('BookingService', () => {
         paid_amount_sen: 8990,
         paid_reference: 'REF-1',
         paid_on: '2026-12-22',
-        replaced_event_id: null,
       },
     });
   });
@@ -152,7 +150,6 @@ describe('BookingService', () => {
     [409, { code: 'PT409', details: 'PAYMENT_ALREADY_RECORDED' }, 'payment-recorded'],
     [409, { code: 'PT409', details: 'REQUEST_CHANGED' }, 'request-changed'],
     [409, { code: 'PT409', details: 'CUSTOMER_DEACTIVATED' }, 'customer-deactivated'],
-    [409, { code: 'PT409', details: 'REPLACEMENT_REQUIRED' }, 'replacement-required'],
     [409, { code: 'PT409', details: 'PRICE_CHANGED' }, 'price-changed'],
     [409, { code: 'PT409', details: 'ADDON_UNAVAILABLE' }, 'addon-unavailable'],
     [409, { code: 'PT409', details: 'AMOUNT_MISMATCH' }, 'amount-mismatch'],

@@ -76,8 +76,6 @@ export interface Payment {
   amountSen: number;
   reference: string;
   paidOn: string;
-  /** The cancelled event that this booking replaces, when its payment is used again. */
-  replacedEventId: string | null;
 }
 
 /** open: submitted or approved. */
@@ -96,7 +94,6 @@ export interface CustomerEvent {
   paidSen: number;
   /** Paid with the test bank that Vowed had before launch, so it is not revenue. */
   isSimulated: boolean;
-  replacesEventId: string | null;
 }
 
 export type BookingErrorKind =
@@ -117,8 +114,6 @@ export type BookingErrorKind =
   | 'nothing-to-change'
   | 'duplicate-request'
   | 'payment-recorded'
-  | 'replacement-required'
-  | 'not-replaceable'
   | 'unavailable';
 
 export type BookingResult<T> = { ok: true; value: T } | { ok: false; error: BookingErrorKind };
@@ -161,7 +156,6 @@ interface EventRow {
   package_name: string;
   status: EventStatus;
   retention_ends_on: string;
-  replaces_event_id: string | null;
   trn_event_purchase: { amount_sen: number; is_simulated: boolean }[];
 }
 
@@ -260,7 +254,6 @@ export class BookingService {
       paid_amount_sen: payment.amountSen,
       paid_reference: payment.reference,
       paid_on: payment.paidOn,
-      replaced_event_id: payment.replacedEventId,
     });
   }
 
@@ -268,7 +261,7 @@ export class BookingService {
     const { data, error, status } = await this.client
       .from('mst_event')
       .select(
-        'id, event_name, event_date, package_name, status, retention_ends_on, replaces_event_id, ' +
+        'id, event_name, event_date, package_name, status, retention_ends_on, ' +
           'trn_event_purchase(amount_sen, is_simulated)',
       )
       .eq('customer_id', customerId)
@@ -355,7 +348,6 @@ function toCustomerEvent(row: EventRow): CustomerEvent {
     retentionEndsOn: row.retention_ends_on,
     paidSen: row.trn_event_purchase.reduce((total, { amount_sen }) => total + amount_sen, 0),
     isSimulated: row.trn_event_purchase.some((purchase) => purchase.is_simulated),
-    replacesEventId: row.replaces_event_id,
   };
 }
 
@@ -374,8 +366,6 @@ const KIND_BY_DETAIL: Record<string, BookingErrorKind> = {
   REQUEST_NOT_OPEN: 'not-open',
   NOTHING_TO_CHANGE: 'nothing-to-change',
   PAYMENT_ALREADY_RECORDED: 'payment-recorded',
-  REPLACEMENT_REQUIRED: 'replacement-required',
-  EVENT_NOT_REPLACEABLE: 'not-replaceable',
 };
 
 /** Only one open request may exist for the same customer, event name and date. */

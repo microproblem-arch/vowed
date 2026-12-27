@@ -3,7 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { createClient } from '@supabase/supabase-js';
 import { INVITATION, createEventFixtures, dateFromToday } from './event-fixtures.mjs';
-import { clientOptions, localUrl, queryLocalDatabase, readLocalKeys } from './local-supabase.mjs';
+import {
+  changeLocalDatabase,
+  clientOptions,
+  localUrl,
+  queryLocalDatabase,
+  readLocalKeys,
+} from './local-supabase.mjs';
 
 test('local bookings, events and upgrades', async (t) => {
   const {
@@ -505,45 +511,42 @@ test('local bookings, events and upgrades', async (t) => {
     assert.equal(records[0].details.status_before, 'published');
   });
 
-  await t.test('a wrong booking is cancelled and booked again with the same payment', async () => {
-    const paid_reference = `REF-${randomUUID()}`;
-    const wrong = await book(couple, { new_event_name: 'Wrong package' }, { paid_reference });
-    const cancelled = await admin.client.rpc('cancel_event', {
-      target_event_id: wrong,
-      change_reason: 'Wrong package',
-    });
-    assert.equal(cancelled.error, null);
+  await t.test('a cancelled event keeps its payment, which counts as revenue once', async () => {
+    const cancelled = await book(couple, { new_event_name: 'Cancelled' });
+    const [payment] = (await readEvent(cancelled)).trn_event_purchase;
+    const cancel = { target_event_id: cancelled, change_reason: 'Refunded outside Vowed' };
+    assert.equal((await admin.client.rpc('cancel_event', cancel)).error, null);
+    assert.deepEqual((await readEvent(cancelled)).trn_event_purchase, [payment]);
 
-    const dearer = await createPackage('Dearer', { price_sen: 7900 });
-    const right = { target_package_id: dearer.id, reviewed_total_sen: 7900 };
-    const confirm = async (requestId, replaced_event_id) =>
-      admin.client.rpc(
-        'confirm_booking_payment',
-        await paymentFor(requestId, { paid_amount_sen: 7900, paid_reference, replaced_event_id }),
-      );
-    const requestId = await record(couple, { ...right, new_event_name: 'Right package' });
-    const forOther = await record(otherCouple, right);
-    assert.equal((await confirm(requestId)).error?.details, 'REPLACEMENT_REQUIRED');
-    for (const attempt of [confirm(forOther, wrong), confirm(requestId, await book(couple))]) {
-      assert.equal((await attempt).error?.details, 'EVENT_NOT_REPLACEABLE');
-    }
-    const attempts = await Promise.all([1, 2, 3].map(() => confirm(requestId, wrong)));
-    const [booked, ...others] = attempts.filter(({ error }) => error === null);
-    assert.equal(others.length, 0);
-    assert.equal((await readEvent(booked.data)).package_id, dearer.id);
-    const [original] = (await readEvent(wrong)).trn_event_purchase;
-    assert.equal(original.package_id, basic.id, 'The first purchase is unchanged');
-
-    const revenueOf = (client) =>
-      client
+    const booked = await book(couple, { new_event_name: 'New booking' });
+    const revenueOf = async (client) => {
+      const { data, error } = await client
         .from('revenue_purchase')
         .select('event_id, amount_sen')
-        .eq('payment_reference', paid_reference);
-    assert.deepEqual((await revenueOf(admin.client)).data, [
-      { event_id: booked.data, amount_sen: 7900 },
+        .in('event_id', [cancelled, booked])
+        .order('event_id');
+      return error?.code ?? data;
+    };
+    const both = [cancelled, booked].sort().map((event_id) => ({ event_id, amount_sen: 4900 }));
+    assert.deepEqual(await revenueOf(admin.client), both);
+    assert.deepEqual(await revenueOf(couple.client), []);
+    assert.equal(await revenueOf(anonymous), '42501');
+
+    // An event that was booked again under the old rule, with one payment, still counts once.
+    await changeLocalDatabase([
+      `update public.mst_event set replaces_event_id = '${cancelled}' where id = '${booked}'`,
     ]);
-    assert.deepEqual((await revenueOf(couple.client)).data, []);
-    assert.equal((await revenueOf(anonymous)).error?.code, '42501');
+    assert.deepEqual(await revenueOf(admin.client), [{ event_id: booked, amount_sen: 4900 }]);
+  });
+
+  await t.test('a wedding is rescheduled without a new booking or payment', async () => {
+    const { id, slug } = await bookAndPublish(couple);
+    const { trn_event_purchase: payments } = await readEvent(id);
+    assert.equal((await move(id, dateFromToday(90))).error, null);
+    const moved = await readEvent(id);
+    assert.equal(moved.event_date, dateFromToday(90));
+    assert.deepEqual([moved.status, moved.slug], ['published', slug]);
+    assert.deepEqual(moved.trn_event_purchase, payments);
   });
 
   await t.test('a deactivated customer cannot sign in, and their purchases remain', async () => {

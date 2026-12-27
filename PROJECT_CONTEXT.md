@@ -15,7 +15,7 @@ Status labels used below:
 
 Snapshot from 25 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
 
-**Branch:** `vowed-manual-booking`, created from `staging`. It holds items 1 to 5 of [Stage 1](#development-roadmap), and the publishing switch of item 6, which are approved and committed. The stronger password rules and the [staging release plan](DEPLOYMENT_READINESS.md#stage-1-release-plan-for-staging-not-approved-not-deployed) await review. Local only: not pushed, merged or deployed. `staging` includes the customer account changes from `vowed-customer-management`, which are deployed to staging but not merged into `dev`.
+**Branch:** `vowed-manual-booking`, created from `staging`. It holds items 1 to 5 of [Stage 1](#development-roadmap), and the publishing switch of item 6, which are approved and committed. The stronger password rules are committed too. The [staging release plan](DEPLOYMENT_READINESS.md#stage-1-release-plan-for-staging-not-approved-not-deployed) is approved in principle. Its revision with the payment rule below awaits approval. Local only: not pushed, merged or deployed. `staging` includes the customer account changes from `vowed-customer-management`, which are deployed to staging but not merged into `dev`.
 
 | Commit    | Contents                                                        |
 | --------- | --------------------------------------------------------------- |
@@ -44,7 +44,9 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Publishing switch:** an Admin pauses or allows publishing for all events at **Settings**. The database enforces it and records each change. It starts paused in a new database. It is on locally, and stays off in production until Stage 2 is accepted. The rules are in the [settings section](supabase/README.md#business-settings). **Approved.** Local only.
 
-**Passwords:** a new password needs at least 10 characters, with a letter and a number. Existing passwords keep working. Local only, awaits review.
+**Passwords:** a new password needs at least 10 characters, with a letter and a number. Existing passwords keep working. **Approved.** Local only.
+
+**Cancelled events:** a payment can never be used for a second booking. The [rules](#cancellations-and-refunds) are enforced in the database. Local only, awaits review.
 
 **Payments:** customers pay Dua Dara directly, and an Admin confirms it. The [payments section](supabase/README.md#payments) has the workflow. The simulated FPX bank is removed on this branch, and is still on staging.
 
@@ -54,7 +56,7 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Couple portal:** customers see their real events, complete the details, choose a theme from their package, preview, publish, share the link or QR code, and switch photos and wishes on or off. It needed no migration. The rules are in the [couple section](supabase/README.md#couples-set-up-and-publish-an-event). On staging, awaits review.
 
-**Database:** the migrations up to `20261222170000` are applied on the hosted project `vowed-staging`. The five from 25 December are applied locally only. Staging had no packages when it was last checked. The local database has example packages and add-ons.
+**Database:** the migrations up to `20261222170000` are applied on the hosted project `vowed-staging`. The six from 25 and 27 December are applied locally only. Staging had no packages when it was last checked. The local database has example packages and add-ons.
 
 **Last test results**, on the local Supabase stack:
 
@@ -63,13 +65,13 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 | Bookings, add-ons and payments integration suite                                    | 22 of 22 passed   |
 | Settings integration suite                                                          | 6 of 6 passed     |
 | Packages integration suite                                                          | 9 of 9 passed     |
-| Events integration suite                                                            | 19 of 19 passed   |
+| Events integration suite                                                            | 20 of 20 passed   |
 | Event management integration suite                                                  | 7 of 7 passed     |
 | Guests integration suite                                                            | 12 of 12 passed   |
 | Customers integration suite                                                         | 20 of 20 passed   |
 | Media integration suite                                                             | 12 of 12 passed   |
 | Profiles integration suite                                                          | 6 of 6 passed     |
-| All Angular tests                                                                   | 452 of 452 passed |
+| All Angular tests                                                                   | 449 of 449 passed |
 | Production, staging and demo builds                                                 | Passed            |
 | Booking to event, with add-ons, a price change and a wrong amount, in headless Edge | Passed            |
 | Guest pages and couple albums in headless Edge                                      | Passed            |
@@ -79,11 +81,12 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 | Pausing publishing for a couple, their guests and an Admin, in headless Edge        | Passed            |
 | Password rules on the activation page, in headless Edge                             | Passed            |
 | All migrations and the seed file on an empty database, then all database suites     | Passed            |
+| Booking to event, with a refused payment of a cancelled event, in headless Edge     | Passed            |
 | Upgrade and rollback of the staging version, with existing records                  | Passed            |
 
 **Next steps**
 
-1. Approve or change the [staging release plan](DEPLOYMENT_READINESS.md#stage-1-release-plan-for-staging-not-approved-not-deployed), then release Stage 1 to staging.
+1. Approve the revised [staging release plan](DEPLOYMENT_READINESS.md#stage-1-release-plan-for-staging-not-approved-not-deployed), then release Stage 1 to staging.
 2. Do the [acceptance checklist](ACCEPTANCE_CHECKLIST.md) on staging with real phones.
 3. Review the photo module, then test it on real phones with the list below.
 4. Build deleting media, retention and cleanup. The order and drafts are in the [migration sequence](supabase/DATABASE_DESIGN.md#migration-sequence). Ask before running `db reset`, because it erases local data.
@@ -100,27 +103,12 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Outstanding before production launch**, recorded on 25 December 2026:
 
-- [ ] **Payment reuse for cancelled events.** Reviewed on 27 December. It needs a [decision](#payment-reuse-review), and a correction before production.
+- [x] **Payment reuse for cancelled events.** Decided and built on 27 December: it is [not possible](#cancellations-and-refunds).
+- [ ] **Review payment reference corrections.** An Admin can change the reference of a recorded payment, also of a cancelled event. The old reference can then be used for a new booking, which gets around the rule above. Today only the required reason and the history show it. Decide before production whether to refuse a reference that was ever recorded, refuse corrections on cancelled events, or accept the risk.
 - [x] **Temporary publishing restriction.** Built and tested locally. A new database starts with publishing paused. Turn it on in production only after Stage 2 is accepted.
 - [x] **WhatsApp integration** with the number from **Settings**: checked by hand and accepted. Enter the client's number before launch.
 - [ ] **No sale of unavailable features.** Customers must not be able to buy a package that advertises something that does not work yet. Videos are paused in the database and downloads are not advertised. Purchased packages keep the download entitlement, which starts working in Stage 2. Tell customers who ask, because albums end with their retention period.
 - [ ] **Manual acceptance testing** of the complete workflow on staging, on real phones too, with the [checklist](ACCEPTANCE_CHECKLIST.md).
-
-### Payment reuse review
-
-When an Admin books a cancelled event again, the new purchase replaces the old one in the revenue. The amount must equal the new total, whatever was really paid. Tested on 27 December:
-
-| Case                                                                         | Money received | Recorded revenue |
-| ---------------------------------------------------------------------------- | -------------- | ---------------- |
-| RM 49 paid, then booked again at RM 79 with the same payment                 | RM 49          | RM 79            |
-| RM 79 paid, then booked again at RM 49 with the same payment                 | RM 79          | RM 49            |
-| RM 49 paid and kept, then a second transfer of RM 49 marked as a replacement | RM 98          | RM 49            |
-
-Nothing records a top-up or refund. The form only asks the Admin to settle the difference first.
-
-**Proposed:** allow a replacement only with the same reference and the same total. For another total, the customer gets a refund and pays the new total in full, with a new reference and without marking a replacement. This follows the approved rule of full payment only, and needs a small migration. A cancelled event that was refunded would still count as revenue, which needs the refund policy. **Alternative:** record top-ups and refunds as payments of their own. That is more work and is close to the partial payments that are deferred.
-
-Until this is decided, do not book a cancelled event again with another total.
 
 **Known issues**
 
@@ -154,7 +142,7 @@ Until this is decided, do not book a cancelled event again with another total.
 - Guests give only a name of their choice, with no account or verification. Names may repeat, and fake or duplicate guests are accepted in the MVP.
 - The couple browses the album guest by guest. Each guest sees only their own photos.
 - Media, guest names, wishes and guest sessions are deleted once retention and a 7-day grace period have passed, also for cancelled events. Purchase and audit records stay.
-- A booking must match the package on its request. Rebooking a cancelled event with the same payment counts as revenue once.
+- A booking must match the package on its request. Every booking needs its own payment. See [cancellations and refunds](#cancellations-and-refunds).
 - Changing a package never changes an event that was already sold.
 - **Every package includes the QR code and album downloads.** The QR code is the main way to share an event. Each environment uses its own fixed address in it.
 - **Add-ons** are optional services with a price and a maximum quantity. A booking keeps the prices that were agreed. An Admin checks availability by hand.
@@ -164,6 +152,24 @@ Until this is decided, do not book a cancelled event again with another total.
 - The backend enforces package features, upload periods, file types, file sizes and storage.
 
 Boomerang is a possible future feature for eligible packages.
+
+### Cancellations and refunds
+
+**Approved** on 27 December 2026 for the MVP.
+
+- **Cancelling does not refund a payment automatically.** This does not mean that payments are non-refundable: the client's policy decides that, and texts for customers must not say otherwise.
+- Vowed itself processes no refunds, partial refunds, deposits or top-ups. There is no refund module.
+- A customer who wants to cancel or get a refund contacts Dua Dara on WhatsApp.
+- Only an Admin cancels a paid event, with a reason, and it stays in the history.
+- Cancelling never deletes or changes the payment record. Bookings, purchases and payments are kept.
+- A payment cannot be used for another booking, whether the new total is the same or not. A new booking needs its own payment reference and the full approved total.
+- **When only the date changes, move the date** instead of cancelling.
+- Exceptions are arranged outside Vowed, following the client's policy.
+
+Two consequences:
+
+- A cancelled event still counts as revenue after a refund, because Vowed does not know about it. The client's own books are the authority on refunds.
+- An Admin can correct a mistyped payment reference, also of a cancelled event. The old text is then free again. The history shows who did it and why.
 
 ### Customer registration and booking
 
@@ -298,6 +304,7 @@ Do not build these without explicit scope approval:
 **Implemented:**
 
 - **Frontend:** an Angular single-page app with standalone components and SCSS design tokens. It uses no UI component library.
+- **Media storage:** Supabase Storage for the MVP, shared by all events, with a limit per event that the backend enforces. Cloudflare R2 is a [possible option after launch](supabase/DATABASE_DESIGN.md#storage-ceiling).
 - **Backend:** Supabase. Auth handles identities, and PostgreSQL holds the data under grants and Row Level Security. Edge Functions run privileged operations. Storage is available for media.
 - **Roles:** the database profile is the only source of the Admin or Couple role.
 - **Privileged operations:** operations that need server credentials, such as creating accounts, run in Edge Functions after checking the caller's session and role. Admin reads and simple updates use database functions that check the caller's role, or row policies for reading, as with packages and events.
@@ -316,7 +323,7 @@ Do not build these without explicit scope approval:
 - The client's business WhatsApp number. An Admin enters it at **Settings**. Until then a temporary number is used, which is never stored in the repository.
 - Final package and add-on prices, and the maximum quantity of each add-on. The current ones are examples.
 - The production domain, email service and sender address, and who approves the privacy notice.
-- The cancellation and refund policy.
+- The client's refund policy: who gets money back, how much, and how it is recorded outside Vowed. The [rules in Vowed](#cancellations-and-refunds) are decided.
 - When the first couple wants to send invitations or print QR codes. This is the deadline for Stage 2.
 - Storage allocation for each package.
 - Upload and retention periods for each package.

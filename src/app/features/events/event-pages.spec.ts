@@ -303,6 +303,9 @@ describe('Admin event pages', () => {
     events.cancel.mockResolvedValue(ok(undefined));
     const page = await open('/admin/events/e1');
     await page.click('Cancel event');
+    expect(page.text()).toContain('does not refund the payment automatically');
+    expect(page.text()).toContain('cannot pay for another booking');
+    expect(page.text()).toContain('use Move date');
     await page.click('Cancel event');
     expect(events.cancel).not.toHaveBeenCalled();
     await page.fill('reason', 'Wedding called off');

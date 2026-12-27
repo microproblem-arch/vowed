@@ -134,27 +134,27 @@ erDiagram
 
 ### Required, where the reason is not obvious
 
-| Column                                                                                              | Reason                                                                                |
-| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `mst_event`: `package_name`, `upload_days`, `retention_days`, `features`, `themes`, `photo_filters` | Copied at booking, so package edits cannot change a sold event                        |
-| `mst_event`: `uploads_end_on`, `retention_ends_on`                                                  | Calculated from the event date and the kept deadlines, so they are always correct     |
-| `mst_event`: `kept_uploads_end_on`, `kept_retention_ends_on`                                        | Minimum deadlines of a published event that has moved                                 |
-| `mst_event`: `cancelled_at`                                                                         | A cancelled event stays on record. The reason is in the audit log                     |
-| `trn_event_purchase`: `payment_id`, `verified_by_user_id`                                           | Exactly one is set: the online payment or the Admin that confirmed it                 |
-| `trn_event_purchase`: `is_simulated`                                                                | Paid with the former test bank, so it is not revenue                                  |
-| `trn_booking_addon`: `addon_name`, `unit_price_sen`                                                 | Copied when agreed, so add-on edits cannot change a booking                           |
-| `trn_booking_addon`: `total_sen`                                                                    | Calculated, so it always matches price and quantity                                   |
-| `trn_booking_request`: `contact_phone`                                                              | Payment instructions go there. Digits only, so a WhatsApp link works                  |
-| `mst_event`: `replaces_event_id`                                                                    | Links a rebooking to the cancelled event, so one payment counts as revenue once       |
-| `trn_booking_request`: `package_id`, `quoted_price_sen`, `package_snapshot`                         | The package that was chosen, if any, with its price and contents at that moment       |
-| `mst_event`: `uploads_enabled`, `wishes_enabled`                                                    | Switches for the couple during the upload period                                      |
-| `trn_event_purchase`: `package_name`, `entitlements`, `amount_sen`                                  | What was actually sold, even if the event or package later changes                    |
-| `trn_media`: `kind`, `storage_folder`                                                               | Calculated, so they always match the file type and IDs                                |
-| `trn_media`: `size_bytes`, `thumbnail_size_bytes`                                                   | Storage consumption                                                                   |
-| `trn_media`: `status`                                                                               | Needed for safe uploads and deletion. See [section 6](#6-media-lifecycle-and-storage) |
-| `mst_guest`: `token_hash`                                                                           | Identifies the guest without storing the secret                                       |
-| `mst_profile`: `invitation_status`, `invitation_attempted_at`, `invitation_sent_at`, `activated_at` | Shows Admins where each customer is, and limits resending                             |
-| `aud_activity_log`: `customer_id`                                                                   | The customer an entry is about. No foreign key, so it outlives a deleted customer     |
+| Column                                                                                              | Reason                                                                                          |
+| --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `mst_event`: `package_name`, `upload_days`, `retention_days`, `features`, `themes`, `photo_filters` | Copied at booking, so package edits cannot change a sold event                                  |
+| `mst_event`: `uploads_end_on`, `retention_ends_on`                                                  | Calculated from the event date and the kept deadlines, so they are always correct               |
+| `mst_event`: `kept_uploads_end_on`, `kept_retention_ends_on`                                        | Minimum deadlines of a published event that has moved                                           |
+| `mst_event`: `cancelled_at`                                                                         | A cancelled event stays on record. The reason is in the audit log                               |
+| `trn_event_purchase`: `payment_id`, `verified_by_user_id`                                           | Exactly one is set: the online payment or the Admin that confirmed it                           |
+| `trn_event_purchase`: `is_simulated`                                                                | Paid with the former test bank, so it is not revenue                                            |
+| `trn_booking_addon`: `addon_name`, `unit_price_sen`                                                 | Copied when agreed, so add-on edits cannot change a booking                                     |
+| `trn_booking_addon`: `total_sen`                                                                    | Calculated, so it always matches price and quantity                                             |
+| `trn_booking_request`: `contact_phone`                                                              | Payment instructions go there. Digits only, so a WhatsApp link works                            |
+| `mst_event`: `replaces_event_id`                                                                    | History only. Linked a rebooking to a cancelled event before payments could no longer be reused |
+| `trn_booking_request`: `package_id`, `quoted_price_sen`, `package_snapshot`                         | The package that was chosen, if any, with its price and contents at that moment                 |
+| `mst_event`: `uploads_enabled`, `wishes_enabled`                                                    | Switches for the couple during the upload period                                                |
+| `trn_event_purchase`: `package_name`, `entitlements`, `amount_sen`                                  | What was actually sold, even if the event or package later changes                              |
+| `trn_media`: `kind`, `storage_folder`                                                               | Calculated, so they always match the file type and IDs                                          |
+| `trn_media`: `size_bytes`, `thumbnail_size_bytes`                                                   | Storage consumption                                                                             |
+| `trn_media`: `status`                                                                               | Needed for safe uploads and deletion. See [section 6](#6-media-lifecycle-and-storage)           |
+| `mst_guest`: `token_hash`                                                                           | Identifies the guest without storing the secret                                                 |
+| `mst_profile`: `invitation_status`, `invitation_attempted_at`, `invitation_sent_at`, `activated_at` | Shows Admins where each customer is, and limits resending                                       |
+| `aud_activity_log`: `customer_id`                                                                   | The customer an entry is about. No foreign key, so it outlives a deleted customer               |
 
 ### Removed or left out
 
@@ -197,7 +197,7 @@ Promotional prices and badges could also be left out of the first release. They 
 | An open request keeps the agreed price and contents                                                     | Trigger on `trn_booking_request`                         | Enforced            |
 | A deactivated customer gets no booking                                                                  | `lock_customer_for_booking`                              | Enforced            |
 | One open request per customer, event name and date                                                      | Unique index                                             | Enforced            |
-| A payment reference is recorded once, except for a replaced event                                       | Trigger on `trn_event_purchase`                          | Enforced            |
+| A payment reference is recorded once, also after its event was cancelled                                | Trigger on `trn_event_purchase`                          | Enforced            |
 | Only an approved request is paid or booked                                                              | `confirm_booking_payment`                                | Enforced            |
 | Simulated purchases are not revenue                                                                     | Trigger on `trn_event_purchase`, `revenue_purchase` view | Enforced            |
 | A payment moved from a cancelled event counts as revenue once                                           | `confirm_booking_payment`, `revenue_purchase` view       | Enforced            |
@@ -318,6 +318,10 @@ stateDiagram-v2
 
 ### Storage ceiling
 
+All events share one Supabase Storage. An event's allocation is a limit that the backend checks on every upload. It reserves no physical space, so the allocations of all events together can be larger than the plan. **Watch the real total.**
+
+**Possible after launch: Cloudflare R2** for the media files. It is not planned or evaluated yet. Compare the cost of storage and downloads with real usage first. Moving would change the signed upload and download links in `guest-media`, the access rules of the bucket, the cleanup job, and copying the existing files. The records and limits in `trn_media` would stay.
+
 - Usage is the total of every media row, including thumbnails, space reserved in the last 3 hours, and files waiting for deletion.
 - Files of an abandoned or rejected upload stay in Storage until the cleanup job exists. Guests and couples cannot open them.
 - The ceiling always applies, and an Admin can raise it at any time. Guests see only "album is full".
@@ -412,7 +416,7 @@ Each step is one ticket with its functions, tests and README update.
 
 1. Rename `profiles` to `mst_profile`. **Committed:** `20261220100051_rename_profiles_to_mst_profile.sql`
 2. Types, packages and the audit log. **Committed:** `20261220100922_create_packages.sql`
-3. Booking requests, events, purchases, event storage and upgrades. **Committed:** `20261220101804_create_events.sql`, `20261220104223_events_business_rules.sql` and `20261220110221_record_event_replacements.sql` Agreed packages and unpaid bookings: `20261222135128_booking_requests.sql`. Approval and simulated payments: `20261222150000_online_payments.sql`. Event list, history and corrections: `20261222170000_admin_event_management.sql`. Manual payment, add-ons and settings: `20261225100000_retire_simulated_payments.sql`, `20261225110000_booking_addons_and_manual_payment.sql` and `20261225120000_business_settings.sql`. Pausing publishing: `20261225140000_pause_publishing.sql`. All from 25 December are **applied locally only**.
+3. Booking requests, events, purchases, event storage and upgrades. **Committed:** `20261220101804_create_events.sql`, `20261220104223_events_business_rules.sql` and `20261220110221_record_event_replacements.sql` Agreed packages and unpaid bookings: `20261222135128_booking_requests.sql`. Approval and simulated payments: `20261222150000_online_payments.sql`. Event list, history and corrections: `20261222170000_admin_event_management.sql`. Manual payment, add-ons and settings: `20261225100000_retire_simulated_payments.sql`, `20261225110000_booking_addons_and_manual_payment.sql` and `20261225120000_business_settings.sql`. Pausing publishing: `20261225140000_pause_publishing.sql`. No payment reuse: `20261227100000_refuse_payment_reuse.sql`. All from 25 December onwards are **applied locally only**.
 4. Guests and wishes: invitation, joining, guest session and sending wishes. **Committed:** `20261220104539_create_guests_and_wishes.sql`
 5. Done: photos, their Storage bucket and the `guest-media` function. Videos are drafted.
 6. Deleting media, and retention and cleanup jobs. The database part is drafted. **Must be live before the first paid event's retention ends.**

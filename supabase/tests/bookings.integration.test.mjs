@@ -553,50 +553,61 @@ test('local bookings, add-ons and manual payments', async (t) => {
     assert.equal(detailsCode(upgrade), 'PAYMENT_ALREADY_RECORDED');
   });
 
-  await t.test('a replaced booking may repeat its payment, but an upgrade may not', async () => {
+  await t.test('the payment of a cancelled event cannot be used again', async () => {
     const paid_reference = `REF-${randomUUID()}`;
-    let replaced_event_id = null;
-    for (let round = 0; round < 3; round++) {
-      const { data, error } = await confirm(await record(), { paid_reference, replaced_event_id });
-      assert.equal(error, null);
-      const cancel = { target_event_id: data, change_reason: 'Wrong package' };
-      assert.equal((await rpc('cancel_event', cancel)).error, null);
-      replaced_event_id = data;
+    const cancelled = await confirm(await record(), { paid_reference });
+    assert.equal(cancelled.error, null);
+    const before = await readEvent(cancelled.data);
+    const cancel = { target_event_id: cancelled.data, change_reason: 'Wedding called off' };
+    assert.equal((await rpc('cancel_event', cancel)).error, null);
+
+    // The same total and a higher one, for this customer and another.
+    const dearer = await createPackage('Dearer', { price_sen: 9900 });
+    const higher = { target_package_id: dearer.id, reviewed_total_sen: 9900 };
+    const [same, other, foreign] = [
+      await record(),
+      await record(higher),
+      await record({ customer: otherCouple }),
+    ];
+    const reused = [
+      confirm(same, { paid_reference }),
+      confirm(same, { paid_reference: ` ${paid_reference.toLowerCase()} ` }),
+      confirm(other, { paid_reference, paid_amount_sen: 9900 }),
+      confirm(foreign, { paid_reference }),
+    ];
+    for (const attempt of await Promise.all(reused)) {
+      assert.equal(detailsCode(attempt), 'PAYMENT_ALREADY_RECORDED');
     }
-    // The date of a replaced payment can still be corrected, although its reference is used twice.
-    const [replaced] = (await readEvent(replaced_event_id)).trn_event_purchase;
-    const last = await confirm(await record(), { paid_reference, replaced_event_id });
-    assert.equal(last.error, null);
-    const correction = await rpc('correct_payment', {
-      target_purchase_id: replaced.id,
-      new_reference: paid_reference,
-      new_paid_on: dateFromToday(-2),
-      change_reason: 'Wrong date',
-    });
-    assert.equal(correction.error, null);
-    // A mistyped reference is corrected on both events, starting with the newest.
-    const [current] = (await readEvent(last.data)).trn_event_purchase;
-    for (const { id } of [current, replaced]) {
-      const corrected = await rpc('correct_payment', {
-        target_purchase_id: id,
-        new_reference: `${paid_reference}-RIGHT`,
-        new_paid_on: dateFromToday(-2),
-        change_reason: 'Typing mistake',
-      });
-      assert.equal(corrected.error, null);
+    const oldCall = await confirm(same, { paid_reference, replaced_event_id: cancelled.data });
+    assert.equal(oldCall.error?.code, 'PGRST202', 'The old exception is gone');
+    for (const id of [same, other, foreign]) {
+      assert.equal((await readRequest(id)).status, 'approved', 'A refused payment changes nothing');
+      assert.deepEqual(await eventsOf(id), []);
     }
 
-    const { data: eventId, error } = await confirm(await record());
-    assert.equal(error, null);
+    // A new payment in full works, and cannot be renamed to the old one afterwards.
+    assert.equal(detailsCode(await confirm(other, { paid_amount_sen: 4900 })), 'AMOUNT_MISMATCH');
+    const booked = await confirm(other, { paid_amount_sen: 9900 });
+    assert.equal(booked.error, null);
+    const [payment] = (await readEvent(booked.data)).trn_event_purchase;
+    const renamed = await rpc('correct_payment', {
+      target_purchase_id: payment.id,
+      new_reference: paid_reference,
+      new_paid_on: payment.purchased_on,
+      change_reason: 'Typing mistake',
+    });
+    assert.equal(detailsCode(renamed), 'PAYMENT_ALREADY_RECORDED');
     const premium = await createPackage('Upgrade', { storage_allocation_gb: 60 });
     const upgrade = await rpc('upgrade_event', {
-      target_event_id: eventId,
+      target_event_id: booked.data,
       target_package_id: premium.id,
       paid_amount_sen: 3000,
       paid_reference,
       paid_on: dateFromToday(0),
     });
     assert.equal(detailsCode(upgrade), 'PAYMENT_ALREADY_RECORDED');
+    const after = await readEvent(cancelled.data);
+    assert.deepEqual(after.trn_event_purchase, before.trn_event_purchase);
   });
 
   await t.test('a mistyped reference or date is corrected, with a reason and history', async () => {

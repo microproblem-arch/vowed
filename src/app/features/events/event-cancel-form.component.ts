@@ -26,8 +26,10 @@ import { ReasonFieldComponent } from './reason-field.component';
       (closed)="closed.emit()"
     >
       <span class="problem">
-        This cannot be undone. Guests lose access at once, and nothing is refunded here. To change
-        the date, name or venue, go back and use those actions instead.
+        This cannot be undone. Guests lose access at once. Cancelling does not refund the payment
+        automatically, so arrange any refund with the customer outside Vowed. The payment stays on
+        record and cannot pay for another booking. If the wedding only moves, go back and use Move
+        date. To change the name or venue, use Correct details.
       </span>
       <app-reason-field [(reason)]="reason" [missing]="reasonMissing()" />
     </app-event-form>

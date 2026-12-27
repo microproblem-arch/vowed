@@ -90,21 +90,25 @@ Write **Pass** or **Fail** for every step. For a failure, note the step number, 
 
 ## 8. Corrections and cancelling (Admin, computer)
 
-| #   | Do this                                                              | Expected                                                            | Result |
-| --- | -------------------------------------------------------------------- | ------------------------------------------------------------------- | ------ |
-| 8.1 | Correct the payment reference of the event, with a reason            | The history shows who changed it, when, and why                     |        |
-| 8.2 | Decline an unpaid booking, with a reason                             | The customer sees that it was declined                              |        |
-| 8.3 | Cancel the event, with a reason                                      | Guests see that the invitation is not available. The purchase stays |        |
-| 8.4 | Deactivate the customer, try to log in, then reactivate the customer | Login is refused, then works again                                  |        |
+| #   | Do this                                                                                                            | Expected                                                                                                                                                    | Result |
+| --- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| 8.1 | Move the wedding date by a week, with a reason                                                                     | The new date is shown, with the same link and payment. Nothing was booked or paid again                                                                     |        |
+| 8.2 | Correct the payment reference of the event, with a reason                                                          | The history shows who changed it, when, and why                                                                                                             |        |
+| 8.3 | Decline an unpaid booking, with a reason                                                                           | The customer sees that it was declined                                                                                                                      |        |
+| 8.4 | Customer: open **Bookings and payment**                                                                            | It says to contact Dua Dara on WhatsApp to move, cancel or ask about a refund, and that cancelling does not refund automatically. There is no cancel button |        |
+| 8.5 | Cancel the event without a reason, then with one                                                                   | It needs a reason. Then guests see that the invitation is not available, and the payment is still shown, unchanged                                          |        |
+| 8.6 | Record a new booking for the same customer and total. Confirm it with the payment reference of the cancelled event | Refused: the payment cannot be used again                                                                                                                   |        |
+| 8.7 | Confirm it with the reference `TEST-002` and the full total                                                        | "The event was created."                                                                                                                                    |        |
+| 8.8 | Deactivate the customer, try to log in, then reactivate the customer                                               | Login is refused, then works again                                                                                                                          |        |
 
-Do not book a cancelled event again with its old payment yet. The rule for that is [still to be decided](PROJECT_CONTEXT.md#payment-reuse-review).
+In 8.6, use the corrected reference from 8.2. The rules are in [cancellations and refunds](PROJECT_CONTEXT.md#cancellations-and-refunds).
 
 ## After the test
 
 - [ ] Deactivate the test package and add-ons, so that nobody books them.
 - [ ] Give the results to the developer.
 
-**Not part of this test,** because it is not built yet: password recovery, album downloads, videos, storage warnings and the redesigned guest pages.
+**Not part of this test,** because it is not built yet: password recovery, album downloads, videos, storage warnings and the redesigned guest pages. Refunds are handled outside Vowed.
 
 | Tested by | Date | Devices | Result: accepted / not accepted |
 | --------- | ---- | ------- | ------------------------------- |

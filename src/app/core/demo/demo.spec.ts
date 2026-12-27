@@ -104,7 +104,6 @@ describe('client demo build', () => {
       amountSen: request!.totalSen!,
       reference: 'DEMO-1',
       paidOn: '2026-12-22',
-      replacedEventId: null,
     };
 
     const partial = { ...payment, amountSen: 1000 };

@@ -125,7 +125,6 @@ export class EventUpgradeFormComponent {
     amountRm: null,
     reference: '',
     paidOn: this.today,
-    replacedEventId: null,
     verified: false,
   });
   /** Null when loading failed. */

@@ -109,10 +109,13 @@ describe('Customer booking pages', () => {
     expect(page.text()).not.toContain('FPX');
   });
 
-  it('offers no withdrawal once a booking is paid', async () => {
+  it('sends the customer of a paid booking to Dua Dara to move or cancel it', async () => {
     payments.listBookings.mockResolvedValue(ok([{ ...booking, status: 'booked' }]));
     const page = await open('/couple/bookings');
     expect(page.button('Withdraw booking')).toBeUndefined();
+    expect(page.text()).toContain('cancel the event or ask about a refund');
+    expect(page.text()).toContain('does not refund your payment automatically');
+    expect(page.whatsappLinks()).toHaveLength(1);
   });
 
   async function fillBooking() {

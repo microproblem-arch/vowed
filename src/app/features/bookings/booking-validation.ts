@@ -21,7 +21,6 @@ export interface PaymentDraft {
   amountRm: number | null;
   reference: string;
   paidOn: string;
-  replacedEventId: string | null;
   verified: boolean;
 }
 
@@ -128,7 +127,6 @@ export function toPayment(draft: PaymentDraft): Payment {
     amountSen: toSen(draft.amountRm!),
     reference: draft.reference.trim(),
     paidOn: draft.paidOn,
-    replacedEventId: draft.replacedEventId,
   };
 }
 

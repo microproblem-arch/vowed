@@ -1,14 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-  resource,
-  signal,
-} from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { todayInMalaysia } from '../../core/business-date';
 import { formatRm } from '../../core/models/booking.model';
@@ -20,19 +10,13 @@ import {
   toPayment,
   uploadsHaveEnded,
 } from './booking-validation';
-import {
-  BookingService,
-  type AgreedPackage,
-  type BookingErrorKind,
-  type BookingRequest,
-  type Payment,
-} from './booking.service';
+import type { AgreedPackage, BookingErrorKind, BookingRequest, Payment } from './booking.service';
 
 /** The form for a payment that Dua Dara checked. The booking page saves it. */
 @Component({
   selector: 'app-booking-payment',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BookingErrorComponent, DatePipe, FormsModule],
+  imports: [BookingErrorComponent, FormsModule],
   template: `
     @let values = draft();
     @let issues = shownProblems();
@@ -98,36 +82,6 @@ import {
           }
         </label>
       </div>
-      @if (replaceableEvents.value() === null) {
-        <p class="problem">
-          Cancelled events could not be loaded, so this booking cannot replace one yet.
-          <button type="button" class="vw-btn vw-btn--line" (click)="replaceableEvents.reload()">
-            Load again
-          </button>
-        </p>
-      }
-      @if (replaceableEvents.value()?.length) {
-        <label class="vw-field">
-          Replaces a cancelled event
-          <select
-            class="vw-input"
-            name="replacedEventId"
-            [ngModel]="values.replacedEventId"
-            (ngModelChange)="change({ replacedEventId: $event })"
-          >
-            <option [ngValue]="null">No, this is a new purchase</option>
-            @for (event of replaceableEvents.value(); track event.id) {
-              <option [ngValue]="event.id">
-                {{ event.eventName }}, {{ event.eventDate | date: 'd MMM y' }}
-              </option>
-            }
-          </select>
-          <span class="vw-hint">
-            Choose the event when its payment is used again. If the customer paid a different amount
-            before, settle the difference with them first.
-          </span>
-        </label>
-      }
       <label class="confirm">
         <input
           type="checkbox"
@@ -180,7 +134,6 @@ import {
   ],
 })
 export class BookingPaymentComponent {
-  private readonly bookings = inject(BookingService);
   private readonly submitted = signal(false);
 
   readonly request = input.required<BookingRequest>();
@@ -198,7 +151,6 @@ export class BookingPaymentComponent {
     amountRm: null,
     reference: '',
     paidOn: this.today,
-    replacedEventId: null,
     verified: false,
   });
   protected readonly shownProblems = computed(() =>
@@ -207,20 +159,6 @@ export class BookingPaymentComponent {
   protected readonly uploadsEnded = computed(() =>
     uploadsHaveEnded(this.request().eventDate, this.agreed().contents.uploadDays, this.today),
   );
-  /** Null when loading failed. */
-  protected readonly replaceableEvents = resource({
-    params: () => this.request().customerId,
-    loader: async ({ params: customerId }) => {
-      const result = await this.bookings.listCustomerEvents(customerId);
-      if (!result.ok) {
-        return null;
-      }
-      const events = result.value;
-      const replacedIds = new Set(events.map((event) => event.replacesEventId));
-      return events.filter((event) => event.status === 'cancelled' && !replacedIds.has(event.id));
-    },
-  });
-
   protected change(changes: Partial<PaymentDraft>): void {
     this.draft.update((draft) => ({ ...draft, ...changes }));
   }

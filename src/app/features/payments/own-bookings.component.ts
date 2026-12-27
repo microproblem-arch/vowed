@@ -88,6 +88,11 @@ const WHATSAPP_GREETING = 'Hello Dua Dara, this is about my Vowed booking.';
                 <b>Approved.</b> Dua Dara sends you the payment instructions on WhatsApp. Your event
                 is created when they confirm your full payment.
               </p>
+            } @else if (item.status === 'booked') {
+              <p class="vw-hint">
+                To move the date, cancel the event or ask about a refund, contact Dua Dara on
+                WhatsApp. Cancelling does not refund your payment automatically.
+              </p>
             }
             @if (whatsappUrl(item); as url) {
               <a class="vw-btn vw-btn--line start" target="_blank" rel="noopener" [href]="url">

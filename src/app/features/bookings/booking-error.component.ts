@@ -40,8 +40,6 @@ export class BookingErrorComponent {
       'addon-unavailable',
       'quantity-exceeded',
       'amount-mismatch',
-      'replacement-required',
-      'not-replaceable',
     ].includes(this.error());
   }
 }

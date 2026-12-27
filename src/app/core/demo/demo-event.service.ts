@@ -158,7 +158,6 @@ export class DemoEventService implements EventApi {
       customerEmail: request.customerEmail,
       customerIsActive: request.customerIsActive,
       bookingRequestId: request.id,
-      replacesEventId: payment.replacedEventId,
       eventName: request.eventName,
       eventDate: request.eventDate,
       venueName: request.venueName,
@@ -186,7 +185,6 @@ export class DemoEventService implements EventApi {
         retentionEndsOn: event.retentionEndsOn,
         paidSen: purchases.reduce((total, { amountSen }) => total + amountSen, 0),
         isSimulated: false,
-        replacesEventId: event.replacesEventId,
       }));
   }
 

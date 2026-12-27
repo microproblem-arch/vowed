@@ -35,36 +35,37 @@ In the new project, turn off preview deployments for other branches. A Pages pro
 
 ## Stage 1 release plan for staging (not approved, not deployed)
 
-Everything in Stage 1 that can be tested without a production environment: manual payment, add-ons, WhatsApp links, real packages on the homepage, Bookings as the Admin start page, the publishing switch, and stronger passwords. It is on the local branch `vowed-manual-booking`, on top of `staging` at `59cd455`.
+Everything in Stage 1 that can be tested without a production environment: manual payment, add-ons, WhatsApp links, real packages on the homepage, Bookings as the Admin start page, the publishing switch, stronger passwords, and no reuse of payments. It is on the local branch `vowed-manual-booking`, on top of `staging` at `59cd455`.
 
-**Do not start before the plan is approved.** Staging still has the simulated FPX bank. The database and website must be released together, because neither works with the old version of the other. Bookings are unavailable for the few minutes between steps 4 and 5.
+**Do not start before this revision is approved.** The plan was approved in principle on 27 December, and the sixth migration was added after that. Staging still has the simulated FPX bank. The database and website must be released together, because neither works with the old version of the other. Bookings are unavailable for the few minutes between steps 4 and 5.
 
 ### What changes
 
 | Part           | Change                                                                                                                                   |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Database       | Five migrations, in the order below. Staging is at `20261222170000`, checked on 27 December                                              |
+| Database       | Six migrations, in the order below. Staging is at `20261222170000`, with one event and no rebookings, checked on 27 December             |
 | Edge Functions | Delete `payment`. `create-customer`, `resend-invitation` and `guest-media` did not change, so do not deploy them                         |
 | Website        | New build of the Pages project `vowed-staging`. The build command, URL and publishable key stay the same, and there are no new variables |
 | Auth           | Password rules and Site URL, by hand in the dashboard                                                                                    |
 
-| Migration        | Effect on existing records                                                                                         |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `20261225100000` | Ends open test payments, switches the test bank off, and adds the QR code and downloads to packages that lack them |
-| `20261225110000` | Adds add-ons, phone numbers and manual payment. Older unpaid bookings stay valid, without a phone number           |
-| `20261225120000` | Adds the business settings, without a WhatsApp number                                                              |
-| `20261225130000` | Removes videos from packages. Bookings and events that were sold with them keep them                               |
-| `20261225140000` | Pauses publishing until an Admin turns it on. Published invitations keep working                                   |
+| Migration        | Effect on existing records                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `20261225100000` | Ends open test payments, switches the test bank off, and adds the QR code and downloads to packages that lack them              |
+| `20261225110000` | Adds add-ons, phone numbers and manual payment. Older unpaid bookings stay valid, without a phone number                        |
+| `20261225120000` | Adds the business settings, without a WhatsApp number                                                                           |
+| `20261225130000` | Removes videos from packages. Bookings and events that were sold with them keep them                                            |
+| `20261225140000` | Pauses publishing until an Admin turns it on. Published invitations keep working                                                |
+| `20261227100000` | Refuses the payment of a cancelled event for another booking. Existing purchases do not change. It needs `20261225110000` first |
 
 ### Before the release
 
 - [ ] The release plan is approved, and `vowed-manual-booking` is merged into `staging` and pushed.
 - [ ] Nobody is testing on staging.
-- [ ] Custom SMTP is set up. Without it, invitations reach only members of the Supabase project, and part 3 of the acceptance checklist needs such an address.
+- [ ] Email: **the provider is still an open decision.** Until then, Supabase's built-in email reaches only members of the Supabase project, so part 3 of the acceptance checklist needs the address of a member. It also has a low hourly limit.
 
 ### Steps
 
-1. From a clean checkout of `staging`, with `npm ci` done, check the target and the pending changes. The project must be `ncrykbpjsjkurmjbkcuk`, with exactly the five migrations above pending. Otherwise stop.
+1. From a clean checkout of `staging`, with `npm ci` done, check the target and the pending changes. The project must be `ncrykbpjsjkurmjbkcuk`, with exactly the six migrations above pending. Otherwise stop.
 
    ```bash
    npx supabase link --project-ref ncrykbpjsjkurmjbkcuk
@@ -96,18 +97,18 @@ Everything in Stage 1 that can be tested without a production environment: manua
 
 Prefer a correction with a new migration. Roll back only when staging is unusable and nobody has used the new version yet.
 
-| Problem                                     | What to do                                                                                                                                                                                  |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The build fails, or step 1 shows a surprise | Stop. Nothing has changed                                                                                                                                                                   |
-| A migration fails                           | The failed one left nothing behind. Correct it and run `db push` again. To go back instead, note which ones were applied. The script below only undoes all five, so ask the developer first |
-| Only the website is wrong                   | Correct it and deploy again. The previous website does not work with the new database                                                                                                       |
-| Everything must go back                     | Follow the steps below, in this order                                                                                                                                                       |
+| Problem                                     | What to do                                                                                                                                                                                 |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The build fails, or step 1 shows a surprise | Stop. Nothing has changed                                                                                                                                                                  |
+| A migration fails                           | The failed one left nothing behind. Correct it and run `db push` again. To go back instead, note which ones were applied. The script below only undoes all six, so ask the developer first |
+| Only the website is wrong                   | Correct it and deploy again. The previous website does not work with the new database                                                                                                      |
+| Everything must go back                     | Follow the steps below, in this order                                                                                                                                                      |
 
-1. Run [`20261225_booking_release.sql`](supabase/rollback/20261225_booking_release.sql) in the SQL editor of `vowed-staging`. It keeps customers, bookings, events, purchases and history. It deletes add-ons, booking phone numbers and settings.
+1. Run [`20261227_stage_1_release.sql`](supabase/rollback/20261227_stage_1_release.sql) in the SQL editor of `vowed-staging`. It keeps customers, bookings, events, purchases and history. It deletes add-ons, booking phone numbers and settings, and allows payments to be reused again.
 2. Mark the migrations as undone:
 
    ```bash
-   npx supabase migration repair 20261225100000 20261225110000 20261225120000 20261225130000 20261225140000 --status reverted --remote
+   npx supabase migration repair 20261225100000 20261225110000 20261225120000 20261225130000 20261225140000 20261227100000 --status reverted --remote
    ```
 
 3. In Cloudflare, open the project `vowed-staging`, **Deployments**, and roll back to the previous deployment.
@@ -120,7 +121,7 @@ The password rules can stay after a rollback. The old activation page asks for 6
 
 ### Rehearsed locally on 27 December
 
-On a separate, temporary Supabase stack. The commands against the hosted project were not run, except listing its migrations and functions.
+On a separate, temporary Supabase stack. The commands against the hosted project were not run, except listing its migrations and functions and counting its events.
 
 | Check                                                                                                                   | Result |
 | ----------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -130,7 +131,7 @@ On a separate, temporary Supabase stack. The commands against the hosted project
 | The rollback script restores the old structure exactly and keeps the records                                            | Passed |
 | The rollback script refuses after an add-on was saved, and changes nothing                                              | Passed |
 | A failing migration leaves nothing behind                                                                               | Passed |
-| All 18 migrations and the seed file on an empty database, followed by all nine database suites                          | Passed |
+| All 19 migrations and the seed file on an empty database, followed by all nine database suites                          | Passed |
 
 ## Production (planned)
 
@@ -213,16 +214,16 @@ Both functions read `SUPABASE_PUBLISHABLE_KEYS` and `SUPABASE_SECRET_KEYS`, whic
 
 Do not run `supabase config push` from the repository, because its file holds local addresses. Sign-up and anonymous sign-ins are already off. The other rows are open.
 
-| Setting                    | Value                                                                                     |
-| -------------------------- | ----------------------------------------------------------------------------------------- |
-| Site URL                   | `https://vowed-staging.pages.dev`. Invitation links are built from it                     |
-| Redirect URLs              | None needed. The invitation link is built from the Site URL                               |
-| Allow new users to sign up | Off (done)                                                                                |
-| Anonymous sign-ins         | Off (done). Guests do not use them                                                        |
-| Minimum password length    | 10. Existing shorter passwords keep working                                               |
-| Password requirements      | Letters and digits                                                                        |
-| SMTP                       | A custom provider. The built-in one sends only to the project's own team                  |
-| Invite email               | Subject and content of [`supabase/templates/invite.html`](supabase/templates/invite.html) |
+| Setting                    | Value                                                                                        |
+| -------------------------- | -------------------------------------------------------------------------------------------- |
+| Site URL                   | `https://vowed-staging.pages.dev`. Invitation links are built from it                        |
+| Redirect URLs              | None needed. The invitation link is built from the Site URL                                  |
+| Allow new users to sign up | Off (done)                                                                                   |
+| Anonymous sign-ins         | Off (done). Guests do not use them                                                           |
+| Minimum password length    | 10. Existing shorter passwords keep working                                                  |
+| Password requirements      | Letters and digits                                                                           |
+| SMTP                       | A custom provider, still to be chosen. The built-in one sends only to the project's own team |
+| Invite email               | Subject and content of [`supabase/templates/invite.html`](supabase/templates/invite.html)    |
 
 Without the custom invite email, an invitation signs the customer in without asking for a password.
 
