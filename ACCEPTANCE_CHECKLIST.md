@@ -144,7 +144,7 @@ Payment reuse passed on staging in a database test that was undone afterwards. I
 
 ## Packages and service options
 
-Not on staging yet. Use test packages and services, because the client has not confirmed names, prices or quantities.
+**On staging since 27 December 2026, release `6c3cf2e`. Not accepted yet.** Staging already has the service "TEST Ice cream booth" with three options, and the add-on "TEST Extra printed card". Use test packages and services, because the client has not confirmed names, prices or quantities.
 
 | #   | Do this                                                                                       | Expected                                                                                                                                                       | Result |
 | --- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |

@@ -15,7 +15,7 @@ Status labels used below:
 
 Snapshot from 27 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
 
-**Branch:** `vowed-packages-and-options`, local only, created from `vowed-booking-references`. It adds [part 2](#packages-and-options). The branch below it was created from `vowed-manual-booking`. It adds [booking references](#booking-references). Staging runs the website and database of commit `f6f78ff`, on `staging`. Later commits on `vowed-booking-references` only update documents. Later commits on `vowed-manual-booking` only update documents. The release holds items 1 to 5 of [Stage 1](#development-roadmap), and the publishing switch, password rules and payment rule. **[Released to staging](DEPLOYMENT_READINESS.md#stage-1-release-on-staging-27-december-2026) on 27 December.** Nothing is merged into `dev` or `main`.
+**Branch:** `vowed-packages-and-options`, local only, created from `vowed-booking-references`. It adds [part 2](#packages-and-options). The branch below it was created from `vowed-manual-booking`. It adds [booking references](#booking-references). Staging runs the website and database of commit `6c3cf2e`, on `staging`. Later commits on `vowed-packages-and-options` only update documents. Later commits on `vowed-booking-references` only update documents. Later commits on `vowed-manual-booking` only update documents. The release holds items 1 to 5 of [Stage 1](#development-roadmap), and the publishing switch, password rules and payment rule. **[Released to staging](DEPLOYMENT_READINESS.md#stage-1-release-on-staging-27-december-2026) on 27 December.** Nothing is merged into `dev` or `main`.
 
 **The core Stage 1 workflow is accepted, on 27 December 2026,** from the project owner's manual test on staging:
 
@@ -29,7 +29,7 @@ Snapshot from 27 December 2026. Check it against `git status`, `git log` and `np
 
 On 27 December 2026, 472 frontend tests and 121 database and function tests passed, and all three builds. In Edge, the previous website and the new one both sent, approved and paid a booking against the migrated local database.
 
-<a id="packages-and-options"></a>**Part 2, printed invitations and service options, is built locally and awaits acceptance.** It is not on staging. Packages include a number of printed invitations. Add-ons can be options of a service, and a booking has at most one option of each. When an Admin changes the package or add-ons of a booking, they must confirm that the customer knows before the next approval or payment. When the total changes, the approval also ends. Customers see the storage limit in the package comparison and in their booking. The rules are in the [packages](supabase/README.md#packages) and [bookings](supabase/README.md#bookings-and-events) sections. The Admin booking and event pages show in the history who told the customer, when, and what changed. Migrations `20261227130000` to `20261227160000` are applied locally only. On 27 December 2026, all 540 frontend tests and 144 database and function tests passed, all builds, and in Edge 43 checks of the new website and 7 of the previous website against the migrated database.
+<a id="packages-and-options"></a>**Part 2, printed invitations and service options, is on staging since 27 December 2026 and awaits acceptance.** The release is `6c3cf2e`, and [P1 to P10](ACCEPTANCE_CHECKLIST.md#packages-and-service-options) are open. Packages include a number of printed invitations. Add-ons can be options of a service, and a booking has at most one option of each. When an Admin changes the package or add-ons of a booking, they must confirm that the customer knows before the next approval or payment. When the total changes, the approval also ends. Customers see the storage limit in the package comparison and in their booking. The rules are in the [packages](supabase/README.md#packages) and [bookings](supabase/README.md#bookings-and-events) sections. The Admin booking and event pages show in the history who told the customer, when, and what changed. Migrations `20261227130000` to `20261227160000` are applied on staging. On 27 December 2026, all 540 frontend tests and 144 database and function tests passed, all builds, and in Edge 46 checks of the new website and 7 of the previous website against the migrated database.
 
 **Next steps of the new customer journey:** parts 1 and 2 of the [approved direction](docs/superpowers/specs/2026-12-27-customer-onboarding-design.md) are built. Parts 3 to 6 are not: registration, the new booking pages, booking emails, and Stage 2 readiness. Each needs its own approval. Registration also needs its own security review.
 
@@ -76,7 +76,7 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Couple portal:** customers see their real events, complete the details, choose a theme from their package, preview, publish, share the link or QR code, and switch photos and wishes on or off. It needed no migration. The rules are in the [couple section](supabase/README.md#couples-set-up-and-publish-an-event). On staging, awaits review.
 
-**Database:** all migrations up to `20261227100000` are applied on the hosted project `vowed-staging`. This includes the six from 25 and 27 December. Staging has one package and no add-ons. The local database has example packages and add-ons.
+**Database:** all migrations up to `20261227160000` are applied on the hosted project `vowed-staging`. Staging has one package, and one test service and one test add-on. The local database has example packages and add-ons.
 
 **Last test results**, on the local Supabase stack:
 
@@ -390,7 +390,7 @@ Do not build these without explicit scope approval:
 
 Done when a customer that an Admin created books with add-ons in production, an Admin confirms the payment, and the draft event appears.
 
-**Enhancement, separate from the stages:** packages with printed invitations, and services with options. [Built locally](#packages-and-options).
+**Enhancement, separate from the stages:** packages with printed invitations, and services with options. [On staging, awaiting acceptance](#packages-and-options).
 
 **Stage 2: host real weddings.** Its deadline is the day the first couple wants to send invitations or print QR codes.
 
