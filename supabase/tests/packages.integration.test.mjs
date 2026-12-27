@@ -71,7 +71,10 @@ test('local package management', async (t) => {
 
   const admin = await signInAs('ADMIN');
   const couple = await signInAs('COUPLE');
-  const { data: photoPackage, error } = await create(admin.client, packageNamed('Photo'));
+  const { data: photoPackage, error } = await create(
+    admin.client,
+    packageNamed('Photo', { printed_invitations: 20 }),
+  );
   assert.equal(error, null);
 
   await t.test('a new package is hidden until an Admin makes it active', async () => {
@@ -92,13 +95,31 @@ test('local package management', async (t) => {
     }
   });
 
-  await t.test('visitors and couples see public fields without storage', async () => {
+  await t.test('visitors and couples see the storage limit and printed invitations', async () => {
     for (const client of [anonymous, couple.client]) {
       const listed = await publicPackage(client, photoPackage.id);
       assert.equal(listed.price_sen, 5000);
       assert.ok(!listed.features.includes('video'));
+      assert.equal(listed.storage_gb, photoPackage.storage_allocation_gb);
+      assert.equal(listed.printed_invitations, 20);
       assert.ok(!('storage_allocation_gb' in listed) && !('status' in listed));
     }
+  });
+
+  await t.test('an Admin sets how many printed invitations a package includes', async () => {
+    const { data: plain, error: plainError } = await create(admin.client, packageNamed('Plain'));
+    assert.equal(plainError, null);
+    assert.equal(plain.printed_invitations, 0);
+    const change = (printed_invitations) =>
+      admin.client.from('cfg_package').update({ printed_invitations }).eq('id', plain.id);
+    assert.equal((await change(-1)).error?.code, '23514');
+    assert.equal((await change(50)).error, null);
+    const [record] = await queryLocalDatabase(
+      `select details -> 'before' ->> 'printed_invitations' as before,
+         details -> 'after' ->> 'printed_invitations' as after
+       from public.aud_activity_log where package_id = '${plain.id}' and action = 'package_updated'`,
+    );
+    assert.deepEqual(record, { before: '0', after: '50' });
   });
 
   await t.test('only Admins can read or change the package table', async () => {

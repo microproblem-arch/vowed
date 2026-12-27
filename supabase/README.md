@@ -207,20 +207,21 @@ The integration suite uses disposable local identities and tests both the standa
 
 ## Packages
 
-`cfg_package` holds what Dua Dara sells: price and promotion, features, themes, photo filters, upload and retention days, and internal storage. Media quality, file sizes and the 30-second video limit are application settings, so they have no columns. There are no photo, video or guest limits. The reasons are in [DATABASE_DESIGN.md](DATABASE_DESIGN.md).
+`cfg_package` holds what Dua Dara sells: price and promotion, features, themes, photo filters, printed invitations, upload and retention days, and the storage limit of an event. Media quality, file sizes and the 30-second video limit are application settings, so they have no columns. There are no photo, video or guest limits. The reasons are in [DATABASE_DESIGN.md](DATABASE_DESIGN.md).
 
-| Caller   | Operation                            | Rules                                                                                              |
-| -------- | ------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| Anyone   | `rpc('list_public_packages')`        | Active packages in display order. Promotion fields are `null` unless it is running. Omits storage  |
-| Admin    | Select, insert, update `cfg_package` | New packages start as `hidden`. Invalid values return `23514`, and a repeated name returns `23505` |
-| Couple   | None on the table                    | Reads return no rows, updates change none, and inserts return `42501`                              |
-| Everyone | Delete                               | Not allowed. Set `status` to `inactive` instead                                                    |
+| Caller   | Operation                            | Rules                                                                                                                 |
+| -------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Anyone   | `rpc('list_public_packages')`        | Active packages in display order. Promotion fields are `null` unless it is running. `storage_gb` is the storage limit |
+| Admin    | Select, insert, update `cfg_package` | New packages start as `hidden`. Invalid values return `23514`, and a repeated name returns `23505`                    |
+| Couple   | None on the table                    | Reads return no rows, updates change none, and inserts return `42501`                                                 |
+| Everyone | Delete                               | Not allowed. Set `status` to `inactive` instead                                                                       |
 
 - The Admin package pages use the table through [`package.service.ts`](../src/app/features/packages/package.service.ts). They do not read or change promotions, badges and display order, which have no screen yet.
 - **Every package includes `qr` and `download`.** A package without them returns `23514`.
 - **No package can include `video` until videos are built.** The constraint `cfg_package_video_paused` returns `23514`. Drop it in the release that makes videos work. Bookings and events agreed earlier keep the feature. It also needs `camera` or `gallery_upload`.
 - **The homepage shows the active packages and add-ons** in the order of these functions, with the running promotion price. It leaves out `video` and `download`, because neither works yet. Names and descriptions appear in the language they were typed in.
 - `aud_activity_log` records each new or changed package with the Admin and the values before and after. The API cannot read or change it.
+- **`printed_invitations`** is how many printed cards the package includes, 0 for none. An event keeps the agreed number. Bookings from before 27 December 2026 have no number in their `package_snapshot`, which means 0. Vowed does not track design, printing or delivery.
 - Package changes never affect sold events, because each event has its own copy of the values.
 
 With the migrated local stack running:
@@ -317,7 +318,7 @@ Calling an Admin function without the Admin role returns `42501`. Other errors h
 - **Add-ons in a booking** are sent as `[{ "addon_id": "…", "quantity": 2 }]`, or `[]` for none. The database sets the names and prices. An add-on that was agreed keeps its price when only its quantity changes, also after it was deactivated. Its quantity can always go down, and up to the current maximum. A new one gets today’s price.
 - **The caller sends the total that they saw** as `reviewed_total_sen`. When a price changed meanwhile, the booking is refused with `PRICE_CHANGED`, so nobody agrees to a price unseen.
 - **`contact_phone`** is digits with the country code. It is empty only for bookings from before 25 December 2026.
-- **Upgrades only add.** Each value keeps the better of the event and the new package, and features, themes and filters are combined. There are no downgrades or refunds.
+- **Upgrades only add.** Each value keeps the better of the event and the new package, so an upgrade from 20 to 50 printed invitations gives 50 in total, and features, themes and filters are combined. There are no downgrades or refunds.
 - **What was bought never changes.** Only a mistyped payment reference or date can be corrected, with `correct_payment`. After a purchase, fix a wrong package with `upgrade_event`, or with `cancel_event` and a new booking. The old request stays linked to the cancelled event, so record a new booking.
 - **Revenue:** read `revenue_purchase`, never `trn_event_purchase`. It includes the payments of cancelled events, because refunds are handled outside Vowed. It leaves out simulated purchases, and events that were booked again with the same payment before 27 December 2026 count once.
 - **Cancelling** closes the event to guests and stops all edits, upgrades and publishing. The couple and Admin can still read it, and its purchases and history stay. It does not refund the payment automatically, changes no payment, deletes nothing, and cannot be undone. Only an Admin can do it, with a reason. Customers ask for it on WhatsApp.

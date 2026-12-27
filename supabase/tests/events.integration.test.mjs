@@ -164,6 +164,46 @@ test('local bookings, events and upgrades', async (t) => {
     assert.deepEqual(await readEvent(eventId), before);
   });
 
+  await t.test('an event keeps the printed invitations that were agreed', async () => {
+    const printed = await createPackage('Printed', { printed_invitations: 20 });
+    const requestId = await record(couple, { target_package_id: printed.id });
+    const edit = await admin.client
+      .from('cfg_package')
+      .update({ printed_invitations: 30 })
+      .eq('id', printed.id);
+    assert.equal(edit.error, null);
+    const paid = await admin.client.rpc('confirm_booking_payment', await paymentFor(requestId));
+    assert.equal(paid.error, null);
+    const event = await readEvent(paid.data);
+    assert.equal(event.printed_invitations, 20);
+    assert.equal(event.trn_event_purchase[0].entitlements.printed_invitations, 20);
+  });
+
+  await t.test('a booking from before printed invitations can be paid', async () => {
+    const requestId = await record(couple);
+    await changeLocalDatabase([
+      `update public.trn_booking_request
+         set package_snapshot = package_snapshot - 'printed_invitations' where id = '${requestId}'`,
+    ]);
+    const paid = await admin.client.rpc('confirm_booking_payment', await paymentFor(requestId));
+    assert.equal(paid.error, null);
+    assert.equal((await readEvent(paid.data)).printed_invitations, 0);
+  });
+
+  await t.test('an upgrade gives the higher number of printed invitations', async () => {
+    const [few, many] = [
+      await createPackage('Cards 20', { printed_invitations: 20 }),
+      await createPackage('Cards 50', { printed_invitations: 50 }),
+    ];
+    const eventId = await book(couple, { target_package_id: few.id });
+    // The packages differ only in their printed invitations.
+    assert.equal((await upgrade(admin.client, eventId, many.id)).error, null);
+    assert.equal((await readEvent(eventId)).printed_invitations, 50, 'Not 70');
+    const fewer = await upgrade(admin.client, eventId, few.id);
+    assert.equal(fewer.error?.details, 'NOTHING_TO_UPGRADE');
+    assert.equal((await readEvent(eventId)).printed_invitations, 50);
+  });
+
   await t.test('couples see only their own events, and never storage or purchases', async () => {
     const eventId = await book(couple);
     const own = await couple.client.from('mst_event').select('customer_id');

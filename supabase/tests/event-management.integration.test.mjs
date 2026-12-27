@@ -192,6 +192,26 @@ test('Admin event management', async (t) => {
     );
   });
 
+  await t.test('an event and its history show the printed invitations', async () => {
+    const few = await createPackage('Cards 20', { printed_invitations: 20 });
+    const many = await createPackage('Cards 50', { printed_invitations: 50 });
+    const id = await book(couple, { target_package_id: few.id });
+    const upgraded = await admin.client.rpc('upgrade_event', {
+      target_event_id: id,
+      target_package_id: many.id,
+      paid_amount_sen: 3000,
+      paid_reference: `UPGRADE-${id}`,
+      paid_on: dateFromToday(0),
+    });
+    assert.equal(upgraded.error, null);
+    const { data } = await admin.client.rpc('get_event', { target_event_id: id });
+    assert.equal(data[0].printed_invitations, 50);
+    assert.deepEqual((await historyFor(id))[0].changes, [
+      { field: 'package_name', before: few.name, after: many.name },
+      { field: 'printed_invitations', before: 20, after: 50 },
+    ]);
+  });
+
   await t.test('a deactivated customer cannot pay for an upgrade', async () => {
     const customer = await signInAs('COUPLE', 'deactivated');
     const id = await book(customer);
