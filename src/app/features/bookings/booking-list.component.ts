@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { formatRm } from '../../core/models/booking.model';
 import { IconComponent } from '../../shared/ui/icon.component';
@@ -24,7 +25,14 @@ type ListState =
 @Component({
   selector: 'app-booking-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BookingErrorComponent, DatePipe, IconComponent, RouterLink, StatusChipComponent],
+  imports: [
+    BookingErrorComponent,
+    DatePipe,
+    FormsModule,
+    IconComponent,
+    RouterLink,
+    StatusChipComponent,
+  ],
   template: `
     <div class="head">
       <div>
@@ -40,6 +48,22 @@ type ListState =
         event when you confirm the payment. Until then you can correct or cancel it.
       </span>
     </div>
+    <form class="search" role="search" novalidate (ngSubmit)="find()">
+      <label class="vw-field">
+        Booking reference
+        <input
+          class="vw-input"
+          name="reference"
+          autocomplete="off"
+          placeholder="e.g. VWD-2026-000123"
+          [(ngModel)]="reference"
+        />
+      </label>
+      <button type="submit" class="vw-btn vw-btn--line">Search</button>
+      @if (search()) {
+        <button type="button" class="vw-btn vw-btn--line" (click)="show('open')">Clear</button>
+      }
+    </form>
     <div class="actions" role="group" aria-label="Filter bookings by status">
       @for (option of filters; track option.label) {
         <button
@@ -81,6 +105,7 @@ type ListState =
               @for (item of current.page.requests; track item.id) {
                 <tr>
                   <td>
+                    <div class="vw-hint">{{ item.reference }}</div>
                     <b>{{ item.eventName }}</b>
                     <div class="vw-hint">{{ item.venueName }}</div>
                   </td>
@@ -112,7 +137,9 @@ type ListState =
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="8" class="muted">No bookings here.</td>
+                  <td colspan="8" class="muted">
+                    {{ search() ? 'No booking has this reference.' : 'No bookings here.' }}
+                  </td>
                 </tr>
               }
             </tbody>
@@ -141,7 +168,25 @@ type ListState =
       }
     }
   `,
-  styles: [ADMIN_PAGE_STYLES, 'table { min-width: 820px; } p { margin: 0; }'],
+  styles: [
+    ADMIN_PAGE_STYLES,
+    `
+      table {
+        min-width: 820px;
+      }
+
+      p {
+        margin: 0;
+      }
+
+      .search {
+        align-items: flex-end;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+    `,
+  ],
 })
 export class BookingListComponent {
   private readonly bookings = inject(BookingService);
@@ -158,6 +203,10 @@ export class BookingListComponent {
     { value: null, label: 'All' },
   ];
   protected readonly filter = signal<RequestFilter | null>('open');
+  /** What the search field contains. */
+  protected readonly reference = signal('');
+  /** The reference that the list was searched for. Empty without a search. */
+  protected readonly search = signal('');
   protected readonly pageIndex = signal(0);
   protected readonly state = signal<ListState>({ status: 'loading' });
   protected readonly chips = REQUEST_STATUS;
@@ -167,8 +216,23 @@ export class BookingListComponent {
     void this.load(0);
   }
 
+  /** Lists one status, and ends a search. */
   protected show(filter: RequestFilter | null): void {
+    this.reference.set('');
+    this.search.set('');
     this.filter.set(filter);
+    void this.load(0);
+  }
+
+  /** Searches every status, because a customer can also ask about a paid or closed booking. */
+  protected find(): void {
+    const search = this.reference().trim();
+    if (!search) {
+      this.show('open');
+      return;
+    }
+    this.search.set(search);
+    this.filter.set(null);
     void this.load(0);
   }
 
@@ -177,11 +241,11 @@ export class BookingListComponent {
     this.pageIndex.set(pageIndex);
     this.state.set({ status: 'loading' });
     const result = await this.bookings.listRequests(
-      { status: this.filter() ?? undefined },
+      { status: this.filter() ?? undefined, reference: this.search() || undefined },
       pageIndex * BOOKING_PAGE_SIZE,
     );
     if (request !== this.latestRequest) {
-      return; // Another filter or page replaced this one.
+      return; // Another search, filter or page replaced this one.
     }
     this.state.set(
       result.ok

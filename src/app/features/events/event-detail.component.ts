@@ -37,6 +37,8 @@ type PageState =
       /** Null when loading them failed. */
       purchases: EventPurchase[] | null;
       history: HistoryEntry[] | null;
+      /** Null for an event without a booking, or when loading it failed. */
+      bookingReference: string | null;
       /** What the customer ordered with the booking. */
       addons: AddonLine[] | null;
     };
@@ -69,6 +71,11 @@ const NOTE_MAX_LENGTH = 500;
       <div>
         <div class="crumbs">Admin / Events</div>
         <h1>{{ current.status === 'ready' ? current.event.eventName : 'Event' }}</h1>
+        @if (current.status === 'ready' && current.bookingReference) {
+          <div class="muted">
+            Booking reference <b>{{ current.bookingReference }}</b>
+          </div>
+        }
       </div>
       <a routerLink="/admin/events" class="vw-btn vw-btn--line">All events</a>
     </div>
@@ -492,6 +499,7 @@ export class EventDetailComponent {
       event: event.value,
       purchases: purchases.ok ? purchases.value : null,
       history: history.ok ? history.value : null,
+      bookingReference: booking?.ok ? booking.value.reference : null,
       addons: booking ? (booking.ok ? booking.value.addons : null) : [],
     });
   }

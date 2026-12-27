@@ -64,7 +64,9 @@ import type { AgreedPackage, BookingErrorKind, BookingRequest, Payment } from '.
           @if (issues.reference) {
             <span class="problem">{{ issues.reference }}</span>
           }
-          <span class="vw-hint">Each payment can be recorded once.</span>
+          <span class="vw-hint">
+            Use the bank’s reference, not the booking reference. Each payment can be recorded once.
+          </span>
         </label>
         <label class="vw-field">
           Payment date

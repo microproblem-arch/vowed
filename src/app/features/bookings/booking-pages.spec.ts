@@ -171,6 +171,77 @@ describe('Admin booking pages', () => {
     expect(bookings.listRequests).toHaveBeenLastCalledWith({ status: undefined }, 0);
   });
 
+  it('finds a booking by reference in every status, also on the next page', async () => {
+    bookings.listRequests.mockResolvedValue(ok({ requests: [request], hasNextPage: true }));
+    const page = await open('/admin/bookings');
+    expect(page.view().querySelector('tbody')?.textContent).toContain('VWD-2026-000123');
+    await page.fill('reference', ' 000123 ');
+    expect(bookings.listRequests).toHaveBeenCalledTimes(1);
+    await page.submit();
+    const search = { status: undefined, reference: '000123' };
+    expect(bookings.listRequests).toHaveBeenLastCalledWith(search, 0);
+    await page.click('Next');
+    expect(bookings.listRequests).toHaveBeenLastCalledWith(search, 25);
+    await page.click('Clear');
+    expect(bookings.listRequests).toHaveBeenLastCalledWith({ status: 'open' }, 0);
+    expect(page.view().querySelector<HTMLInputElement>('[name="reference"]')?.value).toBe('');
+  });
+
+  it('ends a search when a status is chosen or the field is emptied', async () => {
+    const page = await open('/admin/bookings');
+    await page.fill('reference', '000123');
+    await page.submit();
+    await page.click('Booked');
+    expect(bookings.listRequests).toHaveBeenLastCalledWith({ status: 'booked' }, 0);
+    await page.fill('reference', '000123');
+    await page.submit();
+    await page.fill('reference', ' ');
+    await page.submit();
+    expect(bookings.listRequests).toHaveBeenLastCalledWith({ status: 'open' }, 0);
+  });
+
+  it('says when no booking has the reference', async () => {
+    const page = await open('/admin/bookings');
+    bookings.listRequests.mockResolvedValue(ok({ requests: [], hasNextPage: false }));
+    await page.fill('reference', '999999');
+    await page.submit();
+    expect(page.text()).toContain('No booking has this reference.');
+  });
+
+  it('ignores an earlier search that answers late', async () => {
+    const page = await open('/admin/bookings');
+    let finish!: (result: Awaited<ReturnType<BookingService['listRequests']>>) => void;
+    bookings.listRequests.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    await page.fill('reference', '000001');
+    await page.submit();
+    await page.fill('reference', '000123');
+    await page.submit();
+    finish(ok({ requests: [], hasNextPage: false }));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(page.view().querySelector('tbody')?.textContent).toContain('VWD-2026-000123');
+  });
+
+  it.each(['/admin/bookings/r1', '/admin/customers/c1/bookings'])(
+    'shows the reference on %s',
+    async (url) => {
+      expect((await open(url)).text()).toContain('VWD-2026-000123');
+    },
+  );
+
+  it('explains a booking reference that was typed as the payment reference', async () => {
+    bookings.confirmPayment.mockResolvedValue({ ok: false, error: 'booking-reference-given' });
+    const page = await open('/admin/bookings/r1');
+    expect(page.text()).toContain('Use the bank’s reference, not the booking reference.');
+    await page.fill('amount', '119');
+    await page.fill('reference', 'VWD-2026-000123');
+    await page.pick('[name="verified"]');
+    await page.submit();
+    expect(page.text()).toContain('This is a Vowed booking reference.');
+    const value = (name: string) =>
+      page.view().querySelector<HTMLInputElement>(`[name="${name}"]`)?.value;
+    expect([value('amount'), value('reference')]).toEqual(['119', 'VWD-2026-000123']);
+  });
+
   it('records a booking for a customer and opens it', async () => {
     bookings.createRequest.mockResolvedValue(ok('r1'));
     const page = await open('/admin/customers/c1/bookings/new');

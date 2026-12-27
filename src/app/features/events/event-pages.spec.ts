@@ -58,7 +58,7 @@ describe('Admin event pages', () => {
   beforeEach(() => {
     Object.values(events).forEach((method) => method.mockReset());
     const addons = [{ addonId: 'a1', name: 'Printed QR code', quantity: 20 }];
-    getRequest.mockReset().mockResolvedValue(ok({ addons }));
+    getRequest.mockReset().mockResolvedValue(ok({ addons, reference: 'VWD-2026-000123' }));
     events.listEvents.mockResolvedValue(ok({ events: [event], hasNextPage: false }));
     events.getEvent.mockImplementation(async (id) => ok({ ...event, id }));
     events.listPurchases.mockResolvedValue(
@@ -291,6 +291,20 @@ describe('Admin event pages', () => {
       'Typing mistake',
     );
     expect(page.text()).toContain('Payment details corrected.');
+  });
+
+  it('shows the booking reference, also for an event whose booking has no add-ons', async () => {
+    getRequest.mockResolvedValue(ok({ addons: [], reference: 'VWD-2026-000123' }));
+    const page = await open('/admin/events/e1');
+    expect(page.text()).toContain('Booking reference VWD-2026-000123');
+  });
+
+  it('opens an older event without a booking, and shows no booking reference', async () => {
+    events.getEvent.mockResolvedValue(ok({ ...event, bookingRequestId: null }));
+    const page = await open('/admin/events/e1');
+    expect(page.text()).toContain('Sanding');
+    expect(page.text()).not.toContain('Booking reference');
+    expect(getRequest).not.toHaveBeenCalled();
   });
 
   it('says when the add-ons could not be loaded', async () => {

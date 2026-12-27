@@ -80,6 +80,11 @@ const WHATSAPP_GREETING = 'Hello, this is Dua Dara about your Vowed booking.';
       <div>
         <div class="crumbs">Admin / Bookings</div>
         <h1>{{ current.status === 'ready' ? current.request.eventName : 'Booking' }}</h1>
+        @if (current.status === 'ready') {
+          <div class="muted">
+            Booking reference <b>{{ current.request.reference }}</b>
+          </div>
+        }
       </div>
       <a routerLink="/admin/bookings" class="vw-btn vw-btn--line">All bookings</a>
     </div>
