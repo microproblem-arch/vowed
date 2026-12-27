@@ -36,6 +36,8 @@ These apply to Tasks 2 to 7:
 - **Confirm with the project owner that existing customers may log in with a code instead of a password,** before Task 4. The API allows it already.
 - Verify the security check and the rate limits on the server, by calling Auth without the page (Task 6).
 - Document that switching sign-up off prevents new accounts only. **Existing accounts can still log in with a code.**
+- **Follow-up, Task 4:** an ended session shows empty lists. The app must notice it and send the person to log in.
+- **Follow-up, before production:** signed photo links outlive a session (view 1 hour, upload 2 hours). Decide whether shorter view links are worth the extra requests, or accept it in writing.
 - An authenticator app for Admins is **required before production,** enforced in the database, with safe enrolment and recovery. It is a separate task with its own plan.
 
 ## Global Constraints
