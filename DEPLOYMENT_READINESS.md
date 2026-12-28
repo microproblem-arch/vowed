@@ -117,6 +117,14 @@ The steps, for the next release of this kind:
 
 Rehearsed locally on 27 December: the previous website created a package and an add-on, sent, approved and paid a booking, and upgraded an event against the migrated database. On a restored copy of the backup, bookings from before the migrations were paid at their agreed totals after prices had changed.
 
+## Photo frame fix on staging (28 December 2026)
+
+**Released to `vowed-staging` from commit `3c1f6f4`, website only. Not accepted yet.** [F1 to F6](ACCEPTANCE_CHECKLIST.md#defect-photo-frame) on an iPhone and an Android phone are open. No migration, function, Auth or storage change.
+
+Before the release, all 546 frontend tests passed. Afterwards, every live file matched the build, the pages for visitors opened without errors, and the stored photos and the migrations were identical.
+
+**To go back,** publish the previous Cloudflare Pages deployment `c8260884`, from commit `6c3cf2e`, again. New camera photos then have no frame, and saved photos keep theirs.
+
 ## Stage 1 release on staging (27 December 2026)
 
 **Released from commit `d471be3`. The website was updated from `25041c8` and then `8370b8c`. The core workflow is accepted.** The [remaining steps](ACCEPTANCE_CHECKLIST.md#still-to-verify) are required before production.

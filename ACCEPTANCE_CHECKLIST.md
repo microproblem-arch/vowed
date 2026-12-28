@@ -179,11 +179,11 @@ Payment reuse passed on staging in a database test that was undone afterwards. I
 
 ### Defect: the frame is missing from camera photos
 
-**Found by the project owner in E6 on 27 December 2026. Fixed locally, not deployed.** A guest chose a style with a frame, but the saved photo only had its colours.
+**Found by the project owner in E6 on 27 December 2026. Fixed, and released to staging on 28 December from commit `3c1f6f4`. Not accepted yet.** A guest chose a style with a frame, but the saved photo only had its colours.
 
 It is older than the release above. The first camera page of 17 December did not save the frame either, and it was listed as an open decision. The frame was only drawn over the camera view, so it was lost when the photo was taken. On short screens, the preview also cut off the bottom of the frame.
 
-After the fix is deployed, check it on an **iPhone in Safari** and an **Android phone in Chrome**:
+Only the website changed. Photos that were taken before the release stay without a frame, so take new ones. Close any open Vowed tabs first. Check it on an **iPhone in Safari** and an **Android phone in Chrome**:
 
 | #   | Do this                                                 | Expected                                                                          | Result |
 | --- | ------------------------------------------------------- | --------------------------------------------------------------------------------- | ------ |
