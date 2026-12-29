@@ -161,7 +161,13 @@ Payment reuse passed on staging in a database test that was undone afterwards. I
 
 ## Ended sessions and Admin access
 
-**Released to staging on 27 December 2026. The project owner reported that E1 to E9 passed, on the same day.** The staging records confirm all of them except E1, which leaves no record. E7 was done on 30 December: a new customer opened a resent invitation and activated their account. E6 found the [missing photo frame](#defect-photo-frame), which is a separate defect.
+**Accepted by the project owner on 30 December 2026. Released to staging on 27 December.** The staging records confirm E2 to E9. E1 leaves no record.
+
+**What E7 covers:** a new customer was created and invited on 28 December, after the release, and Auth accepted the email. That first link was not used. On 30 December the invitation was sent again, and the customer activated the account with the **resent** link. So creating, inviting, resending and activating are recorded, but not an activation with a first invitation.
+
+**To confirm:** about 30 seconds after activating, that customer had no session on staging. In a local browser test, a customer stayed logged in after activating, after 35 seconds and after a reload. The project owner still has to say whether they logged out.
+
+E6 found the [missing photo frame](#defect-photo-frame), which is a separate defect.
 
 | #   | Do this                                                                                                     | Expected                                                                                                                     | Result                                                  |
 | --- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
@@ -171,7 +177,7 @@ Payment reuse passed on staging in a database test that was undone afterwards. I
 | E4  | Log in as a customer                                                                                        | They see their own bookings and event, and nothing of the Admin portal                                                       | Pass                                                    |
 | E5  | Send a booking as the test customer, then withdraw it                                                       | It is sent and withdrawn. It uses up one booking reference                                                                   | Pass                                                    |
 | E6  | Open a published invitation on a phone without logging in, join, and send a photo and a wish                | It works as before, and the customer sees both                                                                               | Pass, except for the [photo frame](#defect-photo-frame) |
-| E7  | Invite a new customer with an email address of your own                                                     | The email arrives, and the activation link works                                                                             | Pass, on 30 December                                    |
+| E7  | Invite a new customer with an email address of your own                                                     | The email arrives, and the activation link works                                                                             | Pass on 30 December, with a resent invitation           |
 | E8  | Deactivate that customer while they are logged in on another device, and reload their page there            | They no longer see any bookings. The page may look empty instead of asking for a login. That message comes with a later task | Pass                                                    |
 | E9  | Compare the existing bookings, references and events with those from before                                 | Nothing changed                                                                                                              | Pass                                                    |
 

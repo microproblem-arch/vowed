@@ -1,6 +1,6 @@
 # Vowed staging deployment
 
-**27 December 2026. Status: Stage 1, booking references, and packages and service options are released to `vowed-staging` and accepted.** For the last one, P5 to P9 were not checked by hand. [Ended sessions and Admin access](#ended-sessions-and-admin-access-release) is released and **waits for acceptance**. Address: https://vowed-staging.pages.dev. The domain `vowed.duadara.com` still shows the demo.
+**27 December 2026. Status: Stage 1, booking references, and packages and service options are released to `vowed-staging` and accepted.** For the last one, P5 to P9 were not checked by hand. [Ended sessions and Admin access](#ended-sessions-and-admin-access-release) is released and accepted. Address: https://vowed-staging.pages.dev. The domain `vowed.duadara.com` still shows the demo.
 
 ## What is live today
 
@@ -71,7 +71,7 @@ Two migrations, `20261227110000_booking_references.sql` and `20261227120000_rest
 
 ## Ended sessions and Admin access release
 
-**Released to `vowed-staging` on 27 December 2026** from commit `333f155`. The [manual steps](ACCEPTANCE_CHECKLIST.md#ended-sessions-and-admin-access) E1 to E9 passed, the last one on 30 December. **It waits for acceptance by the project owner.** One migration, `20261227170000`. The website, functions and Auth settings did not change.
+**Released to `vowed-staging` on 27 December 2026** from commit `333f155`. The [manual steps](ACCEPTANCE_CHECKLIST.md#ended-sessions-and-admin-access) E1 to E9 passed. **Accepted by the project owner on 30 December.** One migration, `20261227170000`. The website, functions and Auth settings did not change.
 
 | Check on staging                                                                                                                                                                                                            | Result   |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
