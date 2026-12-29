@@ -23,16 +23,20 @@ import {
   timer,
 } from 'rxjs';
 import {
-  CREATE_ACTIVATION_CLIENT,
+  CREATE_MEMORY_CLIENT,
   CREATE_RETRY_CLIENT,
   SUPABASE_CLIENT,
 } from '../supabase/supabase-client';
 import type { PortalRole } from './portal-role';
 
-/** 'unavailable' means the session could not be verified. It is still stored, so it may resume. */
+/**
+ * 'unavailable' means the session could not be verified. It is still stored, so it may resume.
+ * 'no-profile' is a registration that stopped before the name was saved.
+ */
 export type ReadyAuthState =
   | { status: 'signed-out' }
   | { status: 'denied' }
+  | { status: 'no-profile' }
   | { status: 'unavailable' }
   | {
       status: 'authorized';
@@ -59,7 +63,7 @@ const ENDED_SESSION_CODES = ['user_banned', 'user_not_found'];
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly client = this.connect();
-  private readonly createActivationClient = inject(CREATE_ACTIVATION_CLIENT);
+  private readonly createMemoryClient = inject(CREATE_MEMORY_CLIENT);
   // The invited customer's session while their password is being set.
   private activation: SupabaseClient | null = null;
   private readonly createRetryClient = inject(CREATE_RETRY_CLIENT);
@@ -128,7 +132,8 @@ export class AuthService {
 
     try {
       const { error } = await this.client.auth.signInWithPassword({ email, password });
-      if (error?.code === 'invalid_credentials') {
+      // Auth reveals an unconfirmed email only for the right password.
+      if (error?.code === 'invalid_credentials' || error?.code === 'email_not_confirmed') {
         return { status: 'invalid-credentials' };
       }
       if (error?.code === 'user_banned') {
@@ -152,7 +157,7 @@ export class AuthService {
     this.activation = null;
 
     try {
-      const activation = this.createActivationClient();
+      const activation = this.createMemoryClient();
       const { data, error } = await activation.auth.verifyOtp({
         token_hash: tokenHash,
         type: 'invite',
@@ -203,7 +208,9 @@ export class AuthService {
 
     const activation = this.activation;
     this.activation = null;
-    return (await this.adoptSession(activation)) ? 'saved' : 'saved-other-login';
+    // If this fails, the password is still saved, and the portal guard asks the customer to log in.
+    const adopted = await this.adoptSession(activation, { replaceLogin: false });
+    return adopted === 'other-login' ? 'saved-other-login' : 'saved';
   }
 
   async signOut(): Promise<boolean> {
@@ -224,6 +231,37 @@ export class AuthService {
       return error === null;
     } catch {
       return false;
+    }
+  }
+
+  /**
+   * Signs the app in with the session of a memory-only client. Without `replaceLogin`, another
+   * account that is logged in in this browser stays logged in, and the new session is ended.
+   */
+  async adoptSession(
+    source: SupabaseClient,
+    { replaceLogin }: { replaceLogin: boolean },
+  ): Promise<'adopted' | 'other-login' | 'failed'> {
+    if (!this.client) {
+      return 'failed';
+    }
+
+    try {
+      const { data } = await source.auth.getSession();
+      if (!data.session) {
+        return 'failed';
+      }
+      if (!replaceLogin) {
+        const { data: current } = await this.client.auth.getSession();
+        if (current.session && current.session.user.id !== data.session.user.id) {
+          await source.auth.signOut({ scope: 'local' });
+          return 'other-login';
+        }
+      }
+      const { error } = await this.client.auth.setSession(data.session);
+      return error ? 'failed' : 'adopted';
+    } catch {
+      return 'failed';
     }
   }
 
@@ -289,7 +327,7 @@ export class AuthService {
       case 'ended':
         return this.removeEndedSession(session);
       case 'active':
-        return { status: 'denied' };
+        return { status: 'no-profile' };
       default:
         return { status: 'unavailable' };
     }
@@ -300,7 +338,7 @@ export class AuthService {
   ): Promise<'ended' | 'active' | 'unavailable'> {
     try {
       // The app client would remove whichever session is stored by the time the answer arrives.
-      const { error } = await this.createActivationClient().auth.getUser(session.access_token);
+      const { error } = await this.createMemoryClient().auth.getUser(session.access_token);
       if (!error) {
         return 'active';
       }
@@ -323,28 +361,7 @@ export class AuthService {
     return { status: 'signed-out' };
   }
 
-  /**
-   * Signs the app in with the session of a memory-only client. Returns false, and ends that
-   * session, when another account is logged in in this browser.
-   */
-  private async adoptSession(source: SupabaseClient): Promise<boolean> {
-    try {
-      const { data } = await source.auth.getSession();
-      const { data: current } = (await this.client?.auth.getSession()) ?? { data: null };
-      if (current?.session && current.session.user.id !== data.session?.user.id) {
-        await source.auth.signOut({ scope: 'local' });
-        return false;
-      }
-      if (data.session) {
-        await this.client?.auth.setSession(data.session);
-      }
-    } catch {
-      // The password is saved. The portal guard asks the customer to log in with it.
-    }
-    return true;
-  }
-
-  private async fetchProfile(session: Session): Promise<ReadyAuthState | { status: 'no-profile' }> {
+  private async fetchProfile(session: Session): Promise<ReadyAuthState> {
     if (!this.client) {
       return { status: 'unavailable' };
     }

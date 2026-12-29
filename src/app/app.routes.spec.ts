@@ -369,6 +369,15 @@ describe('Vowed application routes', () => {
     );
   });
 
+  it('explains an unfinished registration and opens no portal', async () => {
+    authState.set({ status: 'no-profile' });
+    const harness = await RouterTestingHarness.create('/couple/dashboard');
+    expect(TestBed.inject(Router).url).toBe('/login?access=no-profile');
+    expect(harness.routeNativeElement?.querySelector('[role="alert"]')?.textContent).toContain(
+      'registration is not finished',
+    );
+  });
+
   it('denies portal access for a signed-in identity without a valid profile', async () => {
     authState.set({ status: 'denied' });
     await RouterTestingHarness.create('/couple/dashboard');

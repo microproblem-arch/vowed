@@ -12,12 +12,12 @@ export const SUPABASE_CLIENT = new InjectionToken<SupabaseClient>('Supabase clie
 });
 
 /**
- * Creates a client whose session lives only in memory, for invitation activation. Other tabs
- * share the app client's stored session, so a login in another tab could otherwise redirect the
- * activation's password change to a different account.
+ * Creates a client whose session lives only in memory, for invitations and codes by email. Other
+ * tabs share the app client's stored session, so a login in another tab could otherwise redirect
+ * the password change to a different account.
  */
-export const CREATE_ACTIVATION_CLIENT = new InjectionToken<() => SupabaseClient>(
-  'Supabase activation client factory',
+export const CREATE_MEMORY_CLIENT = new InjectionToken<() => SupabaseClient>(
+  'Supabase memory-only client factory',
   {
     providedIn: 'root',
     factory: () => () =>

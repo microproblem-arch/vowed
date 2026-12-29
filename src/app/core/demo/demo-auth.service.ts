@@ -63,6 +63,10 @@ export class DemoAuthService implements AuthApi, DemoAccess {
     return 'unavailable';
   }
 
+  async adoptSession(): Promise<'failed'> {
+    return 'failed';
+  }
+
   async signOut(): Promise<boolean> {
     this.role.set(null);
     storeRole(null);

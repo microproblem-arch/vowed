@@ -115,7 +115,11 @@ export class PortalLayoutComponent {
         }
         return;
       }
-      if (state.status === 'denied' || (state.status === 'authorized' && !this.otherAccount())) {
+      if (
+        state.status === 'denied' ||
+        state.status === 'no-profile' ||
+        (state.status === 'authorized' && !this.otherAccount())
+      ) {
         const requiredRole = this.route.data['requiredRole'];
         const destination = portalAccessDestination(this.router, state, requiredRole);
         if (destination !== true) {

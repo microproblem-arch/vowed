@@ -13,9 +13,9 @@ Status labels used below:
 
 ## Current state
 
-Snapshot from 27 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
+Snapshot from 30 December 2026. Check it against `git status`, `git log` and `npx supabase migration list`, then update it when the work moves on.
 
-**Branch:** `vowed-accounts`, local only, created from `vowed-packages-and-options`. It adds the first task of registration. Staging runs the website of commit `3c1f6f4`, with the [photo frame fix](ACCEPTANCE_CHECKLIST.md#defect-photo-frame), and the database of `333f155`. Both are on `staging`. Later commits on `vowed-accounts` only update documents. `vowed-packages-and-options` adds [part 2](#packages-and-options), and was created from `vowed-booking-references`, which adds [booking references](#booking-references) and was created from `vowed-manual-booking`. Later commits on `vowed-booking-references` only update documents. Later commits on `vowed-manual-booking` only update documents. The release holds items 1 to 5 of [Stage 1](#development-roadmap), and the publishing switch, password rules and payment rule. **[Released to staging](DEPLOYMENT_READINESS.md#stage-1-release-on-staging-27-december-2026) on 27 December.** Nothing is merged into `dev` or `main`.
+**Branch:** `vowed-accounts`, local only, created from `vowed-packages-and-options`. It adds the first task of registration. Staging runs the website of commit `3c1f6f4`, with the [photo frame fix](ACCEPTANCE_CHECKLIST.md#defect-photo-frame), and the database of `333f155`. Both are on `staging`. Later commits on `vowed-accounts` are not released: Tasks 2 to 4 of the [registration plan](docs/superpowers/plans/2026-12-27-customer-accounts.md) and the fix for [lost logins](ACCEPTANCE_CHECKLIST.md#defect-logged-out). On 30 December 2026, 634 frontend tests and 179 database and function tests passed on this branch, and all three builds. `vowed-packages-and-options` adds [part 2](#packages-and-options), and was created from `vowed-booking-references`, which adds [booking references](#booking-references) and was created from `vowed-manual-booking`. Later commits on `vowed-booking-references` only update documents. Later commits on `vowed-manual-booking` only update documents. The release holds items 1 to 5 of [Stage 1](#development-roadmap), and the publishing switch, password rules and payment rule. **[Released to staging](DEPLOYMENT_READINESS.md#stage-1-release-on-staging-27-december-2026) on 27 December.** Nothing is merged into `dev` or `main`.
 
 **The core Stage 1 workflow is accepted, on 27 December 2026,** from the project owner's manual test on staging:
 
@@ -135,6 +135,7 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Known issues**
 
+- **Accounts can still be discovered by calling Auth directly,** and an invitation link can be cancelled by asking for a code. [Limits of codes by email](supabase/README.md#codes-by-email). Before sign-up is enabled on a hosted project, repeat the tests with planted passwords there, directly and at the same time.
 - **Logged out when switching between two windows: fixed locally, not released.** Staging still has the defect. [Causes and tests](ACCEPTANCE_CHECKLIST.md#defect-logged-out).
 - **Expired media is hidden but not deleted yet.** Files of abandoned or rejected uploads also stay in Storage. The cleanup job must be live before the first paid event's retention ends.
 - **Unsent photos are lost when the page is closed or reloaded.** The browser asks for confirmation first, although iPhones may not show it. Photos that were sent are safe.

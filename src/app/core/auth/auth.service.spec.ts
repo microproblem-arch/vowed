@@ -5,10 +5,11 @@ import {
   AuthSessionMissingError,
   type AuthChangeEvent,
   type Session,
+  type SupabaseClient,
 } from '@supabase/supabase-js';
 import { onTestFinished, vi } from 'vitest';
 import {
-  CREATE_ACTIVATION_CLIENT,
+  CREATE_MEMORY_CLIENT,
   CREATE_RETRY_CLIENT,
   SUPABASE_CLIENT,
 } from '../supabase/supabase-client';
@@ -68,6 +69,7 @@ describe('AuthService', () => {
       mock.mockReset();
     }
     getSession.mockResolvedValue({ data: { session: null }, error: null });
+    setSession.mockResolvedValue({ error: null });
     TestBed.configureTestingModule({
       providers: [
         {
@@ -88,7 +90,7 @@ describe('AuthService', () => {
           },
         },
         {
-          provide: CREATE_ACTIVATION_CLIENT,
+          provide: CREATE_MEMORY_CLIENT,
           useValue: () => ({
             auth: {
               verifyOtp,
@@ -131,7 +133,7 @@ describe('AuthService', () => {
   });
 
   it.each([
-    [{ data: null, error: null }, 'denied'],
+    [{ data: null, error: null }, 'no-profile'],
     [{ data: { full_name: 'Invalid Role', role: 'OWNER' }, error: null }, 'denied'],
     [{ data: null, error: { code: 'unavailable' } }, 'unavailable'],
   ] as const)('fails closed when no valid profile can be read', async (response, status) => {
@@ -154,6 +156,8 @@ describe('AuthService', () => {
         return { error: null };
       })
       .mockResolvedValueOnce({ error: { code: 'invalid_credentials' } })
+      // Auth says this only for the right password, so the page must not repeat it.
+      .mockResolvedValueOnce({ error: { code: 'email_not_confirmed' } })
       .mockResolvedValueOnce({ error: { code: 'user_banned' } });
     const auth = TestBed.inject(AuthService);
     emit('INITIAL_SESSION', null);
@@ -163,9 +167,11 @@ describe('AuthService', () => {
       userId: 'fixture-user',
       profile: { fullName: 'Couple Fixture', role: 'COUPLE' },
     });
-    await expect(auth.signIn('couple@example.test', 'incorrect')).resolves.toEqual({
-      status: 'invalid-credentials',
-    });
+    for (const password of ['incorrect', 'unconfirmed']) {
+      await expect(auth.signIn('couple@example.test', password)).resolves.toEqual({
+        status: 'invalid-credentials',
+      });
+    }
     await expect(auth.signIn('couple@example.test', 'fixture')).resolves.toEqual({
       status: 'deactivated',
     });
@@ -463,6 +469,35 @@ describe('AuthService', () => {
       await expect(auth.setPassword('new-password')).resolves.toBe('saved');
       expect(appUpdateUser).not.toHaveBeenCalled();
       expect(updateUser).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('taking over the session of a code', () => {
+    const codeSession = { access_token: 'code-token', user: { id: 'code-user' } } as Session;
+    const source = () =>
+      ({
+        auth: { getSession: getActivationSession, signOut: activationSignOut },
+      }) as unknown as SupabaseClient;
+
+    beforeEach(() => {
+      getActivationSession.mockResolvedValue({ data: { session: codeSession } });
+      getSession.mockResolvedValue({ data: { session: otherSession }, error: null });
+    });
+
+    it('replaces another login only when the person asked to log in', async () => {
+      const auth = TestBed.inject(AuthService);
+      await expect(auth.adoptSession(source(), { replaceLogin: false })).resolves.toBe(
+        'other-login',
+      );
+      expect(setSession).not.toHaveBeenCalled();
+      await expect(auth.adoptSession(source(), { replaceLogin: true })).resolves.toBe('adopted');
+      expect(setSession).toHaveBeenCalledWith(codeSession);
+    });
+
+    it('reports a login that could not be completed', async () => {
+      setSession.mockResolvedValue({ error: new AuthRetryableFetchError('offline', 0) });
+      const auth = TestBed.inject(AuthService);
+      await expect(auth.adoptSession(source(), { replaceLogin: true })).resolves.toBe('failed');
     });
   });
 

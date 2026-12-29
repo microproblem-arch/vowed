@@ -10,7 +10,7 @@
 
 **Spec:** [Customer onboarding design](../specs/2026-12-27-customer-onboarding-design.md), sections 3, 8, 11 and 12.
 
-**Status: approved on 27 December 2026, with the [decisions](#decisions) at the end.** Task 1 is released to staging and [accepted](../../../ACCEPTANCE_CHECKLIST.md#ended-sessions-and-admin-access) on 30 December 2026. Tasks 2 and 3 are built locally and wait for review. **Do not start Task 4 before that.** The findings below describe staging before that release.
+**Status: approved on 27 December 2026, with the [decisions](#decisions) at the end.** Task 1 is released to staging and [accepted](../../../ACCEPTANCE_CHECKLIST.md#ended-sessions-and-admin-access) on 30 December 2026. Tasks 2 to 4 are built locally, and Task 4 waits for review. **Do not start Task 5 before that.** The findings below describe staging before that release.
 
 ## Security findings
 
@@ -202,20 +202,21 @@ export const matchingPasswordsValidator: ValidatorFn;
 export function passwordMessage(errors: ValidationErrors | null): string;
 
 // account-code.service.ts
-export type CodePurpose = 'register' | 'recover';
+export type CodePurpose = 'login' | 'register' | 'recover';
 export type RegistrationStatus = 'open' | 'closed' | 'unavailable';
 export type CodeRequest = 'sent' | 'wait' | 'closed' | 'unavailable';
 export type CodeCheck =
   | { status: 'choose-password'; needsName: boolean }
   | { status: 'signed-in' | 'use-login' | 'wrong-code' | 'deactivated' | 'wait' | 'unavailable' };
 export type FinishResult = 'signed-in' | 'use-login' | 'weak-password' | 'same-password'
-  | 'too-long' | 'start-again' | 'unavailable';
+  | 'too-long' | 'invalid-name' | 'start-again' | 'unavailable';
 
 registrationStatus(): Promise<RegistrationStatus>;
 requestCode(purpose: CodePurpose, email: string, humanToken?: string): Promise<CodeRequest>;
 checkCode(code: string): Promise<CodeCheck>;
 finish(password: string, fullName?: string): Promise<FinishResult>;
-completeName(fullName: string): Promise<'saved' | 'not-allowed' | 'unavailable'>;
+completeName(fullName: string): Promise<'saved' | 'invalid-name' | 'not-allowed' | 'unavailable'>;
+reset(): void; // on leaving the page: forgets the email and code, and ends an unused session
 
 // auth.service.ts: ReadyAuthState gets { status: 'no-profile' }, when the profile query returns no row.
 // 'denied' stays for an unknown role.
@@ -224,23 +225,24 @@ completeName(fullName: string): Promise<'saved' | 'not-allowed' | 'unavailable'>
 Rules:
 
 - `registrationStatus` reads `/auth/v1/settings`. It is `open` only when `disable_signup` and `mailer_autoconfirm` are both false.
-- `requestCode('register')` calls `signInWithOtp` with `shouldCreateUser: true`. `requestCode('recover')` calls `resetPasswordForEmail`. It remembers the purpose and email only after Auth accepted the request. `checkCode` without them returns `unavailable`.
+- `requestCode('login')` calls `signInWithOtp` with `shouldCreateUser: false`. It continues like `register` after the code. An answer of Auth that shows whether the address has an account becomes `sent`. Every address can ask once a minute, and otherwise gets `wait`.
+- `requestCode('register')` first checks that registration is open, because a closed one answers differently for known addresses. It calls `signInWithOtp` with `shouldCreateUser: true`. `requestCode('recover')` calls `resetPasswordForEmail`. It remembers the purpose and email only after Auth accepted the request. `checkCode` without them returns `unavailable`.
 - The session stays in the existing in-memory client until `finish` succeeds.
 - Registration with a profile that has `activated_at`: a couple is signed in without a new password, and an Admin gets `use-login` and the session is ended. Otherwise the password is asked, and the name only when there is no profile.
 - Recovery always asks for a new password. An Admin then gets `use-login`, because Task 1 needs a login with the password.
 - `finish` remembers that the password was saved, so a retry only repeats `complete_registration`. An ended session gives `start-again`.
-- The guard and the login page send `no-profile` to `/register`, where only the name is asked. If the database refuses it, the person is signed out.
+- The guard and the login page send `no-profile` to `/register`, where only the name is asked. If the database refuses it, the person is signed out. **Until Task 5 adds that page,** they show on the login page that the registration is not finished.
 - The login page gives the usual "Check your email and password" for `email_not_confirmed`.
 
-- [ ] **Step 1: Write failing specs** for every rule, including: no code is checked before a request succeeded; the app session does not change until the end; a failed second step can be repeated.
-- [ ] **Step 2: Implement, run `npx ng test --watch=false`.** Expected: all pass, and the activation specs pass without changes to their expectations.
-- [ ] **Step 3: Commit** `feat(auth): request and check account codes`.
+- [x] **Step 1: Write failing specs** for every rule, including: no code is checked before a request succeeded; the app session does not change until the end; a failed second step can be repeated.
+- [x] **Step 2: Implement, run `npx ng test --watch=false`.** Expected: all pass, and the activation specs pass without changes to their expectations.
+- [x] **Step 3: Commit** `feat(auth): request and check account codes`.
 
 ### Task 5: Registration and reset pages
 
 **Files:** create `account-code.component.ts`, `.html`, `.scss` and `.spec.ts`. Modify `app.routes.ts`, the login page, `app.routes.spec.ts`.
 
-**Interfaces:** routes `/register` and `/reset-password`, with route data `purpose: CodePurpose`. After registration the app opens `/couple/bookings/new`. Part 4 replaces that address. After recovery it opens the portal.
+**Interfaces:** routes `/register`, `/reset-password` and `/login/code`, with route data `purpose: CodePurpose`. The login page links to `/login/code` as "Email me a code". `no-profile` then leads to `/register`. After registration the app opens `/couple/bookings/new`. Part 4 replaces that address. After recovery it opens the portal.
 
 | Step              | Shows                                                                                                                                                                                   |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -248,7 +250,7 @@ Rules:
 | Code              | "If the address is correct, a code is on its way." One field with `autocomplete="one-time-code"` and `inputmode="numeric"`, "Send a new code" after 60 seconds, and "Use another email" |
 | Password          | Name if needed, password twice, show passwords                                                                                                                                          |
 | Closed            | "Registration is not open yet. Ask us on WhatsApp." with the link, if a number is saved                                                                                                 |
-| Already logged in | "Log out and continue", as on the activation page                                                                                                                                       |
+| Already logged in | The name of the account, "Go to my portal", and "Use another account". Nobody is logged out before the last step                                                                        |
 
 - The answer after the email step is the same for known and unknown addresses.
 - Leaving the page forgets the email, code and session. A reload starts again.

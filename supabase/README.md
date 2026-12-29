@@ -216,6 +216,8 @@ Customers can log in with their password or a code. Admins need their password, 
 - The email has a code and no link, so an email scanner cannot use it up, and the person stays on the page that asked. The subject and preview do not show the code.
 - A wrong, used, replaced or expired code gives the same answer, `otp_expired`.
 - **What Auth still reveals.** The first request gives the same answer for every address. A **second recovery request within a minute** gives `over_email_send_rate_limit` only when the account exists, and `signUp` with a password gives `user_already_exists`. The page must show one message for all of these. Someone who calls Auth directly can still tell the difference. The security check for robots makes that harder, but does not remove it.
+- **A code request for an invited customer replaces the invitation link,** which then answers `otp_expired`. Anyone who knows the address can cause this. The newest code activates the account instead, and an Admin can send a new invitation.
+- **In the app,** [`AccountCodeService`](../src/app/core/auth/account-code.service.ts) handles login, registration and recovery. The session of a code stays in memory until the password and name are saved, so a login in another tab cannot redirect them. An interrupted step can be repeated. The service hides the revealing answers above, but only for people who use the page.
 - An email change and a repeated login still use Auth's standard emails, because the app has neither.
 - No code or password was found in the logs of the local Auth, gateway, database, API and functions after these tests.
 

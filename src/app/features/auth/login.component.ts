@@ -5,6 +5,9 @@ import { PORTAL_PATH_BY_ROLE, type PortalRole } from '../../core/auth/portal-rol
 import { DEMO_ACCESS } from '../../core/demo/demo-access';
 import { IconComponent } from '../../shared/ui/icon.component';
 
+const REGISTRATION_NOT_FINISHED =
+  'Your registration is not finished, so there is no portal yet. Contact Vowed for help.';
+
 @Component({
   imports: [IconComponent, RouterLink],
   templateUrl: './login.component.html',
@@ -56,6 +59,9 @@ export class LoginComponent {
         case 'denied':
           this.error.set('This account does not have portal access.');
           break;
+        case 'no-profile':
+          this.error.set(REGISTRATION_NOT_FINISHED);
+          break;
         default:
           this.error.set('Unable to sign in. Please try again.');
       }
@@ -72,6 +78,8 @@ export class LoginComponent {
     switch (this.query.get('access')) {
       case 'denied':
         return 'Access to that portal was denied. Sign in with an authorized account.';
+      case 'no-profile':
+        return REGISTRATION_NOT_FINISHED;
       case 'ended':
         return 'You are no longer logged in. Log in again to continue.';
       default:
