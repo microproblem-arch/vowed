@@ -10,19 +10,19 @@
 
 **Spec:** [Customer onboarding design](../specs/2026-12-27-customer-onboarding-design.md), sections 3, 8, 11 and 12.
 
-**Status: approved on 27 December 2026, with the [decisions](#decisions) at the end.** Task 1 is released to staging and [accepted](../../../ACCEPTANCE_CHECKLIST.md#ended-sessions-and-admin-access) on 30 December 2026. Task 2 is built locally and waits for review. **Do not start Task 3 before that.** The findings below describe staging before that release.
+**Status: approved on 27 December 2026, with the [decisions](#decisions) at the end.** Task 1 is released to staging and [accepted](../../../ACCEPTANCE_CHECKLIST.md#ended-sessions-and-admin-access) on 30 December 2026. Tasks 2 and 3 are built locally and wait for review. **Do not start Task 4 before that.** The findings below describe staging before that release.
 
 ## Security findings
 
 Tested on 27 December 2026 on the local stack (Auth v2.200.0) with temporary accounts, which are deleted.
 
-| #   | Finding                                                                                                                                                                                | Exists on staging now?                                             | Severity | Fixed in                                     |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | -------- | -------------------------------------------- |
-| S1  | After an Admin logs out or is deactivated, their old access token still works in the Admin functions, for up to an hour. Row policies check the account, but the functions bypass them | Yes, same database code                                            | High     | Task 1                                       |
-| S2  | Anyone can ask Auth to email a login code to an existing account, although sign-up is off. Someone who can read an Admin's inbox gets full Admin access without the password           | Very likely. It is standard Auth behaviour and was not tried there | High     | Task 1                                       |
-| S3  | After a password change, Auth ends the other sessions, but their tokens still read bookings for up to an hour. Recovery would not lock out an intruder at once                         | Yes                                                                | Medium   | Task 1                                       |
-| S4  | While sign-up is off, asking for a code answers differently for known and unknown emails, so accounts can be discovered                                                                | Very likely                                                        | Low      | Ends when sign-up is on. Accepted until then |
-| S5  | The standard Auth emails contain a login link. Email scanners can use it up, and it opens without the page's checks                                                                    | Yes, except the invitation                                         | Medium   | Task 3                                       |
+| #   | Finding                                                                                                                                                                                | Exists on staging now?                                             | Severity | Fixed in                                                                                                                           |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| S1  | After an Admin logs out or is deactivated, their old access token still works in the Admin functions, for up to an hour. Row policies check the account, but the functions bypass them | Yes, same database code                                            | High     | Task 1                                                                                                                             |
+| S2  | Anyone can ask Auth to email a login code to an existing account, although sign-up is off. Someone who can read an Admin's inbox gets full Admin access without the password           | Very likely. It is standard Auth behaviour and was not tried there | High     | Task 1                                                                                                                             |
+| S3  | After a password change, Auth ends the other sessions, but their tokens still read bookings for up to an hour. Recovery would not lock out an intruder at once                         | Yes                                                                | Medium   | Task 1                                                                                                                             |
+| S4  | While sign-up is off, asking for a code answers differently for known and unknown emails, so accounts can be discovered                                                                | Very likely                                                        | Low      | Partly. The first answer is the same when sign-up is on, but Auth [still reveals some](../../../supabase/README.md#codes-by-email) |
+| S5  | The standard Auth emails contain a login link. Email scanners can use it up, and it opens without the page's checks                                                                    | Yes, except the invitation                                         | Medium   | Task 3                                                                                                                             |
 
 S1 and S2 need a stolen token or access to the inbox, so this is not an open door. **They do not depend on registration, so Task 1 should be released first, on its own.**
 
@@ -33,7 +33,7 @@ These apply to Tasks 2 to 7:
 - Verify that registration cannot be completed by calling the RPC or Auth API directly (Tasks 2 and 7).
 - Test account takeover before registration, interrupted onboarding, simultaneous registration, stale sessions, and invited customers (Task 7).
 - A session that the page keeps in memory is not a security boundary. The database must refuse whatever the page would not do, such as booking before the account is finished (Tasks 2 and 4).
-- **Confirm with the project owner that existing customers may log in with a code instead of a password,** before Task 4. The API allows it already.
+- **Decided on 30 December 2026:** customers may log in with their password or a code. Admins need their password, and an authenticator app before production.
 - Verify the security check and the rate limits on the server, by calling Auth without the page (Task 6).
 - Document that switching sign-up off prevents new accounts only. **Existing accounts can still log in with a code.**
 - **Follow-up, Task 4:** an ended session shows empty lists. The app must notice it and send the person to log in.
@@ -167,8 +167,10 @@ Rules of `complete_registration`, in this order:
 
 **Files:** `supabase/config.jsonc`, `supabase/templates/code.html`, `profiles.integration.test.mjs`, `supabase/README.md`.
 
-- [ ] **Step 1: Back up the local database,** because the local stack must restart to read its configuration.
-- [ ] **Step 2: Change the local settings.**
+**Built as planned, locally only, with these differences:** the tests are in `registration.integration.test.mjs`. The first attack scenarios of Task 7 are there already: a password planted before, during and at the same moment as the owner's registration, and before a recovery. **They must pass on staging before hosted sign-up is approved.**
+
+- [x] **Step 1: Back up the local database,** because the local stack must restart to read its configuration.
+- [x] **Step 2: Change the local settings.**
 
 | Setting                                            | Value                  | Reason                                          |
 | -------------------------------------------------- | ---------------------- | ----------------------------------------------- |
@@ -181,9 +183,9 @@ Rules of `complete_registration`, in this order:
 
 `otp_expiry` stays at one hour, because invitations use the same value.
 
-- [ ] **Step 3: Write `code.html`** in the design of `invite.html`. Subject: `Your Vowed code`. It shows `{{ .Token }}` and "If you did not ask for this, ignore this email. Never give this code to anyone, also not to Vowed." It contains no `ConfirmationURL` and no `TokenHash`.
-- [ ] **Step 4: Test through Mailpit** that all three emails contain an 8-digit code and no link to `/auth/v1/verify`. Change the test "local Auth rejects public registration": an unverified sign-up gets no session, no profile and no access.
-- [ ] **Step 5: Run** the profiles, customers and registration suites. Invitations and activation must still pass. Commit `feat(auth): send codes instead of login links`.
+- [x] **Step 3: Write `code.html`** in the design of `invite.html`. Subject: `Your Vowed code`. It shows `{{ .Token }}` and "If you did not ask for this, ignore this email. Never give this code to anyone, also not to Vowed." It contains no `ConfirmationURL` and no `TokenHash`.
+- [x] **Step 4: Test through Mailpit** that all three emails contain an 8-digit code and no link to `/auth/v1/verify`. Change the test "local Auth rejects public registration": an unverified sign-up gets no session, no profile and no access.
+- [x] **Step 5: Run** the profiles, customers and registration suites. Invitations and activation must still pass. Commit `feat(auth): send codes instead of login links`.
 
 ### Task 4: Codes and passwords in the app
 

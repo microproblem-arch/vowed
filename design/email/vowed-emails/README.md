@@ -1,6 +1,6 @@
 # Vowed email templates
 
-All emails share one layout: ring logo, Dark Olive header band, ivory card, rounded button. **Only the invitation is in use.** The others are design references: do not add them to Supabase or send them until the work in their row is done.
+All emails share one layout: ring logo, Dark Olive header band, ivory card, rounded button. **Only the invitation is in use.** Instead of the emails for signing up, logging in and resetting a password, the app will use [one email with a code](../../../supabase/templates/code.html) in the same design. The others are design references: do not add them to Supabase or send them until the work in their row is done.
 
 The logo is not copied here. The app serves it from `public/images/vowed-logo-email.png`, and the original is in the [brand kit](../vowed-brand/README.md). The Site URL must be public, or the logo does not load in real inboxes.
 

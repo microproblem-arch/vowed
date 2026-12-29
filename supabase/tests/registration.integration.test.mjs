@@ -6,7 +6,9 @@ import { createEventFixtures, dateFromToday } from './event-fixtures.mjs';
 import {
   changeLocalDatabase,
   clientOptions,
+  findEmail,
   localUrl,
+  mailpitUrl,
   newPassword,
   queryLocalDatabase,
   readLocalKeys,
@@ -250,5 +252,215 @@ test('a registered account gets one customer profile', async (t) => {
          as allowed from unnest(array['anon', 'authenticated']) as role`,
     );
     assert.equal(rights.allowed, false);
+  });
+});
+
+test('Auth proves the email with a code', async (t) => {
+  const { publishableKey, secretKey } = await readLocalKeys();
+  const trusted = createClient(localUrl, secretKey, clientOptions);
+  const newClient = () => createClient(localUrl, publishableKey, clientOptions);
+  const runId = randomUUID();
+  const emailFor = (label) => `codes-${label}-${runId}@example.test`;
+  t.after(async () => {
+    const mine = await queryLocalDatabase(
+      `select id from auth.users where email like 'codes-%-${runId}@example.test'`,
+    );
+    const deletions = await Promise.all(mine.map(({ id }) => trusted.auth.admin.deleteUser(id)));
+    assert.ok(deletions.every(({ error }) => !error));
+    const search = encodeURIComponent(`to:${runId}`);
+    await fetch(`${mailpitUrl}/api/v1/search?query=${search}`, { method: 'DELETE' });
+  });
+
+  const askToRegister = (email) => newClient().auth.signInWithOtp({ email });
+  const askToRecover = (email) => newClient().auth.resetPasswordForEmail(email);
+  const signUp = (email, password) => newClient().auth.signUp({ email, password });
+  const passwordError = async (email, password) =>
+    (await newClient().auth.signInWithPassword({ email, password })).error?.code;
+
+  async function readEmail(address, seen) {
+    const id = await findEmail(address, seen);
+    const { Subject, HTML } = await (await fetch(`${mailpitUrl}/api/v1/message/${id}`)).json();
+    return { id, subject: Subject, html: HTML, code: HTML.match(/>\s*(\d{8})\s*</)?.[1] };
+  }
+  async function existingUser(label) {
+    const email = emailFor(label);
+    const password = newPassword();
+    const { data, error } = await trusted.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+    });
+    assert.equal(error, null);
+    return { id: data.user.id, email, password };
+  }
+  /** Auth allows one email a minute for each address. This makes the last one look older. */
+  const passEmailLimit = (email) =>
+    changeLocalDatabase([
+      `update auth.users set confirmation_sent_at = confirmation_sent_at - interval '2 minutes',
+         recovery_sent_at = recovery_sent_at - interval '2 minutes' where email = '${email}'`,
+    ]);
+
+  await t.test('every email shows a code, and no link that a scanner could use up', async () => {
+    const newcomer = emailFor('new');
+    const known = await existingUser('known');
+    const forgetful = await existingUser('forgetful');
+    assert.equal((await askToRegister(newcomer)).error, null);
+    assert.equal((await askToRegister(known.email)).error, null);
+    assert.equal((await askToRecover(forgetful.email)).error, null);
+
+    for (const [address, type] of [
+      [newcomer, 'email'],
+      [known.email, 'email'],
+      [forgetful.email, 'recovery'],
+    ]) {
+      const { subject, html, code } = await readEmail(address);
+      assert.equal(subject, 'Your Vowed code');
+      assert.match(code ?? 'none', /^\d{8}$/);
+      assert.doesNotMatch(html, /<a\s|\/verify|token_hash|\{\{/);
+      assert.ok(!html.includes(address), 'The email must not repeat the address');
+      const { data, error } = await newClient().auth.verifyOtp({
+        email: address,
+        token: code,
+        type,
+      });
+      assert.equal(error, null);
+      assert.equal(data.user.email, address);
+    }
+    assert.equal(await passwordError(known.email, known.password), undefined);
+  });
+
+  await t.test('refuses wrong, replaced, used and expired codes with one answer', async () => {
+    const email = emailFor('wrong');
+    const check = async (token) =>
+      (await newClient().auth.verifyOtp({ email, token, type: 'email' })).error?.code;
+    assert.equal((await askToRegister(email)).error, null);
+    const first = await readEmail(email);
+    assert.equal(await check(first.code === '00000000' ? '11111111' : '00000000'), 'otp_expired');
+
+    assert.equal((await askToRegister(email)).error?.code, 'over_email_send_rate_limit');
+    await passEmailLimit(email);
+    assert.equal((await askToRegister(email)).error, null);
+    const second = await readEmail(email, [first.id]);
+    assert.equal(await check(first.code), 'otp_expired');
+    assert.equal(await check(second.code), undefined);
+    assert.equal(await check(second.code), 'otp_expired');
+
+    await passEmailLimit(email);
+    assert.equal((await askToRegister(email)).error, null);
+    const third = await readEmail(email, [first.id, second.id]);
+    await changeLocalDatabase([
+      `update auth.users set recovery_sent_at = now() - interval '61 minutes' where email = '${email}'`,
+    ]);
+    assert.equal(await check(third.code), 'otp_expired');
+  });
+
+  await t.test('the first answer does not show whether an email has an account', async () => {
+    const known = await existingUser('listed');
+    for (const ask of [askToRecover, askToRegister]) {
+      await passEmailLimit(known.email);
+      const answers = [await ask(known.email), await ask(emailFor(`unlisted-${ask.name}`))];
+      assert.deepEqual(answers[0], answers[1]);
+      assert.equal(answers[0].error, null);
+    }
+    assert.equal(await passwordError(known.email, newPassword()), 'invalid_credentials');
+    assert.equal(await passwordError(emailFor('nobody'), newPassword()), 'invalid_credentials');
+  });
+
+  /** The owner registers with a code, as the page will do. Repeats a request that Auth refused. */
+  async function ownerRegisters(email) {
+    let sent = await askToRegister(email);
+    for (let attempt = 0; sent.error && attempt < 3; attempt++) {
+      await passEmailLimit(email);
+      sent = await askToRegister(email);
+    }
+    assert.equal(sent.error, null);
+    // More than one email can arrive. Only the newest code works.
+    const seen = [];
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { id, code } = await readEmail(email, seen);
+      seen.push(id);
+      const client = newClient();
+      const { error } = await client.auth.verifyOtp({ email, token: code, type: 'email' });
+      if (!error) {
+        return client;
+      }
+    }
+    assert.fail('No code worked');
+  }
+
+  await t.test('a password planted before the owner registers never works', async () => {
+    const email = emailFor('planted');
+    const planted = newPassword();
+    assert.equal((await signUp(email, planted)).data.session, null);
+    assert.equal(await passwordError(email, planted), 'email_not_confirmed');
+
+    // Within a minute, Auth refuses the owner. The planted password is removed only when it accepts.
+    assert.equal((await askToRegister(email)).error?.code, 'over_email_send_rate_limit');
+    const owner = await ownerRegisters(email);
+    assert.equal(await passwordError(email, planted), 'invalid_credentials');
+
+    const own = newPassword();
+    assert.equal((await owner.auth.updateUser({ password: own })).error, null);
+    assert.equal(
+      (await owner.rpc('complete_registration', { new_full_name: 'Owner' })).error,
+      null,
+    );
+    assert.equal(await passwordError(email, planted), 'invalid_credentials');
+    assert.equal(await passwordError(email, own), undefined);
+  });
+
+  await t.test('a planted password never works when the owner resets it instead', async () => {
+    const email = emailFor('recovered');
+    const planted = newPassword();
+    await signUp(email, planted);
+    const { id } = await readEmail(email);
+    await passEmailLimit(email);
+    assert.equal((await askToRecover(email)).error, null);
+    const { code } = await readEmail(email, [id]);
+    const { error } = await newClient().auth.verifyOtp({ email, token: code, type: 'recovery' });
+    assert.equal(error, null);
+    // The owner stops here, without choosing a password.
+    assert.equal(await passwordError(email, planted), 'invalid_credentials');
+  });
+
+  await t.test('a session older than a day cannot set a new password by itself', async () => {
+    const { id, email, password } = await existingUser('old-session');
+    const client = newClient();
+    assert.equal((await client.auth.signInWithPassword({ email, password })).error, null);
+    await changeLocalDatabase([
+      `update auth.sessions set created_at = now() - interval '25 hours' where user_id = '${id}'`,
+    ]);
+    const { error } = await client.auth.updateUser({ password: newPassword() });
+    assert.equal(error?.code, 'reauthentication_needed');
+    assert.equal(await passwordError(email, password), undefined);
+  });
+
+  await t.test('a password planted between the request and the code never works', async () => {
+    const email = emailFor('between');
+    const planted = newPassword();
+    assert.equal((await askToRegister(email)).error, null);
+    await signUp(email, planted);
+    await passEmailLimit(email);
+    await signUp(email, planted);
+    await ownerRegisters(email);
+    assert.equal(await passwordError(email, planted), 'invalid_credentials');
+    await signUp(email, planted);
+    assert.equal(await passwordError(email, planted), 'invalid_credentials');
+  });
+
+  await t.test('a planted password never works when both register at the same moment', async () => {
+    const attempts = Array.from({ length: 8 }, async (_, attempt) => {
+      const email = emailFor(`race-${attempt}`);
+      const planted = newPassword();
+      const plant = () => signUp(email, planted);
+      const [, owner] = await Promise.all([
+        attempt % 2 ? Promise.all([plant(), plant()]) : plant(),
+        ownerRegisters(email),
+      ]);
+      await plant();
+      assert.equal(await passwordError(email, planted), 'invalid_credentials');
+      assert.equal((await owner.auth.getUser()).data.user.email, email);
+    });
+    await Promise.all(attempts);
   });
 });

@@ -18,7 +18,7 @@ Follow the [local account provisioning guide](supabase/README.md#auth-and-portal
 
 The shared Supabase client handles session storage and refresh. Angular waits for the SDK's initial session event and checks the matching profile before opening a protected page. The current profile's database role determines the portal. Missing or invalid profiles and cross-role navigation are denied. PostgreSQL grants and Row Level Security enforce access to profile data. **Log out** clears the browser session, requests revocation of its refresh token, and returns to `/login`. Other devices keep their sessions. An issued access token remains valid until it expires. [Supabase logout behavior](https://supabase.com/docs/reference/javascript/auth-signout)
 
-Run `npm test -- --watch=false` for the offline Auth and routing tests. Use the [local backend Auth test](supabase/README.md#test-auth-and-profile-permissions) for real credentials, signup restrictions, grants, and row isolation.
+Run `npm test -- --watch=false` for the offline Auth and routing tests. Use the [local backend Auth test](supabase/README.md#test-auth-and-profile-permissions) for real credentials, sign-up without access, grants, and row isolation.
 
 ### Client design demo
 

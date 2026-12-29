@@ -78,15 +78,20 @@ test('local Auth and profile permissions', async (t) => {
     await signIn({ ...user, password: 'old123' });
   });
 
-  await t.test('local Auth rejects public registration and invalid credentials', async () => {
+  await t.test('a new sign-up has no access, and wrong passwords are refused', async () => {
     const signup = await anonymous.auth.signUp({
       email: `vow7-signup-${randomUUID()}@example.test`,
       password: newPassword(),
+      options: { data: { role: 'ADMIN' } },
     });
-    if (signup.data.user) {
-      createdUserIds.push(signup.data.user.id);
-    }
-    assert.equal(signup.error?.code, 'signup_disabled');
+    assert.equal(signup.error, null);
+    createdUserIds.push(signup.data.user.id);
+    assert.equal(signup.data.session, null);
+    const profile = await provisioner
+      .from('mst_profile')
+      .select('user_id')
+      .eq('user_id', signup.data.user.id);
+    assert.deepEqual(profile.data, []);
 
     const invalidLogin = await anonymous.auth.signInWithPassword({
       email: admin.email,

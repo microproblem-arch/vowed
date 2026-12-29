@@ -63,7 +63,7 @@ After the local replay and review, apply the same committed SQL files to staging
 
 ## Auth and portal roles
 
-Supabase Auth owns email/password identities. Local configuration enables email sign-in and disables public signup. `public.mst_profile` has a `user_id` primary key referencing `auth.users.id`, a required non-blank `full_name`, a role constrained to `ADMIN` or `COUPLE`, and a `created_at` timestamp. One row per user is sufficient for portal access. The profile is removed when its Auth identity is deleted. Profile editing is outside the current workflow, so the table has no update timestamp.
+Supabase Auth owns email/password identities. Local configuration enables email sign-in and, **locally only**, [public sign-up](#registration). Hosted projects keep sign-up off. `public.mst_profile` has a `user_id` primary key referencing `auth.users.id`, a required non-blank `full_name`, a role constrained to `ADMIN` or `COUPLE`, and a `created_at` timestamp. One row per user is sufficient for portal access. The profile is removed when its Auth identity is deleted. Profile editing is outside the current workflow, so the table has no update timestamp.
 
 Authenticated users have `SELECT` on `mst_profile`, and the RLS policy limits it to their own row. The anonymous role has no table access. Only trusted operators, server-side provisioning and [`complete_registration`](#registration) can write profiles. The database profile is the sole role source. Keep Supabase secret keys and service-role credentials outside Angular and shared logs. [Supabase RLS guide](https://supabase.com/docs/guides/database/postgres/row-level-security)
 
@@ -88,7 +88,7 @@ With the migrated local stack running, run from the repository root:
 node --test supabase/tests/profiles.integration.test.mjs
 ```
 
-The test reads the local CLI status in its Node process, verifies that the API URL is loopback, and uses the local secret key to provision and remove disposable test users. Its checks use the public key and actual Auth sessions to verify login, signup denial, own-profile reads, row isolation, and mutation denial. Database constraint checks use the trusted client. The temporary accounts and credentials are generated per run.
+The test reads the local CLI status in its Node process, verifies that the API URL is loopback, and uses the local secret key to provision and remove disposable test users. Its checks use the public key and actual Auth sessions to verify login, sign-up without access, own-profile reads, row isolation, and mutation denial. Database constraint checks use the trusted client. The temporary accounts and credentials are generated per run.
 
 Hosted projects need their own Auth configuration and the same migrations before enabling portal access. Password recovery and production account provisioning are outside this workflow.
 
@@ -182,7 +182,7 @@ Local invitations are delivered to Mailpit at `http://127.0.0.1:54324`. [Supabas
 
 ### Registration
 
-**Public sign-up is off, locally and on staging, and there is no registration page yet.** This is the database part. The rest is in the [plan](../docs/superpowers/plans/2026-12-27-customer-accounts.md).
+**Public sign-up is on in the local stack only, for development. It stays off on staging and in production,** and there is no registration page yet. Never run `supabase config push`, because it would switch sign-up on in the hosted project. The remaining work is in the [plan](../docs/superpowers/plans/2026-12-27-customer-accounts.md).
 
 `POST /rest/v1/rpc/complete_registration` with `{"new_full_name":"Aisyah Rahman"}` gives the signed-in account a customer profile. It returns `204`. It checks in this order:
 
@@ -199,7 +199,25 @@ Local invitations are delivered to Mailpit at `http://127.0.0.1:54324`. [Supabas
 - **Without a profile, an account reads nothing and cannot send a booking,** so an unfinished registration is harmless.
 - `submit_booking_request` also needs a verified email, because sending an invitation again makes it unverified.
 - **The database cannot see whether the person chose a password,** because Auth saves a random one for accounts without it. Someone who calls the API directly can skip that step. They only affect their own account, and can still log in with a code.
-- **It does not protect against someone who signs up with another person's email first.** The page must ask Auth for a code before it accepts one, because that removes the earlier password. Keep sign-up off until that page and its tests exist.
+- **Someone can sign up with another person's email first and choose a password.** Auth removes that password when it accepts the owner's request for a code. So the page must ask for a code before it accepts one, and must not accept a code when Auth refused the request. Keep hosted sign-up off until that page exists and the tests below also pass on staging.
+
+#### Codes by email
+
+Customers can log in with their password or a code. Admins need their password, because a code [gives no Admin access](#sessions-and-admin-access).
+
+| Setting in `config.jsonc`                          | Value  | Reason                                                                                                     |
+| -------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
+| `enable_confirmations`                             | on     | A sign-up gets no session before the email is verified                                                     |
+| `otp_length`, `otp_expiry`                         | 8, 1 h | Invitations use the same time                                                                              |
+| `max_frequency`                                    | 60 s   | One email a minute for each address                                                                        |
+| `secure_password_change`                           | on     | A session older than 24 hours cannot set a new password without a code. A newer stolen session still can   |
+| Templates `confirmation`, `magic_link`, `recovery` | one    | [`code.html`](templates/code.html). Auth picks one by the state of the account, so all three look the same |
+
+- The email has a code and no link, so an email scanner cannot use it up, and the person stays on the page that asked. The subject and preview do not show the code.
+- A wrong, used, replaced or expired code gives the same answer, `otp_expired`.
+- **What Auth still reveals.** The first request gives the same answer for every address. A **second recovery request within a minute** gives `over_email_send_rate_limit` only when the account exists, and `signUp` with a password gives `user_already_exists`. The page must show one message for all of these. Someone who calls Auth directly can still tell the difference. The security check for robots makes that harder, but does not remove it.
+- An email change and a repeated login still use Auth's standard emails, because the app has neither.
+- No code or password was found in the logs of the local Auth, gateway, database, API and functions after these tests.
 
 ```bash
 node --test supabase/tests/registration.integration.test.mjs
@@ -231,7 +249,7 @@ Creating users and sending invitations use the supported Admin API. These parts 
 
 The invite template in [`templates/invite.html`](templates/invite.html) links to the app's `/activate-account?token_hash=…&type=invite` page, built from the Auth Site URL. Opening the link does not use up the invitation. The page exchanges the token with `verifyOtp` only when the customer submits a new password, so email scanners that open links cannot consume it. It then sets the password with `updateUser` and opens the Couple portal. [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
 
-The design comes from the [brand kit](../design/email/vowed-brand/README.md). The other emails of the [email kit](../design/email/vowed-emails/README.md) are references only. The invitation logo is `public/images/vowed-logo-email.png`, loaded from the Site URL, so the website must be deployed before the template is used. After changing the template locally, restart the stack.
+The design comes from the [brand kit](../design/email/vowed-brand/README.md). The [code email](#codes-by-email) uses the same design. The other emails of the [email kit](../design/email/vowed-emails/README.md) are references only. The invitation logo is `public/images/vowed-logo-email.png`, loaded from the Site URL, so the website must be deployed before the template is used. After changing the template locally, restart the stack.
 
 - Auth rejects an unknown, expired or already-used token with `otp_expired`. Each invitation works once, until `auth.email.otp_expiry` passes.
 - **A new password needs at least 10 characters, with a letter from A to Z and a number.** The rules are `auth.minimum_password_length` and `auth.password_requirements` in `config.jsonc`, and must be set in the dashboard of a hosted project. The activation page mirrors them, and Auth enforces them. Auth also rejects passwords longer than 72 bytes.

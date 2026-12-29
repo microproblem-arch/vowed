@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { createClient } from '@supabase/supabase-js';
 import { sendInvitation } from '../functions/_shared/invitation.mts';
 import { provisionCustomer } from '../functions/create-customer/provision-customer.mts';
@@ -9,13 +8,14 @@ import { createEventFixtures, dateFromToday } from './event-fixtures.mjs';
 import {
   changeLocalDatabase,
   clientOptions,
+  findEmail,
   localUrl,
+  mailpitUrl,
   newPassword,
   queryLocalDatabase,
   readLocalKeys,
 } from './local-supabase.mjs';
 
-const mailpitUrl = 'http://127.0.0.1:54324';
 const customerFields = [
   'activated_at',
   'can_delete',
@@ -30,25 +30,6 @@ const customerFields = [
   'self_registered',
   'user_id',
 ];
-
-/** Waits for an invitation other than the ones already seen, and returns its message ID. */
-async function findInvite(email, seen = []) {
-  for (let attempt = 0; attempt < 25; attempt++) {
-    const response = await fetch(
-      `${mailpitUrl}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`,
-    );
-    assert.ok(response.ok, 'Mailpit search failed');
-    const { messages } = await response.json();
-    const invite = messages?.find(
-      ({ ID, To }) => !seen.includes(ID) && To.some(({ Address }) => Address === email),
-    );
-    if (invite) {
-      return invite.ID;
-    }
-    await sleep(200);
-  }
-  assert.fail('Mailpit did not receive the customer invitation');
-}
 
 async function readTokenHash(mailId) {
   const response = await fetch(`${mailpitUrl}/api/v1/message/${encodeURIComponent(mailId)}`);
@@ -230,7 +211,7 @@ test('local customer management', async (t) => {
     assert.equal(duplicate.status, 409);
     assert.equal(duplicate.body.code, 'EMAIL_EXISTS');
 
-    const mailId = await findInvite(customerEmail);
+    const mailId = await findEmail(customerEmail);
     mailIds.push(mailId);
     const response = await fetch(`${mailpitUrl}/api/v1/message/${encodeURIComponent(mailId)}`);
     assert.ok(response.ok);
@@ -566,7 +547,7 @@ test('local customer management', async (t) => {
       assert.deepEqual(attempts.map(({ status }) => status).sort(), [200, 429]);
       const sent = attempts.find(({ status }) => status === 200);
       assert.deepEqual(sent.body, { invitation_status: 'SENT' });
-      const firstMail = await findInvite(email);
+      const firstMail = await findEmail(email);
       mailIds.push(firstMail);
 
       const resent = await readCustomer(id);
@@ -589,7 +570,7 @@ test('local customer management', async (t) => {
       assert.ok((await abandoned.auth.updateUser({ password })).error, 'The old session must end');
       assert.equal((await useLink(newClient(), oldLink)).error?.code, 'otp_expired');
 
-      const secondMail = await findInvite(email, [firstMail]);
+      const secondMail = await findEmail(email, [firstMail]);
       mailIds.push(secondMail);
       const customer = newClient();
       assert.equal((await useLink(customer, await readTokenHash(secondMail))).error, null);
@@ -602,7 +583,7 @@ test('local customer management', async (t) => {
   await t.test('inviting a customer who was just deleted leaves no login behind', async () => {
     const email = emailFor('stray');
     assert.equal(await sendInvitation(trusted, randomUUID(), email), 'PENDING');
-    mailIds.push(await findInvite(email));
+    mailIds.push(await findEmail(email));
     assert.deepEqual(
       await queryLocalDatabase(`select id from auth.users where email = '${email}'`),
       [],
@@ -670,7 +651,7 @@ test('local customer management', async (t) => {
     const { id, email } = await createFailedCustomer('stopped');
     await passResendLimit(id);
     assert.equal((await resend(id, admin.token)).status, 200);
-    const mailId = await findInvite(email);
+    const mailId = await findEmail(email);
     mailIds.push(mailId);
     await setActive(id, false);
     await passResendLimit(id);

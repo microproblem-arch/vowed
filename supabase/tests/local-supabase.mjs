@@ -1,9 +1,12 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 export const localUrl = 'http://127.0.0.1:54321';
+/** The local inbox. It receives every email that the local stack sends. */
+export const mailpitUrl = 'http://127.0.0.1:54324';
 export const clientOptions = {
   auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
 };
@@ -45,4 +48,22 @@ export async function readLocalKeys() {
       'Start the Vowed Supabase stack on 127.0.0.1:54321 before running these tests.',
     );
   }
+}
+
+/** Waits for an email other than the ones already seen, and returns its message ID. */
+export async function findEmail(address, seen = []) {
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const response = await fetch(
+      `${mailpitUrl}/api/v1/search?query=${encodeURIComponent(`to:${address}`)}`,
+    );
+    const { messages } = await response.json();
+    const email = messages?.find(
+      ({ ID, To }) => !seen.includes(ID) && To.some(({ Address }) => Address === address),
+    );
+    if (email) {
+      return email.ID;
+    }
+    await sleep(200);
+  }
+  throw new Error('Mailpit did not receive the expected email');
 }
