@@ -165,7 +165,7 @@ Payment reuse passed on staging in a database test that was undone afterwards. I
 
 **What E7 covers:** a new customer was created and invited on 28 December, after the release, and Auth accepted the email. That first link was not used. On 30 December the invitation was sent again, and the customer activated the account with the **resent** link. So creating, inviting, resending and activating are recorded, but not an activation with a first invitation.
 
-**To confirm:** about 30 seconds after activating, that customer had no session on staging. In a local browser test, a customer stayed logged in after activating, after 35 seconds and after a reload. The project owner still has to say whether they logged out.
+**Open question:** 20 seconds after activating, the customer's session ended. The hosted logs show that the same Android phone sent a logout request. The app sends one only for **Log out** and for **Log out and continue** on the activation page. The project owner did not log out on purpose, so this stays open. See the [defect](#defect-logged-out).
 
 E6 found the [missing photo frame](#defect-photo-frame), which is a separate defect.
 
@@ -199,6 +199,29 @@ Only the website changed. Photos that were taken before the release stay without
 | F4  | Take a photo with the front camera, and one at 2×       | The names are readable, not mirrored, and the picture matches the preview         |        |
 | F5  | Upload an upright and a sideways photo from the gallery | Both are the right way up, without a frame                                        |        |
 | F6  | Customer: open the guest album, then a photo            | The small and the large picture show the same photo with its frame                |        |
+
+<a id="defect-logged-out"></a>
+
+### Defect: logged out when switching between two windows
+
+**Reported by the project owner on 30 December 2026. Open. Causes found, no code changed yet.** Switching between two browser windows with different accounts sometimes shows the login page.
+
+**Cause 1, seen on staging: both windows used one browser profile.** Windows and tabs of one profile, also two private windows, share one login. When the second account logs in, the first window changes to that account, finds the wrong role, and shows the login page. On 30 December at 01:54, each login on Windows made two windows load the same account. The message does not explain this.
+
+**Cause 2, reproduced locally only: a connection problem.** When a window becomes visible again, the app loads the profile again. If that fails, for about 7 seconds without a connection or at once with some server errors, it shows the login page, although the session is still valid.
+
+Tested locally in Edge with two independent browser contexts, an Admin and a customer:
+
+| Case                                                                                  | Result                                              |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| 20 switches, then a reload of both                                                    | Both stay logged in                                 |
+| Customer activates a resent invitation, then 10 switches                              | The Admin and the new customer stay logged in       |
+| Access token expired while the window was hidden                                      | Refreshed, stays logged in                          |
+| One failed request when coming back                                                   | Repeated by itself, stays logged in                 |
+| No connection for more than 7 seconds, or a server error 500 or 401, when coming back | **Login page, although the session is still valid** |
+| Two windows of **one** profile, second account logs in                                | **The first window shows the login page**           |
+
+The database checks from the ended sessions release are not the cause. **Until it is fixed,** use two different browsers or two browser profiles for two accounts.
 
 ## After the test
 
