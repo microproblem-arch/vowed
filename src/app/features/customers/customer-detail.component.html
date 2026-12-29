@@ -52,7 +52,7 @@
           <dd>
             <app-status-chip [kind]="accountStatus.kind" [label]="accountStatus.label" />
             @if (customer.isActive) {
-              <p class="muted status-help">{{ invitationHelp[customer.invitationStatus] }}</p>
+              <p class="muted status-help">{{ customerStatusHelp(customer) }}</p>
             }
           </dd>
         </div>

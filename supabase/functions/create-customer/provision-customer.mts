@@ -40,7 +40,11 @@ export async function provisionCustomer(
 
     if (error) {
       if (error.code === 'email_exists' || error.code === 'user_already_exists') {
-        return failure(409, 'EMAIL_EXISTS', 'An account already uses this email address.');
+        return failure(
+          409,
+          'EMAIL_EXISTS',
+          'An account already uses this email address. If the customer is not in the list, ask them to finish registering on the website.',
+        );
       }
       if (error.code === 'validation_failed' || error.code === 'email_address_invalid') {
         return failure(400, 'INVALID_CUSTOMER', 'Enter a valid customer email address.');

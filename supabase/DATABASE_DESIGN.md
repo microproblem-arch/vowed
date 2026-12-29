@@ -161,6 +161,7 @@ erDiagram
 | `trn_media`: `status`                                                                               | Needed for safe uploads and deletion. See [section 6](#6-media-lifecycle-and-storage)           |
 | `mst_guest`: `token_hash`                                                                           | Identifies the guest without storing the secret                                                 |
 | `mst_profile`: `invitation_status`, `invitation_attempted_at`, `invitation_sent_at`, `activated_at` | Shows Admins where each customer is, and limits resending                                       |
+| `mst_profile`: `self_registered`                                                                    | Tells Admins that no invitation was sent                                                        |
 | `aud_activity_log`: `customer_id`                                                                   | The customer an entry is about. No foreign key, so it outlives a deleted customer               |
 
 ### Removed or left out
@@ -206,6 +207,8 @@ Promotional prices and badges could also be left out of the first release. They 
 | The booked package is the one on the request                                                            | `confirm_booking_payment`                                | Enforced            |
 | An open request keeps the agreed price and contents                                                     | Trigger on `trn_booking_request`                         | Enforced            |
 | A deactivated customer gets no booking                                                                  | `lock_customer_for_booking`                              | Enforced            |
+| A person who registers can only become a couple, once, with a verified email                            | `complete_registration`, primary key                     | Enforced            |
+| A customer needs a verified email to send a booking                                                     | `submit_booking_request`                                 | Enforced            |
 | One open request per customer, event name and date                                                      | Unique index                                             | Enforced            |
 | A booking reference is unique and never changes                                                         | Constraints, generated column, trigger                   | Enforced            |
 | A booking reference is not accepted as a payment reference                                              | Trigger on `trn_event_purchase`                          | Enforced            |

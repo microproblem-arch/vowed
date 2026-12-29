@@ -10,7 +10,7 @@
 
 **Spec:** [Customer onboarding design](../specs/2026-12-27-customer-onboarding-design.md), sections 3, 8, 11 and 12.
 
-**Status: approved on 27 December 2026, with the [decisions](#decisions) at the end.** Task 1 is released to staging and [accepted](../../../ACCEPTANCE_CHECKLIST.md#ended-sessions-and-admin-access) on 30 December 2026. Task 2 is approved for local work. The findings below describe staging before that release.
+**Status: approved on 27 December 2026, with the [decisions](#decisions) at the end.** Task 1 is released to staging and [accepted](../../../ACCEPTANCE_CHECKLIST.md#ended-sessions-and-admin-access) on 30 December 2026. Task 2 is built locally and waits for review. **Do not start Task 3 before that.** The findings below describe staging before that release.
 
 ## Security findings
 
@@ -39,7 +39,7 @@ These apply to Tasks 2 to 7:
 - **Follow-up, Task 4:** an ended session shows empty lists. The app must notice it and send the person to log in.
 - **Follow-up, before production:** signed photo links outlive a session, and a couple's token can make view links that last for years. Make the links in an Edge Function with a fixed lifetime, and remove the policy that lets couples sign their own.
 - **Follow-up, with the authenticator app:** a session from an email code can set a new password, and the login with it is an Admin login. The second factor must also be required for changing an Admin's password or factors.
-- **Follow-up, next migration:** `anon` and `authenticated` still have rights on the sequence `aud_activity_log_id_seq`. No way to use it through the API was found.
+- **Done in Task 2:** `anon` and `authenticated` have no more rights on the sequence `aud_activity_log_id_seq`.
 - An authenticator app for Admins is **required before production,** enforced in the database, with safe enrolment and recovery. It is a separate task with its own plan.
 
 ## Global Constraints
@@ -141,6 +141,8 @@ $$;
 
 **Files:** create `<timestamp>_customer_registration.sql` and `registration.integration.test.mjs`. Modify `provision-customer.mts`, `customer.service.ts`, `customer-feedback.ts` and their tests. Update `supabase/README.md` and `DATABASE_DESIGN.md`.
 
+**Built as planned, locally only, with these additions:** the refusal `EMAIL_NOT_VERIFIED` has its own message on the booking page. `anon` and `authenticated` lost their rights on `aud_activity_log_id_seq`. Signed-in users can already read all columns of their own profile, so they can also read `self_registered`. The database cannot check that a password was chosen. See [Registration](../../../supabase/README.md#registration).
+
 **Interfaces:**
 
 - Produces `complete_registration(new_full_name text) returns void`, for `authenticated` only.
@@ -155,11 +157,11 @@ Rules of `complete_registration`, in this order:
 4. Name not 1 to 120 characters after trimming: `22023`. Same trimming as `update_customer`.
 5. Insert the session's user with role `COUPLE`, `ACTIVATED`, `activated_at = now()` and `self_registered = true`. Two calls at once must give one profile and no error.
 
-- [ ] **Step 1: Write the failing tests:** each rule above; metadata with `role: ADMIN` still gives `COUPLE`; an Admin and an invited customer keep role and name; two simultaneous calls; visitors and the server key are refused; an account without a profile cannot send a booking; browser clients still cannot insert into `mst_profile`.
-- [ ] **Step 2: Run them.** Expected: they fail because the function does not exist.
-- [ ] **Step 3: Write the migration.** Grant nothing on the new column to browser clients.
-- [ ] **Step 4: Show it to Admins.** The customer pages say "Registered on the website" instead of the invitation status when `selfRegistered` is true. `EMAIL_EXISTS` in `create-customer` says: "An account already uses this email address. If the customer is not in the list, ask them to finish registering on the website."
-- [ ] **Step 5: Run** the registration, customers and bookings suites and the customer page tests. Expected: all pass. Commit `feat(auth): create a customer profile after registration`.
+- [x] **Step 1: Write the failing tests:** each rule above; metadata with `role: ADMIN` still gives `COUPLE`; an Admin and an invited customer keep role and name; two simultaneous calls; visitors and the server key are refused; an account without a profile cannot send a booking; browser clients still cannot insert into `mst_profile`.
+- [x] **Step 2: Run them.** Expected: they fail because the function does not exist.
+- [x] **Step 3: Write the migration.** Grant nothing on the new column to browser clients.
+- [x] **Step 4: Show it to Admins.** The customer pages say "Registered on the website" instead of the invitation status when `selfRegistered` is true. `EMAIL_EXISTS` in `create-customer` says: "An account already uses this email address. If the customer is not in the list, ask them to finish registering on the website."
+- [x] **Step 5: Run** the registration, customers and bookings suites and the customer page tests. Expected: all pass. Commit `feat(auth): create a customer profile after registration`.
 
 ### Task 3: Auth settings and code emails
 

@@ -17,6 +17,7 @@ const customer: Customer = {
   canResendInvitation: false,
   resendAvailableAt: null,
   canDelete: true,
+  selfRegistered: false,
 };
 
 describe('CustomerDetailComponent', () => {
@@ -117,6 +118,19 @@ describe('CustomerDetailComponent', () => {
     expect(view.querySelector('#customer-edit-name-error')?.textContent).toContain(
       'Enter the customer’s full name',
     );
+  });
+
+  it('says when a customer registered without an invitation', async () => {
+    getCustomer.mockResolvedValue({
+      ok: true,
+      value: { ...customer, selfRegistered: true, invitationSentAt: null },
+    });
+    const { view } = await open(`/admin/customers/${customer.userId}`);
+
+    expect(view.querySelector('app-status-chip')?.textContent).toContain(
+      'Registered on the website',
+    );
+    expect(view.querySelector('.status-help')?.textContent).toContain('without an invitation');
   });
 
   it('shows the saved status, and confirms a deletion', async () => {

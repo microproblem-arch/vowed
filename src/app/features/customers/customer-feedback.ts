@@ -26,14 +26,24 @@ const INVITATION_KINDS: Record<InvitationStatus, StatusKind> = {
   UNKNOWN: 'hidden',
 };
 
-/** One chip for the list. Deactivation matters more than the invitation. */
+/** One chip for the list. Deactivation matters more than how the account was created. */
 export function customerStatus(customer: Customer): { kind: StatusKind; label: string } {
-  return customer.isActive
-    ? {
-        kind: INVITATION_KINDS[customer.invitationStatus],
-        label: INVITATION_LABELS[customer.invitationStatus],
-      }
-    : { kind: 'hidden', label: 'Deactivated' };
+  if (!customer.isActive) {
+    return { kind: 'hidden', label: 'Deactivated' };
+  }
+  if (customer.selfRegistered) {
+    return { kind: 'active', label: 'Registered on the website' };
+  }
+  return {
+    kind: INVITATION_KINDS[customer.invitationStatus],
+    label: INVITATION_LABELS[customer.invitationStatus],
+  };
+}
+
+export function customerStatusHelp(customer: Customer): string {
+  return customer.selfRegistered
+    ? 'The customer created this account without an invitation, with a verified email address.'
+    : INVITATION_HELP[customer.invitationStatus];
 }
 
 export const CUSTOMER_ERROR_MESSAGES: Record<CustomerErrorKind, string> = {
@@ -42,7 +52,7 @@ export const CUSTOMER_ERROR_MESSAGES: Record<CustomerErrorKind, string> = {
   forbidden: 'This account does not have administrator access.',
   'not-found': 'This customer could not be found. Check the link or return to the customer list.',
   'email-exists':
-    'An account already uses this email address. If this customer already exists, find them in the customer list.',
+    'An account already uses this email address. If the customer is not in the list, ask them to finish registering on the website.',
   'creation-failed': 'The customer account could not be created and nothing was saved. Try again.',
   'review-required':
     'Account creation could not be confirmed. An operator must review this request before anyone submits this customer again.',

@@ -12,7 +12,7 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { StatusChipComponent } from '../../shared/ui/status-chip.component';
 import { CustomerActionsComponent } from './customer-actions.component';
-import { CUSTOMER_ERROR_MESSAGES, INVITATION_HELP, customerStatus } from './customer-feedback';
+import { CUSTOMER_ERROR_MESSAGES, customerStatus, customerStatusHelp } from './customer-feedback';
 import { customerNameMessage, customerNameValidator } from './customer-validation';
 import { CustomerService, type Customer, type CustomerError } from './customer.service';
 
@@ -50,8 +50,8 @@ export class CustomerDetailComponent {
     validators: customerNameValidator,
   });
   protected readonly errorMessages = CUSTOMER_ERROR_MESSAGES;
-  protected readonly invitationHelp = INVITATION_HELP;
   protected readonly customerStatus = customerStatus;
+  protected readonly customerStatusHelp = customerStatusHelp;
 
   constructor() {
     void this.load();

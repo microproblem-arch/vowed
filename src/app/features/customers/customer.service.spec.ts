@@ -17,6 +17,7 @@ function customerRow(index: number) {
     can_resend_invitation: true,
     resend_available_at: '2026-12-15T08:05:00Z',
     can_delete: true,
+    self_registered: index === 1,
   };
 }
 
@@ -64,6 +65,7 @@ describe('CustomerService', () => {
             canResendInvitation: true,
             resendAvailableAt: row.resend_available_at,
             canDelete: true,
+            selfRegistered: row.self_registered,
           })),
           hasNextPage: true,
         },

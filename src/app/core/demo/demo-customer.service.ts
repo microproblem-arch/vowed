@@ -26,6 +26,7 @@ function activated(customer: CustomerDetails): Customer {
     resendAvailableAt: null,
     // The sample customers have sample events.
     canDelete: false,
+    selfRegistered: false,
   };
 }
 

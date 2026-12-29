@@ -41,6 +41,7 @@ export type OwnBookingErrorKind =
   | 'not-found'
   | 'not-open'
   | 'deactivated'
+  | 'email-not-verified'
   | 'offer-changed'
   | 'duplicate'
   | 'not-accepted'
@@ -55,6 +56,8 @@ export const OWN_BOOKING_ERROR_MESSAGES: Record<OwnBookingErrorKind, string> = {
   'not-found': 'This booking could not be found. Reload the page.',
   'not-open': 'This booking can no longer be changed.',
   deactivated: 'This account is deactivated. Contact Dua Dara.',
+  'email-not-verified':
+    'Your email address is not verified yet. Use the newest email from us to verify it, or contact Dua Dara.',
   'offer-changed':
     'A package, an add-on or a price has just changed. Check your choices and the new total, then send again.',
   duplicate: 'You already have an unpaid booking with this event name and date.',
@@ -153,6 +156,7 @@ export class OwnBookingService {
 const KIND_BY_CODE: Record<string, OwnBookingErrorKind> = {
   REQUEST_NOT_OPEN: 'not-open',
   CUSTOMER_DEACTIVATED: 'deactivated',
+  EMAIL_NOT_VERIFIED: 'email-not-verified',
   PACKAGE_UNAVAILABLE: 'offer-changed',
   ADDON_UNAVAILABLE: 'offer-changed',
   ADDON_QUANTITY_EXCEEDED: 'offer-changed',

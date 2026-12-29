@@ -91,6 +91,7 @@ describe('OwnBookingService', () => {
     [409, { code: 'PT409', details: 'ADDON_UNAVAILABLE' }, 'offer-changed'],
     [409, { code: 'PT409', details: 'ADDON_OPTION_CONFLICT' }, 'offer-changed'],
     [409, { code: 'PT409', details: 'CUSTOMER_DEACTIVATED' }, 'deactivated'],
+    [409, { code: 'PT409', details: 'EMAIL_NOT_VERIFIED' }, 'email-not-verified'],
   ])('maps a refused booking with HTTP %s and %j to %s', async (status, body, error) => {
     respond(status, body);
     expect(await service.send(booking)).toEqual({ ok: false, error });

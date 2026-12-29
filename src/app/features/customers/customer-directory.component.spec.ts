@@ -24,6 +24,7 @@ const customer: Customer = {
   canResendInvitation: false,
   resendAvailableAt: null,
   canDelete: true,
+  selfRegistered: false,
 };
 
 function page(customers: Customer[], hasNextPage = false): CustomerResult<CustomerPage> {
@@ -109,6 +110,8 @@ describe('CustomerDirectoryComponent', () => {
     [{ invitationStatus: 'FAILED' }, 'Invitation failed'],
     [{ invitationStatus: 'SENT' }, 'Invitation sent'],
     [{ invitationStatus: 'ACTIVATED', isActive: false }, 'Deactivated'],
+    [{ selfRegistered: true, invitationSentAt: null }, 'Registered on the website'],
+    [{ selfRegistered: true, isActive: false }, 'Deactivated'],
   ] as const)('shows the status of each customer', async (changes, label) => {
     listCustomers.mockResolvedValue(page([{ ...customer, ...changes }]));
     const { view } = await open();
@@ -211,7 +214,7 @@ describe('CustomerDirectoryComponent', () => {
     await fillAndSubmit(harness, view, { name: 'Nur & Adam', email: 'aina@example.test' });
 
     expect(view.querySelector('[role="alert"]')?.textContent).toContain(
-      'An account already uses this email address',
+      'ask them to finish registering on the website',
     );
     expect(view.querySelector<HTMLInputElement>('#customer-email')?.value).toBe(
       'aina@example.test',

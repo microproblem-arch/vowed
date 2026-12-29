@@ -27,6 +27,7 @@ const customerFields = [
   'invitation_status',
   'is_active',
   'resend_available_at',
+  'self_registered',
   'user_id',
 ];
 

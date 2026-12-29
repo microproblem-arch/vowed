@@ -65,7 +65,7 @@ After the local replay and review, apply the same committed SQL files to staging
 
 Supabase Auth owns email/password identities. Local configuration enables email sign-in and disables public signup. `public.mst_profile` has a `user_id` primary key referencing `auth.users.id`, a required non-blank `full_name`, a role constrained to `ADMIN` or `COUPLE`, and a `created_at` timestamp. One row per user is sufficient for portal access. The profile is removed when its Auth identity is deleted. Profile editing is outside the current workflow, so the table has no update timestamp.
 
-Authenticated users have `SELECT` on `mst_profile`, and the RLS policy limits it to their own row. The anonymous role has no table access. Only trusted operators and server-side provisioning can write profiles. The database profile is the sole role source. Keep Supabase secret keys and service-role credentials outside Angular and shared logs. [Supabase RLS guide](https://supabase.com/docs/guides/database/postgres/row-level-security)
+Authenticated users have `SELECT` on `mst_profile`, and the RLS policy limits it to their own row. The anonymous role has no table access. Only trusted operators, server-side provisioning and [`complete_registration`](#registration) can write profiles. The database profile is the sole role source. Keep Supabase secret keys and service-role credentials outside Angular and shared logs. [Supabase RLS guide](https://supabase.com/docs/guides/database/postgres/row-level-security)
 
 ### Provision local accounts
 
@@ -140,7 +140,7 @@ Each operation requires an Admin's signed-in Supabase access token. Set `apikey`
 | Deactivate or reactivate | `/rest/v1/rpc/set_customer_active` | `{"customer_id":"<customer-uuid>","active":false}`                        | `200`, one-element array with the updated record |
 | Delete                   | `/rest/v1/rpc/delete_customer`     | `{"customer_id":"<customer-uuid>"}`                                       | `204`                                            |
 
-A customer object has `user_id`, `email`, `full_name`, `created_at`, `is_active`, `invitation_status`, `invitation_sent_at`, `activated_at`, `can_resend_invitation`, `resend_available_at` and `can_delete`. It comes from the view `vw_customer`, which has no API access of its own. Creation returns only the first four and `invitation_status`. Names are trimmed and must contain 1–120 characters. Creation accepts an email address of at most 254 characters, trims it, and normalizes case. An existing Auth identity produces `409`, even if it has no customer profile. List requests accept 1–100 rows with a nonnegative offset and default to 25 rows from the start. Updates accept only the name. Email changes require a separate Auth workflow.
+A customer object has `user_id`, `email`, `full_name`, `created_at`, `is_active`, `invitation_status`, `invitation_sent_at`, `activated_at`, `can_resend_invitation`, `resend_available_at`, `can_delete` and `self_registered`. It comes from the view `vw_customer`, which has no API access of its own. Creation returns only the first four and `invitation_status`. Names are trimmed and must contain 1–120 characters. Creation accepts an email address of at most 254 characters, trims it, and normalizes case. An existing Auth identity produces `409`, even if it has no customer profile. That can be someone who has not finished registering, so the message says to ask them to finish. List requests accept 1–100 rows with a nonnegative offset and default to 25 rows from the start. Updates accept only the name. Email changes require a separate Auth workflow.
 
 The Edge Function returns `code` and `message` on errors. PostgREST RPC errors also include its standard `details` and `hint` fields.
 
@@ -171,7 +171,7 @@ Local invitations are delivered to Mailpit at `http://127.0.0.1:54324`. [Supabas
 | `PENDING`   | Sending was started, and Auth's answer was lost or not saved                |
 | `SENT`      | Auth accepted the email for sending. Delivery is not tracked                |
 | `FAILED`    | Auth reported that the email could not be sent                              |
-| `ACTIVATED` | The customer saved a password                                               |
+| `ACTIVATED` | The customer saved a password, or [registered](#registration) themselves    |
 | `UNKNOWN`   | The account is older than this record, or was created without an invitation |
 
 - **Activation** is recorded by a trigger on `auth.users` when the password changes after the email was confirmed. Opening or using the link is not enough. Setting a password for a confirmed customer with the Admin API also counts.
@@ -179,6 +179,31 @@ Local invitations are delivered to Mailpit at `http://127.0.0.1:54324`. [Supabas
 - **Resending** is refused for activated and deactivated customers, within 5 minutes of the last request, and for `UNKNOWN` customers with a confirmed email, because they may already have a password. Auth's own hourly email limit also applies. The new link replaces the old one.
 - **An `UNKNOWN` customer who cannot log in** has no resend button. If they have no events or requests, delete the customer and create them again. Customers with records wait for password recovery. Do not set a password for them by hand.
 - **Unfinished activation:** Auth does not invite a confirmed user. For a customer who used the link but saved no password, `start_invitation_resend` makes the email unconfirmed again and ends that session.
+
+### Registration
+
+**Public sign-up is off, locally and on staging, and there is no registration page yet.** This is the database part. The rest is in the [plan](../docs/superpowers/plans/2026-12-27-customer-accounts.md).
+
+`POST /rest/v1/rpc/complete_registration` with `{"new_full_name":"Aisyah Rahman"}` gives the signed-in account a customer profile. It returns `204`. It checks in this order:
+
+| Check                                                    | Answer                      |
+| -------------------------------------------------------- | --------------------------- |
+| The session has ended, or the account is banned          | `403`, code `42501`         |
+| The email is not verified                                | `409`, `EMAIL_NOT_VERIFIED` |
+| The account already has a profile                        | `204`, nothing changes      |
+| The name is not 1 to 120 characters long, after trimming | `400`, code `22023`         |
+
+- The account comes from the session, and the role is always `COUPLE`. Nothing that the browser sends or stores in Auth can change that.
+- It can be repeated after a lost answer. Simultaneous calls give one profile. An Admin or an invited customer keeps their profile.
+- The profile has `self_registered = true` and counts as activated. Admins see "Registered on the website".
+- **Without a profile, an account reads nothing and cannot send a booking,** so an unfinished registration is harmless.
+- `submit_booking_request` also needs a verified email, because sending an invitation again makes it unverified.
+- **The database cannot see whether the person chose a password,** because Auth saves a random one for accounts without it. Someone who calls the API directly can skip that step. They only affect their own account, and can still log in with a code.
+- **It does not protect against someone who signs up with another person's email first.** The page must ask Auth for a code before it accepts one, because that removes the earlier password. Keep sign-up off until that page and its tests exist.
+
+```bash
+node --test supabase/tests/registration.integration.test.mjs
+```
 
 ### Deactivation and deletion
 
@@ -189,14 +214,14 @@ Local invitations are delivered to Mailpit at `http://127.0.0.1:54324`. [Supabas
 
 Creating users and sending invitations use the supported Admin API. These parts work on the `auth` schema directly:
 
-| Dependency                                                                                               | Why not the Admin API                                                                              |
-| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Trigger on `auth.users.encrypted_password`, which also reads `email_confirmed_at`                        | Auth has no event for a saved password. Without it, activation would depend on the browser         |
-| `start_invitation_resend` clears `email_confirmed_at`                                                    | The API can confirm an email but not undo it, and it does not invite confirmed users               |
-| `set_customer_active` writes `banned_until` and deletes `auth.sessions`                                  | The API writes the same column, but cannot end another user's sessions or save the history with it |
-| `delete_customer` deletes from `auth.users`                                                              | The API deletes the same row, but a booking could arrive between the check and the deletion        |
-| `vw_customer` and `is_account_active` read `email`, `email_confirmed_at` and `banned_until`              | Row policies and lists cannot call an API                                                          |
-| `is_account_active` reads `auth.sessions` and the token's `session_id`, and `is_admin` the token's `amr` | A token does not show that its session ended                                                       |
+| Dependency                                                                                                            | Why not the Admin API                                                                              |
+| --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Trigger on `auth.users.encrypted_password`, which also reads `email_confirmed_at`                                     | Auth has no event for a saved password. Without it, activation would depend on the browser         |
+| `start_invitation_resend` clears `email_confirmed_at`                                                                 | The API can confirm an email but not undo it, and it does not invite confirmed users               |
+| `set_customer_active` writes `banned_until` and deletes `auth.sessions`                                               | The API writes the same column, but cannot end another user's sessions or save the history with it |
+| `delete_customer` deletes from `auth.users`                                                                           | The API deletes the same row, but a booking could arrive between the check and the deletion        |
+| `vw_customer`, `is_account_active` and `require_verified_email` read `email`, `email_confirmed_at` and `banned_until` | Row policies and lists cannot call an API                                                          |
+| `is_account_active` reads `auth.sessions` and the token's `session_id`, and `is_admin` the token's `amr`              | A token does not show that its session ended                                                       |
 
 - If an Auth upgrade changes behaviour, activation, deactivation or deletion could stop working. The customer tests cover each row above and check that bans from the app and the Admin API mean the same, so run them before and after such an upgrade.
 - Business records do not depend on these functions. Foreign keys refuse to delete a login that has events, booking requests or confirmed purchases, also from the dashboard.
@@ -337,7 +362,7 @@ Visitors and the server key have no access to these tables. Nobody can delete fr
 | Admin  | `decline_booking_request`  | Refuses an unpaid booking. Needs a reason                                                                                                                                                                                                                                                        |
 | Admin  | `cancel_booking_request`   | Stops an unpaid booking that the customer no longer wants. Needs a reason. A paid one is an event: use `cancel_event`                                                                                                                                                                            |
 | Couple | `withdraw_booking_request` | Closes their own unpaid request                                                                                                                                                                                                                                                                  |
-| Couple | `submit_booking_request`   | Sends a booking for approval. Takes the wedding details, phone, package, add-ons and total. Needs a package on sale and a date from today onwards. Returns its ID                                                                                                                                |
+| Couple | `submit_booking_request`   | Sends a booking for approval. Takes the wedding details, phone, package, add-ons and total. Needs a verified email, a package on sale and a date from today onwards. Returns its ID                                                                                                              |
 | Couple | `list_own_bookings`        | Their 50 newest bookings, with reference, package name, price, add-ons, total, printed invitations, storage limit, `approved_total_sen` and `customer_update_needed`                                                                                                                             |
 | Couple | `publish_event`            | Returns the link name. Needs names, start time, venue, theme and welcome message. Publishing again returns the same name. An Admin can pause it in the [settings](#business-settings)                                                                                                            |
 

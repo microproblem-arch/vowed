@@ -62,6 +62,7 @@ const ADMIN_FUNCTIONS = {
 /** Functions of couples, guests and visitors, and the checks themselves. */
 const OTHER_FUNCTIONS = [
   'business_today',
+  'complete_registration',
   'get_guest_session',
   'get_invitation',
   'get_whatsapp_number',

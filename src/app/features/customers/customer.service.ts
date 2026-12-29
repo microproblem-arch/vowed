@@ -21,6 +21,8 @@ export interface Customer {
   /** The earliest time for another invitation, or null when none was requested yet. */
   resendAvailableAt: string | null;
   canDelete: boolean;
+  /** The customer created the account on the website, so no invitation was sent. */
+  selfRegistered: boolean;
 }
 
 export interface CustomerPage {
@@ -75,6 +77,7 @@ interface CustomerRow {
   can_resend_invitation: boolean;
   resend_available_at: string | null;
   can_delete: boolean;
+  self_registered: boolean;
 }
 
 type CreateCustomerResponse = Pick<
@@ -214,6 +217,7 @@ function toCustomer(row: CustomerRow): Customer {
     canResendInvitation: row.can_resend_invitation,
     resendAvailableAt: row.resend_available_at,
     canDelete: row.can_delete,
+    selfRegistered: row.self_registered,
   };
 }
 
