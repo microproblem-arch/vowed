@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import {
   FormControl,
   FormGroup,
@@ -7,7 +7,7 @@ import {
   type ValidatorFn,
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { AuthService } from '../../core/auth/auth.service';
+import { AuthService, type ReadyAuthState } from '../../core/auth/auth.service';
 import { PORTAL_PATH_BY_ROLE } from '../../core/auth/portal-role';
 import { IconComponent } from '../../shared/ui/icon.component';
 
@@ -17,7 +17,8 @@ export const MINIMUM_PASSWORD_LENGTH = 10;
 // Supabase Auth rejects passwords longer than 72 bytes of UTF-8.
 export const MAXIMUM_PASSWORD_BYTES = 72;
 
-type View = 'checking' | 'form' | 'signed-in' | 'invalid-link' | 'not-customer' | 'unavailable';
+type View =
+  'checking' | 'form' | 'signed-in' | 'activated' | 'invalid-link' | 'not-customer' | 'unavailable';
 
 const passwordValidator: ValidatorFn = (control) => {
   const password = String(control.value ?? '');
@@ -57,7 +58,13 @@ export class ActivateAccountComponent {
   protected readonly minimumLength = MINIMUM_PASSWORD_LENGTH;
   protected readonly view = signal<View>('checking');
   protected readonly submitting = signal(false);
-  protected readonly signingOut = signal(false);
+  /** The account that is already logged in in this browser, if it has a portal. */
+  protected readonly currentAccount = computed(() => {
+    const state = this.auth.state();
+    return state.status === 'authorized'
+      ? { name: state.profile.fullName, portal: `/${PORTAL_PATH_BY_ROLE[state.profile.role]}` }
+      : null;
+  });
   protected readonly showPasswords = signal(false);
   protected readonly error = signal('');
   protected readonly form = new FormGroup(
@@ -72,14 +79,18 @@ export class ActivateAccountComponent {
     if (!this.tokenHash || this.query.get('type') !== 'invite') {
       this.view.set('invalid-link');
     } else {
-      void this.checkExistingSession();
+      void this.showViewFor(this.auth.whenReady());
     }
   }
 
-  protected async checkExistingSession(): Promise<void> {
+  protected retry(): void {
+    void this.showViewFor(this.auth.recheck());
+  }
+
+  private async showViewFor(check: Promise<ReadyAuthState>): Promise<void> {
     this.view.set('checking');
-    const state = await this.auth.whenReady();
-    switch (state.status) {
+    const { status } = await check;
+    switch (status) {
       case 'signed-out':
         this.view.set('form');
         break;
@@ -87,27 +98,9 @@ export class ActivateAccountComponent {
         this.view.set('unavailable');
         break;
       default:
-        // An existing session must end first, so this page never changes the password of
-        // whichever account is already signed in.
+        // Opening a link must not end this login. The invitation is used only when asked for, and
+        // its password is set through a separate session, never on the account logged in here.
         this.view.set('signed-in');
-    }
-  }
-
-  protected async signOutAndContinue(): Promise<void> {
-    if (this.signingOut()) {
-      return;
-    }
-    this.signingOut.set(true);
-    this.error.set('');
-    try {
-      await this.auth.signOut();
-      if (this.auth.state().status === 'signed-out') {
-        this.view.set('form');
-      } else {
-        this.error.set('Unable to log out. Please try again.');
-      }
-    } finally {
-      this.signingOut.set(false);
     }
   }
 
@@ -156,6 +149,9 @@ export class ActivateAccountComponent {
       switch (result) {
         case 'saved':
           await this.router.navigate(['/', PORTAL_PATH_BY_ROLE.COUPLE], { replaceUrl: true });
+          break;
+        case 'saved-other-login':
+          this.view.set('activated');
           break;
         case 'weak-password':
           this.error.set(

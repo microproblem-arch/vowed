@@ -1,21 +1,25 @@
 import { inject } from '@angular/core';
-import { CanActivateChildFn, Router, UrlTree } from '@angular/router';
+import { CanActivateChildFn, RedirectCommand, Router, UrlTree } from '@angular/router';
 import { AuthService, type ReadyAuthState } from './auth.service';
-import type { PortalRole } from './portal-role';
+import { SESSION_CHECK_PATH, type PortalRole } from './portal-role';
 
-export const portalAccessGuard: CanActivateChildFn = async (route) => {
+export const portalAccessGuard: CanActivateChildFn = async (route, { url }) => {
   const auth = inject(AuthService);
   const router = inject(Router);
-  return portalAccessDestination(
-    router,
-    await auth.whenReady(),
-    route.parent?.data['requiredRole'],
-  );
+  const state = await auth.whenReady();
+  if (state.status === 'unavailable') {
+    // The address stays the requested one, so reloading the page also tries again.
+    return new RedirectCommand(router.createUrlTree(['/', SESSION_CHECK_PATH]), {
+      skipLocationChange: true,
+      info: { requestedUrl: url },
+    });
+  }
+  return portalAccessDestination(router, state, route.parent?.data['requiredRole']);
 };
 
 export function portalAccessDestination(
   router: Router,
-  state: ReadyAuthState,
+  state: Exclude<ReadyAuthState, { status: 'unavailable' }>,
   requiredRole: PortalRole | undefined,
 ): true | UrlTree {
   if (state.status === 'authorized' && state.profile.role === requiredRole) {
@@ -24,7 +28,5 @@ export function portalAccessDestination(
   if (state.status === 'signed-out') {
     return router.createUrlTree(['/login']);
   }
-  return router.createUrlTree(['/login'], {
-    queryParams: { access: state.status === 'unavailable' ? 'unavailable' : 'denied' },
-  });
+  return router.createUrlTree(['/login'], { queryParams: { access: 'denied' } });
 }

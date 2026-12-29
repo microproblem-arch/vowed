@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   ActivatedRoute,
@@ -10,17 +10,21 @@ import {
   RouterLinkActive,
   RouterOutlet,
 } from '@angular/router';
-import { AuthService } from '../../core/auth/auth.service';
+import { AuthService, type AuthState } from '../../core/auth/auth.service';
 import { portalAccessDestination } from '../../core/auth/portal-access.guard';
+import { AccountChangedComponent } from '../auth/account-changed.component';
+import { ConnectionProblemComponent } from '../auth/connection-problem.component';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { StatusChipComponent } from '../../shared/ui/status-chip.component';
-import { filter } from 'rxjs';
+import { filter, skip } from 'rxjs';
 import { CoupleEventStore } from '../couple/couple-event.store';
 import { eventTitle } from '../couple/event-setup';
 import { EVENT_STAGE } from '../events/event-feedback';
 
 @Component({
   imports: [
+    AccountChangedComponent,
+    ConnectionProblemComponent,
     DatePipe,
     IconComponent,
     RouterLink,
@@ -55,6 +59,23 @@ export class PortalLayoutComponent {
     : signal(null);
   protected readonly eventTitle = eventTitle;
   protected readonly stages = EVENT_STAGE;
+  /** The account that this page was opened for. Its data must never appear for another account. */
+  private readonly openedBy = this.currentUserId();
+  /** The page stays in memory while it is hidden, so unsaved input survives a short outage. */
+  protected readonly isVerified = computed(() => {
+    const userId = this.currentUserId();
+    return userId !== null && userId === this.openedBy;
+  });
+  protected readonly otherAccount = computed(() => {
+    const state = this.auth.state();
+    return state.status === 'authorized' && !this.isVerified() ? state.profile : null;
+  });
+  /** Stays true while a retry is running. */
+  protected readonly connectionLost = linkedSignal<AuthState, boolean>({
+    source: this.auth.state,
+    computation: ({ status }, previous) =>
+      status === 'checking' ? (previous?.value ?? false) : status === 'unavailable',
+  });
   protected readonly accountName = computed(() => {
     const state = this.auth.state();
     return state.status === 'authorized' ? state.profile.fullName : '';
@@ -73,21 +94,40 @@ export class PortalLayoutComponent {
       )
       .subscribe(() => this.menuOpen.set(false));
 
+    // The guard has just verified the first page. Later pages check again, so an ended session or
+    // a deactivated account does not keep browsing pages that only look empty.
+    this.router.events
+      .pipe(
+        filter((event) => event instanceof NavigationEnd),
+        skip(1),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => void this.auth.recheck());
+
     effect(() => {
       const state = this.auth.state();
-      if (state.status === 'checking' || (state.status === 'signed-out' && this.signingOut())) {
+      if (state.status === 'signed-out') {
+        if (!this.signingOut()) {
+          void this.router.navigate(['/login'], {
+            queryParams: { access: 'ended' },
+            replaceUrl: true,
+          });
+        }
         return;
       }
-
-      const destination = portalAccessDestination(
-        this.router,
-        state,
-        this.route.data['requiredRole'],
-      );
-      if (destination !== true) {
-        void this.router.navigateByUrl(destination, { replaceUrl: true });
+      if (state.status === 'denied' || (state.status === 'authorized' && !this.otherAccount())) {
+        const requiredRole = this.route.data['requiredRole'];
+        const destination = portalAccessDestination(this.router, state, requiredRole);
+        if (destination !== true) {
+          void this.router.navigateByUrl(destination, { replaceUrl: true });
+        }
       }
     });
+  }
+
+  private currentUserId(): string | null {
+    const state = this.auth.state();
+    return state.status === 'authorized' ? state.userId : null;
   }
 
   protected closeMenu(toggle: HTMLButtonElement): void {

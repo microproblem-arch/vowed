@@ -165,7 +165,7 @@ Payment reuse passed on staging in a database test that was undone afterwards. I
 
 **What E7 covers:** a new customer was created and invited on 28 December, after the release, and Auth accepted the email. That first link was not used. On 30 December the invitation was sent again, and the customer activated the account with the **resent** link. So creating, inviting, resending and activating are recorded, but not an activation with a first invitation.
 
-**Open question:** 20 seconds after activating, the customer's session ended. The hosted logs show that the same Android phone sent a logout request. The app sends one only for **Log out** and for **Log out and continue** on the activation page. The project owner did not log out on purpose, so this stays open. See the [defect](#defect-logged-out).
+**Open question:** 20 seconds after activating, the customer's session ended. The hosted logs show that the same Android phone sent a logout request. The released app sends one only for **Log out** and for **Log out and continue** on the activation page. The project owner did not log out on purpose, so this stays open. The next release has no **Log out and continue** any more: opening an invitation again keeps the login. See the [defect](#defect-logged-out).
 
 E6 found the [missing photo frame](#defect-photo-frame), which is a separate defect.
 
@@ -204,9 +204,11 @@ Only the website changed. Photos that were taken before the release stay without
 
 ### Defect: logged out when switching between two windows
 
-**Reported by the project owner on 30 December 2026. Open. Causes found, no code changed yet.** Switching between two browser windows with different accounts sometimes shows the login page.
+**Reported by the project owner on 30 December 2026. Fixed locally, not released to staging yet.** Switching between two browser windows with different accounts sometimes shows the login page.
 
 **Cause 1, seen on staging: both windows used one browser profile.** Windows and tabs of one profile, also two private windows, share one login. When the second account logs in, the first window changes to that account, finds the wrong role, and shows the login page. On 30 December at 01:54, each login on Windows made two windows load the same account. The message does not explain this.
+
+**Cause 3, found while testing the fix:** with one shared profile, the first window sometimes asked for the new account's profile with the token of the old account. It found nothing and reported that access was denied. This happened in 19 of 48 account changes under load, and in none of 48 after the fix.
 
 **Cause 2, reproduced locally only: a connection problem.** When a window becomes visible again, the app loads the profile again. If that fails, for about 7 seconds without a connection or at once with some server errors, it shows the login page, although the session is still valid.
 
@@ -221,7 +223,17 @@ Tested locally in Edge with two independent browser contexts, an Admin and a cus
 | No connection for more than 7 seconds, or a server error 500 or 401, when coming back | **Login page, although the session is still valid** |
 | Two windows of **one** profile, second account logs in                                | **The first window shows the login page**           |
 
-The database checks from the ended sessions release are not the cause. **Until it is fixed,** use two different browsers or two browser profiles for two accounts.
+The table shows the version before the fix. The database checks from the ended sessions release are not the cause, and are unchanged. **Until the fix is on staging,** use two different browsers or two browser profiles for two accounts.
+
+**After the fix**, tested locally in Edge with the real Auth service. Steps L1 to L5 are for the project owner after the release:
+
+| #   | Do this                                                                          | Expected                                                                                   | Local | Staging |
+| --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ----- | ------- |
+| L1  | Log in as Admin and as a customer in two different browsers, and switch 20 times | Both stay logged in                                                                        | Pass  |         |
+| L2  | Log in as Admin, then as a customer in a second tab of the same browser          | The first tab says that another account is logged in. The customer stays logged in         | Pass  |         |
+| L3  | Turn off the connection for 20 seconds in a portal, switch away and back         | **Connection problem** with **Try again**. With the connection back, the same page returns | Pass  |         |
+| L4  | Open an activation link again after activating                                   | **You are already logged in**, with a link to the portal. Nobody is logged out             | Pass  |         |
+| L5  | Deactivate a customer who is logged in elsewhere, and open another page there    | The login page                                                                             | Pass  |         |
 
 ## After the test
 

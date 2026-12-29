@@ -1,7 +1,17 @@
 import { TestBed } from '@angular/core/testing';
-import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
-import { vi } from 'vitest';
-import { CREATE_ACTIVATION_CLIENT, SUPABASE_CLIENT } from '../supabase/supabase-client';
+import {
+  AuthApiError,
+  AuthRetryableFetchError,
+  AuthSessionMissingError,
+  type AuthChangeEvent,
+  type Session,
+} from '@supabase/supabase-js';
+import { onTestFinished, vi } from 'vitest';
+import {
+  CREATE_ACTIVATION_CLIENT,
+  CREATE_RETRY_CLIENT,
+  SUPABASE_CLIENT,
+} from '../supabase/supabase-client';
 import { AuthService } from './auth.service';
 
 type ProfileResult = {
@@ -10,22 +20,31 @@ type ProfileResult = {
 };
 
 describe('AuthService', () => {
-  const session = { user: { id: 'fixture-user' } } as Session;
+  const session = { access_token: 'fixture-token', user: { id: 'fixture-user' } } as Session;
+  const otherSession = { access_token: 'other-token', user: { id: 'other-user' } } as Session;
   const adminProfile = { data: { full_name: 'Admin Fixture', role: 'ADMIN' }, error: null };
   let emit: (event: AuthChangeEvent, currentSession: Session | null) => void;
-  const fetchProfile = vi.fn<(userId: string) => Promise<ProfileResult>>();
+  const fetchProfile = vi.fn<(userId: string, authorization: string) => Promise<ProfileResult>>();
   const signIn = vi.fn();
   const signOut = vi.fn();
   const setSession = vi.fn();
   const appUpdateUser = vi.fn();
+  /** What the browser has stored, which another tab can change at any time. */
+  const getSession = vi.fn();
+  const getRetriedSession = vi.fn();
+  const disposeRetryClient = vi.fn();
   // The memory-only client used for invitation activation.
   const verifyOtp = vi.fn();
   const updateUser = vi.fn();
   const getActivationSession = vi.fn();
+  const activationSignOut = vi.fn();
+  const getUser = vi.fn();
   const profiles = () => ({
     select: () => ({
       eq: (_column: string, userId: string) => ({
-        maybeSingle: () => fetchProfile(userId),
+        setHeader: (_name: string, authorization: string) => ({
+          maybeSingle: () => fetchProfile(userId, authorization),
+        }),
       }),
     }),
   });
@@ -40,9 +59,15 @@ describe('AuthService', () => {
       verifyOtp,
       updateUser,
       getActivationSession,
+      activationSignOut,
+      getUser,
+      getSession,
+      getRetriedSession,
+      disposeRetryClient,
     ]) {
       mock.mockReset();
     }
+    getSession.mockResolvedValue({ data: { session: null }, error: null });
     TestBed.configureTestingModule({
       providers: [
         {
@@ -55,6 +80,7 @@ describe('AuthService', () => {
               },
               signInWithPassword: signIn,
               signOut,
+              getSession,
               setSession,
               updateUser: appUpdateUser,
             },
@@ -64,8 +90,20 @@ describe('AuthService', () => {
         {
           provide: CREATE_ACTIVATION_CLIENT,
           useValue: () => ({
-            auth: { verifyOtp, updateUser, getSession: getActivationSession },
+            auth: {
+              verifyOtp,
+              updateUser,
+              getUser,
+              getSession: getActivationSession,
+              signOut: activationSignOut,
+            },
             from: profiles,
+          }),
+        },
+        {
+          provide: CREATE_RETRY_CLIENT,
+          useValue: () => ({
+            auth: { getSession: getRetriedSession, dispose: disposeRetryClient },
           }),
         },
       ],
@@ -84,9 +122,12 @@ describe('AuthService', () => {
 
     await expect(ready).resolves.toEqual({
       status: 'authorized',
+      userId: 'fixture-user',
       profile: { fullName: 'Admin Fixture', role: 'ADMIN' },
     });
-    expect(fetchProfile).toHaveBeenCalledWith('fixture-user');
+    // Another tab can announce its login before this tab reads the new session from storage, so the
+    // request must not take its token from there.
+    expect(fetchProfile).toHaveBeenCalledWith('fixture-user', 'Bearer fixture-token');
   });
 
   it.each([
@@ -95,6 +136,7 @@ describe('AuthService', () => {
     [{ data: null, error: { code: 'unavailable' } }, 'unavailable'],
   ] as const)('fails closed when no valid profile can be read', async (response, status) => {
     fetchProfile.mockResolvedValue(response);
+    getUser.mockResolvedValue({ data: { user: session.user }, error: null });
     const auth = TestBed.inject(AuthService);
     emit('INITIAL_SESSION', session);
 
@@ -118,6 +160,7 @@ describe('AuthService', () => {
 
     await expect(auth.signIn('couple@example.test', 'fixture')).resolves.toEqual({
       status: 'authorized',
+      userId: 'fixture-user',
       profile: { fullName: 'Couple Fixture', role: 'COUPLE' },
     });
     await expect(auth.signIn('couple@example.test', 'incorrect')).resolves.toEqual({
@@ -162,13 +205,165 @@ describe('AuthService', () => {
     expect(auth.state().status).toBe('authorized');
   });
 
+  describe('checking the session again', () => {
+    const offline = { data: null, error: { code: '' } };
+    const stored = (current: Session | null) => ({ data: { session: current }, error: null });
+
+    async function signedIn(): Promise<AuthService> {
+      fetchProfile.mockResolvedValue(adminProfile);
+      getSession.mockResolvedValue(stored(session));
+      const auth = TestBed.inject(AuthService);
+      emit('INITIAL_SESSION', session);
+      await auth.whenReady();
+      return auth;
+    }
+
+    it('keeps the account authorized while the same account is checked again', async () => {
+      const auth = await signedIn();
+      emit('SIGNED_IN', session);
+      expect(auth.state().status).toBe('authorized');
+    });
+
+    it('checks another account before authorizing it', async () => {
+      const auth = await signedIn();
+      emit('SIGNED_IN', otherSession);
+      expect(auth.state().status).toBe('checking');
+      await expect(auth.whenReady()).resolves.toMatchObject({ userId: 'other-user' });
+    });
+
+    it('reports a connection problem without logging out, and resumes on a retry', async () => {
+      const auth = await signedIn();
+      fetchProfile.mockResolvedValue(offline);
+      emit('SIGNED_IN', session);
+      await vi.waitFor(() => expect(auth.state().status).toBe('unavailable'));
+      expect(signOut).not.toHaveBeenCalled();
+
+      fetchProfile.mockResolvedValue(adminProfile);
+      await expect(auth.recheck()).resolves.toMatchObject({
+        status: 'authorized',
+        userId: 'fixture-user',
+      });
+    });
+
+    it('retries by itself when the browser is online again', async () => {
+      const auth = await signedIn();
+      fetchProfile.mockResolvedValue(offline);
+      emit('SIGNED_IN', session);
+      await vi.waitFor(() => expect(auth.state().status).toBe('unavailable'));
+
+      fetchProfile.mockResolvedValue(adminProfile);
+      window.dispatchEvent(new Event('online'));
+      await vi.waitFor(() => expect(auth.state().status).toBe('authorized'));
+    });
+
+    it('stops waiting for a check that is never answered', async () => {
+      vi.useFakeTimers();
+      onTestFinished(() => void vi.useRealTimers());
+      fetchProfile.mockReturnValue(new Promise(() => undefined));
+      const auth = TestBed.inject(AuthService);
+      emit('INITIAL_SESSION', session);
+
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(auth.state()).toEqual({ status: 'unavailable' });
+    });
+
+    it('does not treat a login that could not be renewed offline as logged out', async () => {
+      const renewalFailed = {
+        data: { session: null },
+        error: new AuthRetryableFetchError('offline', 0),
+      };
+      getSession.mockResolvedValue(renewalFailed);
+      getRetriedSession.mockResolvedValue(renewalFailed);
+      fetchProfile.mockResolvedValue(adminProfile);
+      const auth = TestBed.inject(AuthService);
+      emit('INITIAL_SESSION', null);
+      await expect(auth.whenReady()).resolves.toEqual({ status: 'unavailable' });
+
+      // The app client answers from its cached failure for a minute, so a retry asks a new client.
+      getRetriedSession.mockResolvedValue(stored(session));
+      await expect(auth.recheck()).resolves.toMatchObject({ status: 'authorized' });
+      expect(disposeRetryClient).toHaveBeenCalled();
+    });
+
+    it.each([
+      ['revoked', new AuthSessionMissingError()],
+      ['deactivated', new AuthApiError('fixture', 403, 'user_banned')],
+      ['deleted', new AuthApiError('fixture', 403, 'user_not_found')],
+    ])('logs out a session that is %s', async (_, error) => {
+      const auth = await signedIn();
+      fetchProfile.mockResolvedValue({ data: null, error: null });
+      getUser.mockResolvedValue({ data: { user: null }, error });
+      signOut.mockImplementation(async () => {
+        getSession.mockResolvedValue(stored(null));
+        emit('SIGNED_OUT', null);
+        return { error: null };
+      });
+
+      await auth.recheck();
+      await vi.waitFor(() => expect(auth.state()).toEqual({ status: 'signed-out' }));
+      expect(getUser).toHaveBeenCalledWith('fixture-token');
+      expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
+    });
+
+    it('keeps the login when Auth cannot confirm that the session ended', async () => {
+      const auth = await signedIn();
+      fetchProfile.mockResolvedValue({ data: null, error: null });
+      getUser.mockResolvedValue({
+        data: { user: null },
+        error: new AuthRetryableFetchError('offline', 0),
+      });
+      emit('SIGNED_IN', session);
+      await vi.waitFor(() => expect(auth.state().status).toBe('unavailable'));
+      expect(signOut).not.toHaveBeenCalled();
+    });
+
+    it('keeps checking after an unexpected error', async () => {
+      const auth = await signedIn();
+      fetchProfile.mockResolvedValue({ data: null, error: null });
+      getUser.mockResolvedValue({ data: { user: null }, error: new AuthSessionMissingError() });
+      getSession.mockRejectedValue(new Error('storage fixture'));
+      emit('SIGNED_IN', session);
+      await vi.waitFor(() => expect(auth.state().status).toBe('unavailable'));
+
+      fetchProfile.mockResolvedValue(adminProfile);
+      emit('SIGNED_IN', session);
+      await expect(auth.whenReady()).resolves.toMatchObject({ status: 'authorized' });
+    });
+
+    it('never ends the session of an account that logged in meanwhile', async () => {
+      const auth = await signedIn();
+      fetchProfile.mockImplementation(async (userId) =>
+        userId === 'other-user' ? adminProfile : { data: null, error: null },
+      );
+      getUser.mockResolvedValue({ data: { user: null }, error: new AuthSessionMissingError() });
+      getSession.mockResolvedValue(stored(otherSession));
+      emit('SIGNED_IN', session);
+
+      await vi.waitFor(() => expect(auth.state()).toMatchObject({ userId: 'other-user' }));
+      expect(signOut).not.toHaveBeenCalled();
+    });
+
+    it('does not log out another account from an outdated page', async () => {
+      const auth = await signedIn();
+      getSession.mockResolvedValue(stored(otherSession));
+
+      await expect(auth.signOut()).resolves.toBe(false);
+      expect(signOut).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(auth.state()).toMatchObject({ userId: 'other-user' }));
+    });
+  });
+
   describe('invitation activation', () => {
     const coupleProfile = { data: { full_name: 'Couple Fixture', role: 'COUPLE' }, error: null };
-    const inviteeSession = { access_token: 'access', refresh_token: 'refresh' } as Session;
+    const inviteeSession = {
+      access_token: 'access',
+      refresh_token: 'refresh',
+      user: { id: 'invited-user' },
+    } as Session;
 
     function verifiesAs(profile: ProfileResult) {
       fetchProfile.mockResolvedValue(profile);
-      verifyOtp.mockResolvedValue({ data: { user: { id: 'invited-user' } }, error: null });
+      verifyOtp.mockResolvedValue({ data: { session: inviteeSession }, error: null });
     }
 
     async function verifiedCustomer(): Promise<AuthService> {
@@ -186,9 +381,9 @@ describe('AuthService', () => {
 
       await expect(auth.verifyInvitation('token-fixture')).resolves.toBe('verified');
       expect(verifyOtp).toHaveBeenCalledWith({ token_hash: 'token-fixture', type: 'invite' });
-      expect(fetchProfile).toHaveBeenCalledWith('invited-user');
+      expect(fetchProfile).toHaveBeenCalledWith('invited-user', 'Bearer access');
       expect(setSession).not.toHaveBeenCalled();
-      expect(auth.state()).toEqual({ status: 'signed-out' });
+      await expect(auth.whenReady()).resolves.toEqual({ status: 'signed-out' });
     });
 
     it.each([
@@ -212,7 +407,10 @@ describe('AuthService', () => {
       [500, 'unavailable'],
       [undefined, 'unavailable'],
     ] as const)('maps a verification error with status %s to %s', async (status, result) => {
-      verifyOtp.mockResolvedValue({ data: { user: null }, error: { status, code: 'otp_expired' } });
+      verifyOtp.mockResolvedValue({
+        data: { session: null },
+        error: { status, code: 'otp_expired' },
+      });
       const auth = TestBed.inject(AuthService);
       emit('INITIAL_SESSION', null);
 
@@ -227,6 +425,18 @@ describe('AuthService', () => {
       await expect(auth.setPassword('new-password')).resolves.toBe('saved');
       expect(updateUser).toHaveBeenCalledWith({ password: 'new-password' });
       expect(setSession).toHaveBeenCalledWith(inviteeSession);
+    });
+
+    it('saves the password without replacing another account that is logged in', async () => {
+      const auth = await verifiedCustomer();
+      updateUser.mockResolvedValue({ error: null });
+      getActivationSession.mockResolvedValue({ data: { session: inviteeSession } });
+      getSession.mockResolvedValue({ data: { session: otherSession }, error: null });
+
+      await expect(auth.setPassword('new-password')).resolves.toBe('saved-other-login');
+      expect(setSession).not.toHaveBeenCalled();
+      expect(signOut).not.toHaveBeenCalled();
+      expect(activationSignOut).toHaveBeenCalledWith({ scope: 'local' });
     });
 
     it.each([

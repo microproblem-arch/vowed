@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { PORTAL_PATH_BY_ROLE } from './core/auth/portal-role';
+import { PORTAL_PATH_BY_ROLE, SESSION_CHECK_PATH } from './core/auth/portal-role';
 
 export const routes: Routes = [
   {
@@ -21,6 +21,12 @@ export const routes: Routes = [
     title: 'Vowed | Activate account',
     loadComponent: () =>
       import('./features/auth/activate-account.component').then((m) => m.ActivateAccountComponent),
+  },
+  {
+    path: SESSION_CHECK_PATH,
+    title: 'Vowed | Connection problem',
+    loadComponent: () =>
+      import('./features/auth/session-check.component').then((m) => m.SessionCheckComponent),
   },
   {
     path: PORTAL_PATH_BY_ROLE.ADMIN,

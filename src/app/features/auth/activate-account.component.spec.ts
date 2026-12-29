@@ -22,12 +22,14 @@ describe('ActivateAccountComponent', () => {
   const verifyInvitation = vi.fn<(tokenHash: string) => Promise<InvitationResult>>();
   const setPassword = vi.fn<(password: string) => Promise<PasswordResult>>();
   const signOut = vi.fn<() => Promise<boolean>>();
+  const recheck = vi.fn<() => Promise<ReadyAuthState>>();
 
   beforeEach(() => {
     authState.set({ status: 'signed-out' });
     verifyInvitation.mockReset();
     setPassword.mockReset();
     signOut.mockReset();
+    recheck.mockReset();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -42,6 +44,7 @@ describe('ActivateAccountComponent', () => {
             verifyInvitation,
             setPassword,
             signOut,
+            recheck,
           },
         },
       ],
@@ -209,37 +212,67 @@ describe('ActivateAccountComponent', () => {
     );
   });
 
-  it.each<ReadyAuthState>([
-    { status: 'authorized', profile: { fullName: 'Couple Fixture', role: 'COUPLE' } },
-    { status: 'authorized', profile: { fullName: 'Admin Fixture', role: 'ADMIN' } },
-    { status: 'denied' },
-  ])('requires an existing session ($status) to log out before activation', async (state) => {
-    authState.set(state);
-    signOut.mockImplementation(async () => {
+  describe('while someone is logged in', () => {
+    const couple: ReadyAuthState = {
+      status: 'authorized',
+      userId: 'couple-user',
+      profile: { fullName: 'Couple Fixture', role: 'COUPLE' },
+    };
+    const button = (view: HTMLElement, label: string) =>
+      [...view.querySelectorAll('button')].find((item) => item.textContent?.trim() === label);
+
+    it('offers the portal and never logs out by itself', async () => {
+      authState.set(couple);
+      const { view } = await open();
+
+      expect(view.querySelector('form')).toBeNull();
+      expect(view.textContent).toContain('already logged in');
+      expect(view.textContent).toContain('Couple Fixture');
+      expect(view.querySelector('a[href="/couple"]')?.textContent?.trim()).toBe('Go to my portal');
+      expect(button(view, 'Log out and continue')).toBeUndefined();
+      expect(verifyInvitation).not.toHaveBeenCalled();
+      expect(signOut).not.toHaveBeenCalled();
+    });
+
+    it('activates another account and keeps the current login', async () => {
+      authState.set(couple);
+      verifyInvitation.mockResolvedValue('verified');
+      setPassword.mockResolvedValue('saved-other-login');
+      const { harness, view } = await open();
+
+      button(view, 'Use this invitation')!.click();
+      await harness.fixture.whenStable();
+      await submit(harness, view, 'correct horse 1');
+
+      expect(view.querySelector('h1')?.textContent).toBe('Your account is active');
+      expect(view.textContent).toContain('Couple Fixture is still logged in');
+      expect(view.querySelector('a[href="/login"]')).toBeTruthy();
+      expect(TestBed.inject(Router).url).toBe(validLink);
+      expect(signOut).not.toHaveBeenCalled();
+    });
+
+    it('also accepts an invitation while the current login has no portal access', async () => {
+      authState.set({ status: 'denied' });
+      const { harness, view } = await open();
+
+      expect(view.textContent).not.toContain('Go to my portal');
+      button(view, 'Use this invitation')!.click();
+      await harness.fixture.whenStable();
+      expect(view.querySelector('h1')?.textContent).toBe('Set your password');
+      expect(signOut).not.toHaveBeenCalled();
+    });
+  });
+
+  it('checks the login again on a retry after a connection problem', async () => {
+    authState.set({ status: 'unavailable' });
+    recheck.mockImplementation(async () => {
       authState.set({ status: 'signed-out' });
-      return true;
+      return authState();
     });
     const { harness, view } = await open();
 
-    expect(view.querySelector('form')).toBeNull();
-    expect(view.textContent).toContain('already logged in');
-    expect(setPassword).not.toHaveBeenCalled();
-
     view.querySelector('button')!.click();
     await harness.fixture.whenStable();
-    expect(signOut).toHaveBeenCalled();
     expect(view.querySelector('h1')?.textContent).toBe('Set your password');
-  });
-
-  it('keeps the logout prompt when logout does not end the session', async () => {
-    authState.set({ status: 'denied' });
-    signOut.mockResolvedValue(false);
-    const { harness, view } = await open();
-
-    view.querySelector('button')!.click();
-    await harness.fixture.whenStable();
-
-    expect(view.querySelector('form')).toBeNull();
-    expect(view.querySelector('[role="alert"]')?.textContent).toContain('Unable to log out');
   });
 });

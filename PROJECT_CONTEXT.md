@@ -135,7 +135,7 @@ The later commits link rebookings to cancelled events, connect the guest pages t
 
 **Known issues**
 
-- **Open defect: logged out when switching between two windows.** Two accounts in one browser profile replace each other, and a connection problem of about 7 seconds also shows the login page. [Causes and tests](ACCEPTANCE_CHECKLIST.md#defect-logged-out). No code changed yet.
+- **Logged out when switching between two windows: fixed locally, not released.** Staging still has the defect. [Causes and tests](ACCEPTANCE_CHECKLIST.md#defect-logged-out).
 - **Expired media is hidden but not deleted yet.** Files of abandoned or rejected uploads also stay in Storage. The cleanup job must be live before the first paid event's retention ends.
 - **Unsent photos are lost when the page is closed or reloaded.** The browser asks for confirmation first, although iPhones may not show it. Photos that were sent are safe.
 - **The frame of a photo style was missing from saved photos.** The project owner decided on 27 December that it belongs in the photo. The fix is on staging since 28 December, and [F1 to F6](ACCEPTANCE_CHECKLIST.md#defect-photo-frame) on real phones are still open. Photos that were already taken stay without a frame.

@@ -1,4 +1,14 @@
-<div class="vowed-surface vowed-backdrop portal" [class.couple-portal]="isCouplePortal">
+@if (otherAccount(); as account) {
+  <app-account-changed [account]="account" />
+} @else if (connectionLost()) {
+  <app-connection-problem />
+}
+
+<div
+  class="vowed-surface vowed-backdrop portal"
+  [class.couple-portal]="isCouplePortal"
+  [hidden]="!isVerified()"
+>
   <aside class="portal-sidebar vw-chrome">
     <a class="vowed-wordmark portal-logo" routerLink="/">
       Vowed

@@ -21,12 +21,15 @@ describe('Vowed application routes', () => {
   let authState: WritableSignal<ReadyAuthState>;
   let whatsappNumber: string | null;
   const signOut = vi.fn<() => Promise<boolean>>();
+  const recheck = vi.fn<() => Promise<ReadyAuthState>>();
   let guestProblem: GuestProblem;
 
   beforeEach(() => {
     authState = signal<ReadyAuthState>({ status: 'signed-out' });
     whatsappNumber = null;
     signOut.mockReset();
+    recheck.mockReset();
+    recheck.mockImplementation(async () => authState());
     guestProblem = 'event-unavailable';
     localStorage.clear();
     TestBed.configureTestingModule({
@@ -38,6 +41,7 @@ describe('Vowed application routes', () => {
             state: authState.asReadonly(),
             whenReady: () => Promise.resolve(authState()),
             signOut,
+            recheck,
           },
         },
         {
@@ -172,7 +176,11 @@ describe('Vowed application routes', () => {
   it.each(['/admin', '/admin/dashboard', '/admin/storage'])(
     'takes an Admin from %s to the bookings, without sample pages in the navigation',
     async (url) => {
-      authState.set({ status: 'authorized', profile: { fullName: 'Admin', role: 'ADMIN' } });
+      authState.set({
+        status: 'authorized',
+        userId: 'fixture-user',
+        profile: { fullName: 'Admin', role: 'ADMIN' },
+      });
       const harness = await RouterTestingHarness.create(url);
       const view = harness.routeNativeElement;
       const links = [...(view?.querySelectorAll('nav[aria-label="Admin portal"] a') ?? [])];
@@ -199,6 +207,7 @@ describe('Vowed application routes', () => {
   ])('opens %s under the Couple item "%s"', async (url, navItem, heading) => {
     authState.set({
       status: 'authorized',
+      userId: 'fixture-user',
       profile: { fullName: 'Couple Fixture', role: 'COUPLE' },
     });
     const harness = await RouterTestingHarness.create(url);
@@ -224,7 +233,11 @@ describe('Vowed application routes', () => {
     ['/couple/package', 'Your package'],
     ['/couple/sharing', 'Guest sharing'],
   ])('opens %s without sample data for a customer without events', async (url, heading) => {
-    authState.set({ status: 'authorized', profile: { fullName: 'Couple', role: 'COUPLE' } });
+    authState.set({
+      status: 'authorized',
+      userId: 'fixture-user',
+      profile: { fullName: 'Couple', role: 'COUPLE' },
+    });
     const harness = await RouterTestingHarness.create(url);
     await harness.fixture.whenStable();
     const view = harness.routeNativeElement;
@@ -239,6 +252,7 @@ describe('Vowed application routes', () => {
   it('opens the Couple dashboard for a customer without events', async () => {
     authState.set({
       status: 'authorized',
+      userId: 'fixture-user',
       profile: { fullName: 'Couple Fixture', role: 'COUPLE' },
     });
     const harness = await RouterTestingHarness.create('/couple');
@@ -262,7 +276,11 @@ describe('Vowed application routes', () => {
   it.each(['/test-bank/payment-id', '/couple/payments/payment-id'])(
     'no longer has the simulated payment page %s',
     async (url) => {
-      authState.set({ status: 'authorized', profile: { fullName: 'Couple', role: 'COUPLE' } });
+      authState.set({
+        status: 'authorized',
+        userId: 'fixture-user',
+        profile: { fullName: 'Couple', role: 'COUPLE' },
+      });
       const harness = await RouterTestingHarness.create(url);
       expect(harness.routeNativeElement?.textContent).toContain('not found');
     },
@@ -276,6 +294,7 @@ describe('Vowed application routes', () => {
   ])('opens %s for an Admin under the Customers navigation item', async (url) => {
     authState.set({
       status: 'authorized',
+      userId: 'fixture-user',
       profile: { fullName: 'Admin Fixture', role: 'ADMIN' },
     });
     const harness = await RouterTestingHarness.create(url);
@@ -302,7 +321,11 @@ describe('Vowed application routes', () => {
     ['/admin/addons/addon-id', 'Add-ons'],
     ['/admin/settings', 'Settings'],
   ])('opens %s with real data under the Admin item "%s"', async (url, navItem) => {
-    authState.set({ status: 'authorized', profile: { fullName: 'Admin Fixture', role: 'ADMIN' } });
+    authState.set({
+      status: 'authorized',
+      userId: 'fixture-user',
+      profile: { fullName: 'Admin Fixture', role: 'ADMIN' },
+    });
     const harness = await RouterTestingHarness.create(url);
     const view = harness.routeNativeElement;
 
@@ -334,7 +357,11 @@ describe('Vowed application routes', () => {
     ['/couple/wishes', 'ADMIN'],
     ['/couple/package', 'ADMIN'],
   ])('denies cross-role access to %s', async (url, role) => {
-    authState.set({ status: 'authorized', profile: { fullName: 'Account Fixture', role } });
+    authState.set({
+      status: 'authorized',
+      userId: 'fixture-user',
+      profile: { fullName: 'Account Fixture', role },
+    });
     const harness = await RouterTestingHarness.create(url);
     expect(TestBed.inject(Router).url).toBe('/login?access=denied');
     expect(harness.routeNativeElement?.querySelector('[role="alert"]')?.textContent).toContain(
@@ -348,9 +375,97 @@ describe('Vowed application routes', () => {
     expect(TestBed.inject(Router).url).toBe('/login?access=denied');
   });
 
+  describe('while the session cannot be verified or has changed', () => {
+    const admin: ReadyAuthState = {
+      status: 'authorized',
+      userId: 'admin-user',
+      profile: { fullName: 'Admin Fixture', role: 'ADMIN' },
+    };
+    const text = (view: Element | null | undefined) => view?.textContent?.replace(/\s+/g, ' ');
+
+    it('opens no portal page without a verified session, and returns after a retry', async () => {
+      authState.set({ status: 'unavailable' });
+      const harness = await RouterTestingHarness.create('/admin/packages');
+      expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(
+        'Connection problem',
+      );
+      expect(harness.routeNativeElement?.querySelector('.portal')).toBeNull();
+
+      recheck.mockImplementation(async () => {
+        authState.set(admin);
+        return admin;
+      });
+      harness.routeNativeElement?.querySelector('button')?.click();
+      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/admin/packages'));
+      expect(signOut).not.toHaveBeenCalled();
+    });
+
+    it('hides an open portal page during an outage and keeps what was typed', async () => {
+      authState.set(admin);
+      const harness = await RouterTestingHarness.create('/admin/packages/new');
+      await harness.fixture.whenStable();
+      const view = harness.fixture.nativeElement as HTMLElement;
+      const portal = view.querySelector<HTMLElement>('.portal')!;
+      const input = portal.querySelector<HTMLInputElement>('main input')!;
+      input.value = 'Unsaved package';
+
+      authState.set({ status: 'unavailable' });
+      await harness.fixture.whenStable();
+      expect(portal.hidden).toBe(true);
+      expect(text(view)).toContain('Connection problem');
+      expect(TestBed.inject(Router).url).toBe('/admin/packages/new');
+
+      authState.set(admin);
+      await harness.fixture.whenStable();
+      expect(portal.hidden).toBe(false);
+      expect(text(view)).not.toContain('Connection problem');
+      expect(view.querySelector<HTMLInputElement>('main input')?.value).toBe('Unsaved package');
+      expect(signOut).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, PortalRole, string]>([
+      ['a customer', 'COUPLE', '/couple'],
+      ['another Admin', 'ADMIN', '/admin'],
+    ])('explains that %s logged in and never logs that account out', async (_, role, path) => {
+      authState.set(admin);
+      const harness = await RouterTestingHarness.create('/admin/packages');
+      const view = harness.fixture.nativeElement as HTMLElement;
+
+      authState.set({
+        status: 'authorized',
+        userId: 'other-user',
+        profile: { fullName: 'Aina Fixture', role },
+      });
+      await harness.fixture.whenStable();
+
+      expect(view.querySelector<HTMLElement>('.portal')?.hidden).toBe(true);
+      expect(text(view)).toContain('Another account is now logged in');
+      expect(text(view)).toContain('Continue as Aina Fixture');
+      expect(view.querySelector(`app-account-changed a[href="${path}"]`)).toBeTruthy();
+      expect(signOut).not.toHaveBeenCalled();
+    });
+
+    it('asks to log in again when the session ended', async () => {
+      authState.set(admin);
+      const harness = await RouterTestingHarness.create('/admin/packages');
+      authState.set({ status: 'signed-out' });
+      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/login?access=ended'));
+      expect(text(harness.routeNativeElement)).toContain('You are no longer logged in');
+    });
+
+    it('checks the session again when another portal page is opened', async () => {
+      authState.set(admin);
+      const harness = await RouterTestingHarness.create('/admin/packages');
+      expect(recheck).not.toHaveBeenCalled();
+      await harness.navigateByUrl('/admin/addons');
+      expect(recheck).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('returns to login with a status if local logout succeeds before server revocation fails', async () => {
     authState.set({
       status: 'authorized',
+      userId: 'fixture-user',
       profile: { fullName: 'Account Fixture', role: 'ADMIN' },
     });
     signOut.mockImplementation(async () => {

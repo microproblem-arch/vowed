@@ -72,8 +72,8 @@ export class LoginComponent {
     switch (this.query.get('access')) {
       case 'denied':
         return 'Access to that portal was denied. Sign in with an authorized account.';
-      case 'unavailable':
-        return 'Unable to verify your account access. Please try again.';
+      case 'ended':
+        return 'You are no longer logged in. Log in again to continue.';
       default:
         return '';
     }

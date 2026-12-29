@@ -32,6 +32,20 @@ export const CREATE_ACTIVATION_CLIENT = new InjectionToken<() => SupabaseClient>
   },
 );
 
+/**
+ * Creates a client that reads the app's stored session, to renew it as soon as the connection is
+ * back. After a failed renewal the app client repeats that failure for a minute without asking Auth.
+ * The app client takes over the renewed session by itself. Dispose of this client after one use.
+ */
+export const CREATE_RETRY_CLIENT = new InjectionToken<() => SupabaseClient>(
+  'Supabase retry client factory',
+  {
+    providedIn: 'root',
+    factory: () => () =>
+      connectToSupabase({ auth: { autoRefreshToken: false, detectSessionInUrl: false } }),
+  },
+);
+
 function connectToSupabase(options?: SupabaseClientOptions<'public'>): SupabaseClient {
   const { url, publishableKey } = environment.supabase;
   const projectUrl = validateSupabaseConfig(url, publishableKey, environment.production);

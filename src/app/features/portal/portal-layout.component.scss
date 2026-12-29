@@ -6,6 +6,10 @@
   // The page takes the free height, so a short one does not stretch the header.
   grid-template-rows: auto 1fr;
   min-block-size: 100dvh;
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 // Sidebar: logo and account on one row above scrolling navigation on phones, and a full-height

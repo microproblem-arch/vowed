@@ -16,7 +16,19 @@ Guests see the invitation in the event's language (`language` on the event) and 
 
 Follow the [local account provisioning guide](supabase/README.md#auth-and-portal-roles), then sign in at `/login` with a provisioned test account. Admin accounts land at `/admin/bookings` and couple accounts at `/couple/dashboard`.
 
-The shared Supabase client handles session storage and refresh. Angular waits for the SDK's initial session event and checks the matching profile before opening a protected page. The current profile's database role determines the portal. Missing or invalid profiles and cross-role navigation are denied. PostgreSQL grants and Row Level Security enforce access to profile data. **Log out** clears the browser session, requests revocation of its refresh token, and returns to `/login`. Other devices keep their sessions. An issued access token remains valid until it expires. [Supabase logout behavior](https://supabase.com/docs/reference/javascript/auth-signout)
+The shared Supabase client handles session storage and refresh. Angular waits for the SDK's initial session event and checks the matching profile before opening a protected page. The current profile's database role determines the portal. Missing or invalid profiles and cross-role navigation are denied. PostgreSQL grants and Row Level Security enforce access to profile data. **Log out** clears the browser session, ends it on the server, and returns to `/login`. Other devices keep their sessions. [Supabase logout behavior](https://supabase.com/docs/reference/javascript/auth-signout)
+
+The session is checked at the start, when the window becomes visible again, and after each portal navigation:
+
+| Result of the check                                    | What the person sees                                                                                                                                                                                  |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No answer within 15 seconds, or a server error         | **Connection problem** with **Try again**. Nobody is logged out. An open page is hidden and keeps its unsaved input, and no other portal page opens. It also retries when the browser is online again |
+| Another account logged in, in the same browser profile | A notice with the name of that account. One profile holds one login, so use another browser or a private window for a second account                                                                  |
+| Logged out, revoked, deactivated or deleted            | The login page                                                                                                                                                                                        |
+
+Each check sends the token of the session that it verifies. The token in storage can still belong to the previous account for a moment after a login in another tab.
+
+After a failed renewal, the Supabase client repeats that failure for a minute without asking Auth. **Try again** therefore reads the stored session through a short-lived second client, `CREATE_RETRY_CLIENT`. Use it for nothing else.
 
 Run `npm test -- --watch=false` for the offline Auth and routing tests. Use the [local backend Auth test](supabase/README.md#test-auth-and-profile-permissions) for real credentials, sign-up without access, grants, and row isolation.
 

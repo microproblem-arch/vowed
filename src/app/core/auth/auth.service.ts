@@ -1,29 +1,60 @@
-import { DestroyRef, Injectable, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { DestroyRef, Injectable, inject, untracked } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
+  isAuthApiError,
+  isAuthRetryableFetchError,
+  isAuthSessionMissingError,
+  type Session,
+  type SupabaseClient,
+} from '@supabase/supabase-js';
+import {
+  catchError,
   filter,
   firstValueFrom,
+  fromEvent,
+  map,
+  type Observable,
   of,
   shareReplay,
   startWith,
   Subject,
   switchMap,
+  timeout,
   timer,
 } from 'rxjs';
-import { CREATE_ACTIVATION_CLIENT, SUPABASE_CLIENT } from '../supabase/supabase-client';
+import {
+  CREATE_ACTIVATION_CLIENT,
+  CREATE_RETRY_CLIENT,
+  SUPABASE_CLIENT,
+} from '../supabase/supabase-client';
 import type { PortalRole } from './portal-role';
 
+/** 'unavailable' means the session could not be verified. It is still stored, so it may resume. */
 export type ReadyAuthState =
   | { status: 'signed-out' }
   | { status: 'denied' }
   | { status: 'unavailable' }
-  | { status: 'authorized'; profile: { fullName: string; role: PortalRole } };
+  | {
+      status: 'authorized';
+      userId: string;
+      profile: { fullName: string; role: PortalRole };
+    };
 
-type AuthState = ReadyAuthState | { status: 'checking' };
+export type AuthState = ReadyAuthState | { status: 'checking' };
 type SignInResult = ReadyAuthState | { status: 'invalid-credentials' | 'deactivated' };
 export type InvitationResult = 'verified' | 'invalid-link' | 'not-customer' | 'unavailable';
-export type PasswordResult = 'saved' | 'weak-password' | 'too-long' | 'unavailable';
+/** 'saved-other-login' means that another account stays logged in in this browser. */
+export type PasswordResult =
+  'saved' | 'saved-other-login' | 'weak-password' | 'too-long' | 'unavailable';
+
+/** A session to verify, the one that the browser has stored now, or null after a logout. */
+type SessionCheck = Session | 'stored' | null;
+
+// Longer than the retries of the Supabase client, which take about 7 seconds for a profile.
+const CHECK_TIMEOUT_MS = 15_000;
+
+/** Auth's answers for a deactivated and a deleted account. A revoked session has its own error. */
+const ENDED_SESSION_CODES = ['user_banned', 'user_not_found'];
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -31,20 +62,31 @@ export class AuthService {
   private readonly createActivationClient = inject(CREATE_ACTIVATION_CLIENT);
   // The invited customer's session while their password is being set.
   private activation: SupabaseClient | null = null;
-  private readonly userChanges = new Subject<string | null>();
-  private readonly states = this.userChanges.pipe(
-    switchMap((userId) => {
-      if (!userId) {
+  private readonly createRetryClient = inject(CREATE_RETRY_CLIENT);
+  private readonly checks = new Subject<SessionCheck>();
+  private readonly states = this.checks.pipe(
+    startWith('starting' as const),
+    switchMap((check) => {
+      if (check === 'starting') {
+        return this.waitForInitialSession();
+      }
+      if (!check) {
         return of<AuthState>({ status: 'signed-out' });
       }
 
       // Supabase auth callbacks must return before making another call through the SDK.
-      return timer(0).pipe(
-        switchMap(() => this.fetchProfile(userId)),
-        startWith<AuthState>({ status: 'checking' }),
+      const result = timer(0).pipe(
+        switchMap(() =>
+          check === 'stored' ? this.verifyStoredSession() : this.verifySession(check),
+        ),
+        timeout(CHECK_TIMEOUT_MS),
+        // A timeout or an unexpected error must not end the stream that later checks need.
+        catchError(() => of<AuthState>({ status: 'unavailable' })),
       );
+      return this.isRepeatedCheck(check)
+        ? result
+        : result.pipe(startWith<AuthState>({ status: 'checking' }));
     }),
-    startWith<AuthState>({ status: this.client ? 'checking' : 'unavailable' }),
     shareReplay({ bufferSize: 1, refCount: true }),
   );
 
@@ -52,15 +94,31 @@ export class AuthService {
 
   constructor() {
     if (this.client) {
-      const { data } = this.client.auth.onAuthStateChange((_, session) => {
-        this.userChanges.next(session?.user.id ?? null);
+      const { data } = this.client.auth.onAuthStateChange((event, session) => {
+        // Without a connection, an expired login starts as "no session" although it is still stored.
+        this.checks.next(event === 'INITIAL_SESSION' && !session ? 'stored' : session);
       });
       inject(DestroyRef).onDestroy(() => data.subscription.unsubscribe());
+
+      fromEvent(window, 'online')
+        .pipe(
+          filter(() => this.state().status === 'unavailable'),
+          takeUntilDestroyed(),
+        )
+        .subscribe(() => void this.recheck());
     }
   }
 
   whenReady(): Promise<ReadyAuthState> {
     return firstValueFrom(this.states.pipe(filter((state) => state.status !== 'checking')));
+  }
+
+  /** Verifies the stored session again, for example after a connection problem. */
+  recheck(): Promise<ReadyAuthState> {
+    if (this.client) {
+      this.checks.next('stored');
+    }
+    return this.whenReady();
   }
 
   async signIn(email: string, password: string): Promise<SignInResult> {
@@ -104,11 +162,11 @@ export class AuthService {
         const linkRejected = !!error.status && error.status < 500 && error.status !== 429;
         return linkRejected ? 'invalid-link' : 'unavailable';
       }
-      if (!data.user) {
+      if (!data.session) {
         return 'unavailable';
       }
 
-      const state = await this.fetchProfile(data.user.id, activation);
+      const state = await this.fetchProfile(data.session);
       if (state.status === 'authorized' && state.profile.role === 'COUPLE') {
         this.activation = activation;
         return 'verified';
@@ -120,8 +178,8 @@ export class AuthService {
   }
 
   /**
-   * Sets the invited customer's password, then signs the app in as that customer. Call only after
-   * verifyInvitation returns 'verified'.
+   * Sets the invited customer's password, then signs the app in as that customer, unless another
+   * account is logged in. Call only after verifyInvitation returns 'verified'.
    */
   async setPassword(password: string): Promise<PasswordResult> {
     if (!this.client || !this.activation) {
@@ -139,18 +197,13 @@ export class AuthService {
       if (error) {
         return 'unavailable';
       }
-
-      const { data } = await this.activation.auth.getSession();
-      this.activation = null;
-      if (data.session) {
-        // If this fails, the password is still saved and the portal guard sends the customer to
-        // log in with it.
-        await this.client.auth.setSession(data.session);
-      }
-      return 'saved';
     } catch {
       return 'unavailable';
     }
+
+    const activation = this.activation;
+    this.activation = null;
+    return (await this.adoptSession(activation)) ? 'saved' : 'saved-other-login';
   }
 
   async signOut(): Promise<boolean> {
@@ -159,6 +212,14 @@ export class AuthService {
     }
 
     try {
+      const state = this.state();
+      const { data } = await this.client.auth.getSession();
+      if (state.status === 'authorized' && data.session && data.session.user.id !== state.userId) {
+        // Another account logged in meanwhile. This page may not end that account's session.
+        void this.recheck();
+        return false;
+      }
+
       const { error } = await this.client.auth.signOut({ scope: 'local' });
       return error === null;
     } catch {
@@ -174,28 +235,144 @@ export class AuthService {
     }
   }
 
-  private async fetchProfile(
-    userId: string,
-    client: SupabaseClient | null = this.client,
-  ): Promise<ReadyAuthState> {
-    if (!client) {
+  private waitForInitialSession(): Observable<AuthState> {
+    return this.client
+      ? timer(CHECK_TIMEOUT_MS).pipe(
+          map((): AuthState => ({ status: 'unavailable' })),
+          startWith<AuthState>({ status: 'checking' }),
+        )
+      : of<AuthState>({ status: 'unavailable' });
+  }
+
+  /** The account on screen stays authorized while it is checked again. */
+  private isRepeatedCheck(check: Session | 'stored'): boolean {
+    const state = untracked(this.state);
+    return state.status === 'authorized' && (check === 'stored' || check.user.id === state.userId);
+  }
+
+  private async verifyStoredSession(): Promise<ReadyAuthState> {
+    if (!this.client) {
       return { status: 'unavailable' };
     }
 
     try {
-      const { data, error } = await client
+      let { data, error } = await this.client.auth.getSession();
+      if (isAuthRetryableFetchError(error)) {
+        ({ data, error } = await this.renewStoredSession());
+      }
+      if (data.session) {
+        return await this.verifySession(data.session);
+      }
+      return { status: isAuthRetryableFetchError(error) ? 'unavailable' : 'signed-out' };
+    } catch {
+      return { status: 'unavailable' };
+    }
+  }
+
+  private async renewStoredSession() {
+    const client = this.createRetryClient();
+    try {
+      return await client.auth.getSession();
+    } finally {
+      void client.auth.dispose();
+    }
+  }
+
+  private async verifySession(session: Session): Promise<ReadyAuthState> {
+    const state = await this.fetchProfile(session);
+    if (state.status !== 'no-profile') {
+      return state;
+    }
+
+    // The database shows no profile to an ended session and to an account without a profile.
+    switch (await this.askWhetherSessionEnded(session)) {
+      case 'ended':
+        return this.removeEndedSession(session);
+      case 'active':
+        return { status: 'denied' };
+      default:
+        return { status: 'unavailable' };
+    }
+  }
+
+  private async askWhetherSessionEnded(
+    session: Session,
+  ): Promise<'ended' | 'active' | 'unavailable'> {
+    try {
+      // The app client would remove whichever session is stored by the time the answer arrives.
+      const { error } = await this.createActivationClient().auth.getUser(session.access_token);
+      if (!error) {
+        return 'active';
+      }
+      const ended =
+        isAuthSessionMissingError(error) ||
+        (isAuthApiError(error) && ENDED_SESSION_CODES.includes(error.code ?? ''));
+      return ended ? 'ended' : 'unavailable';
+    } catch {
+      return 'unavailable';
+    }
+  }
+
+  private async removeEndedSession(ended: Session): Promise<ReadyAuthState> {
+    const { data } = (await this.client?.auth.getSession()) ?? { data: { session: null } };
+    if (data.session && data.session.access_token !== ended.access_token) {
+      // A new login replaced the ended session, so that one is verified instead.
+      return this.verifyStoredSession();
+    }
+    await this.client?.auth.signOut({ scope: 'local' });
+    return { status: 'signed-out' };
+  }
+
+  /**
+   * Signs the app in with the session of a memory-only client. Returns false, and ends that
+   * session, when another account is logged in in this browser.
+   */
+  private async adoptSession(source: SupabaseClient): Promise<boolean> {
+    try {
+      const { data } = await source.auth.getSession();
+      const { data: current } = (await this.client?.auth.getSession()) ?? { data: null };
+      if (current?.session && current.session.user.id !== data.session?.user.id) {
+        await source.auth.signOut({ scope: 'local' });
+        return false;
+      }
+      if (data.session) {
+        await this.client?.auth.setSession(data.session);
+      }
+    } catch {
+      // The password is saved. The portal guard asks the customer to log in with it.
+    }
+    return true;
+  }
+
+  private async fetchProfile(session: Session): Promise<ReadyAuthState | { status: 'no-profile' }> {
+    if (!this.client) {
+      return { status: 'unavailable' };
+    }
+
+    try {
+      const { data, error } = await this.client
         .from('mst_profile')
         .select('full_name, role')
-        .eq('user_id', userId)
+        .eq('user_id', session.user.id)
+        // Another tab announces its login before this tab can read the new session from storage, so
+        // the stored token may still belong to the previous account.
+        .setHeader('Authorization', `Bearer ${session.access_token}`)
         .maybeSingle<{ full_name: string; role: string }>();
 
       if (error) {
         return { status: 'unavailable' };
       }
-      if (data?.role !== 'ADMIN' && data?.role !== 'COUPLE') {
+      if (!data) {
+        return { status: 'no-profile' };
+      }
+      if (data.role !== 'ADMIN' && data.role !== 'COUPLE') {
         return { status: 'denied' };
       }
-      return { status: 'authorized', profile: { fullName: data.full_name, role: data.role } };
+      return {
+        status: 'authorized',
+        userId: session.user.id,
+        profile: { fullName: data.full_name, role: data.role },
+      };
     } catch {
       return { status: 'unavailable' };
     }

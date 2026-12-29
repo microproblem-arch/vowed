@@ -28,7 +28,7 @@ Read the relevant sources before implementing a ticket. If a ticket's requiremen
 
 ## Backend integration
 
-- Obtain the Supabase client with `inject(SUPABASE_CLIENT)`. Do not create another client.
+- Obtain the Supabase client with `inject(SUPABASE_CLIENT)`. Do not create another client. The factories in [supabase-client.ts](src/app/core/supabase/supabase-client.ts) are the only exceptions.
 - Call the documented contracts in supabase/README.md. Change a contract only when the ticket requires it, and update that README in the same change.
 - Authorization and business rules belong in PostgreSQL (grants, RLS, RPCs) and Edge Functions. Angular may mirror validation for usability but is never the enforcement point.
 

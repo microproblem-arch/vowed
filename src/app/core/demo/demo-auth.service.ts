@@ -29,7 +29,11 @@ export class DemoAuthService implements AuthApi, DemoAccess {
   readonly state = computed<ReadyAuthState>(() => {
     const role = this.role();
     return role
-      ? { status: 'authorized', profile: { fullName: DEMO_ACCOUNT_NAMES[role], role } }
+      ? {
+          status: 'authorized',
+          userId: `demo-${role}`,
+          profile: { fullName: DEMO_ACCOUNT_NAMES[role], role },
+        }
       : { status: 'signed-out' };
   });
 
@@ -40,6 +44,10 @@ export class DemoAuthService implements AuthApi, DemoAccess {
 
   whenReady(): Promise<ReadyAuthState> {
     return Promise.resolve(this.state());
+  }
+
+  recheck(): Promise<ReadyAuthState> {
+    return this.whenReady();
   }
 
   // Password sign-in and invitations need the real backend, which the demo does not have.

@@ -26,20 +26,55 @@
           <p role="status">Checking your invitation…</p>
         }
         @case ('signed-in') {
-          <h1 id="activate-title">Activate your account</h1>
+          <h1 id="activate-title">You are already logged in</h1>
           <p>
-            Someone is already logged in to Vowed in this browser. Log out to activate this
-            invitation.
+            @if (currentAccount(); as account) {
+              {{ account.name }} is already logged in to Vowed in this browser.
+            } @else {
+              An account is already logged in to Vowed in this browser.
+            }
+            If you have already activated this invitation, you do not need the link again.
           </p>
+          @if (currentAccount(); as account) {
+            <a
+              class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block"
+              [routerLink]="account.portal"
+              replaceUrl
+            >
+              Go to my portal
+            </a>
+          }
           <button
-            class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block"
+            class="vw-btn vw-btn--line vw-btn--lg vw-btn--block"
             type="button"
-            [disabled]="signingOut()"
-            (click)="signOutAndContinue()"
+            (click)="view.set('form')"
           >
-            {{ signingOut() ? 'Logging out…' : 'Log out and continue' }}
+            Use this invitation
           </button>
-          <p class="auth-status" role="alert">{{ error() }}</p>
+        }
+        @case ('activated') {
+          <h1 id="activate-title">Your account is active</h1>
+          <p>
+            Your password is saved.
+            @if (currentAccount(); as account) {
+              {{ account.name }} is still logged in in this browser.
+            } @else {
+              Another account is still logged in in this browser.
+            }
+            A browser keeps one Vowed login at a time.
+          </p>
+          <a class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block" routerLink="/login" replaceUrl>
+            Log in to the new account
+          </a>
+          @if (currentAccount(); as account) {
+            <a
+              class="vw-btn vw-btn--line vw-btn--lg vw-btn--block"
+              [routerLink]="account.portal"
+              replaceUrl
+            >
+              Stay logged in as {{ account.name }}
+            </a>
+          }
         }
         @case ('invalid-link') {
           <h1 id="activate-title">This link cannot be used</h1>
@@ -62,7 +97,7 @@
           <button
             class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block"
             type="button"
-            (click)="checkExistingSession()"
+            (click)="retry()"
           >
             Try again
           </button>
