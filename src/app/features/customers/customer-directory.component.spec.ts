@@ -214,7 +214,7 @@ describe('CustomerDirectoryComponent', () => {
     await fillAndSubmit(harness, view, { name: 'Nur & Adam', email: 'aina@example.test' });
 
     expect(view.querySelector('[role="alert"]')?.textContent).toContain(
-      'ask them to finish registering on the website',
+      'ask them to log in with a code on the website',
     );
     expect(view.querySelector<HTMLInputElement>('#customer-email')?.value).toBe(
       'aina@example.test',

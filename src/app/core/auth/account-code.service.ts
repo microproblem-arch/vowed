@@ -1,14 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import {
-  isAuthApiError,
   isAuthRetryableFetchError,
-  isAuthSessionMissingError,
   type AuthError,
   type SupabaseClient,
 } from '@supabase/supabase-js';
 import { environment } from '../../../environments/environment';
 import { CREATE_MEMORY_CLIENT, SUPABASE_CLIENT } from '../supabase/supabase-client';
-import { AuthService, endSession } from './auth.service';
+import { AuthService, endSession, isSessionRefused } from './auth.service';
 
 export type CodePurpose = 'login' | 'register' | 'recover';
 export type RegistrationStatus = 'open' | 'closed' | 'unavailable';
@@ -355,10 +353,7 @@ export class AccountCodeService {
       account.mayBeSaved = true;
       return 'unavailable';
     }
-    const sessionRefused =
-      isAuthSessionMissingError(error) ||
-      (isAuthApiError(error) && error.status >= 400 && error.status < 500 && error.status !== 429);
-    if (sessionRefused) {
+    if (isSessionRefused(error)) {
       this.reset();
       return 'start-again';
     }
@@ -374,7 +369,8 @@ export class AccountCodeService {
     this.account = null;
     const adopted = await this.auth.adoptSession(account.client, replaceableUserId);
     if (flow !== this.flow) {
-      if (adopted !== 'adopted') {
+      // Otherwise the app has stored this session, or has ended it already.
+      if (adopted === 'other-login' || adopted === 'failed') {
         endSession(account.client);
       }
       return 'superseded';

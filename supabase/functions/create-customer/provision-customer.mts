@@ -43,7 +43,7 @@ export async function provisionCustomer(
         return failure(
           409,
           'EMAIL_EXISTS',
-          'An account already uses this email address. If the customer is not in the list, ask them to finish registering on the website.',
+          'An account already uses this email address. If the customer is not in the list, ask them to log in with a code on the website.',
         );
       }
       if (error.code === 'validation_failed' || error.code === 'email_address_invalid') {

@@ -10,7 +10,7 @@
 
 **Spec:** [Customer onboarding design](../specs/2026-12-27-customer-onboarding-design.md), sections 3, 8, 11 and 12.
 
-**Status: approved on 27 December 2026, with the [decisions](#decisions) at the end.** Task 1 is released to staging and [accepted](../../../ACCEPTANCE_CHECKLIST.md#ended-sessions-and-admin-access) on 30 December 2026. Tasks 2 to 6 are built locally only. Tasks 2 to 5 are accepted as verified locally.
+**Status: approved on 27 December 2026, with the [decisions](#decisions) at the end.** Task 1 is released to staging and [accepted](../../../ACCEPTANCE_CHECKLIST.md#ended-sessions-and-admin-access) on 30 December 2026. Tasks 2 to 7 are built locally only. Tasks 2 to 5 are accepted as verified locally.
 
 ## Security findings
 
@@ -225,7 +225,7 @@ reset(): void; // on leaving the page: forgets the email and code, and ends an u
 Rules:
 
 - `registrationStatus` reads `/auth/v1/settings`. It is `open` only when `disable_signup` and `mailer_autoconfirm` are both false.
-- `requestCode('login')` calls `signInWithOtp` with `shouldCreateUser: false`. It continues like `register` after the code. An answer of Auth that shows whether the address has an account becomes `sent`. Every address can ask once a minute, and otherwise gets `wait`.
+- `requestCode('login')` calls `resetPasswordForEmail`, since Task 6. A login code would cancel the link of an invited customer. It continues like `register` after the code. An answer of Auth that shows whether the address has an account becomes `sent`. Every address can ask once a minute, and otherwise gets `wait`.
 - `requestCode('register')` first checks that registration is open, because a closed one answers differently for known addresses. It calls `signInWithOtp` with `shouldCreateUser: true`. `requestCode('recover')` calls `resetPasswordForEmail`. It remembers the purpose and email only after Auth accepted the request. `checkCode` without them returns `unavailable`.
 - The session stays in the existing in-memory client until `finish` succeeds.
 - Registration with a profile that has `activated_at`: a couple is signed in without a new password, and an Admin gets `use-login` and the session is ended. Otherwise the password is asked, and the name only when there is no profile.
@@ -261,7 +261,7 @@ Added with the approval of Task 5:
 
 - **Late answers never change the account.** `AccountCodeService` drops the answer of a request whose page was left or that was replaced by a newer one (`superseded`), and ends its session. `AuthService.signIn` now gets its session in memory first, and saves it only if the login is still wanted. `cancelLogin` is called when a login, code or activation page is left.
 - **Another login is replaced only after the person agreed to replace exactly that account.** If another account logs in halfway, the page asks again, and then continues without a new code.
-- **An invited customer can recover while registration is closed.** Auth then refuses a login code without sending an email, so `requestCode('login')` sends a recovery code instead. The page for an unusable invitation link offers "Email me a code".
+- **An invited customer can recover while registration is closed.** Auth then refuses a login code without sending an email, so `requestCode('login')` always sends a recovery code. The page for an unusable invitation link offers "Email me a code".
 - **Log out** has a label, is at the end of the opened menu on phones, and asks for confirmation.
 
 - [x] **Step 1: Write component specs** for each step, the closed state, a wrong code, a resend, an existing session, an Admin, and the retry after a failed profile.
@@ -286,10 +286,20 @@ The secret key goes only into the Supabase dashboard, never into Cloudflare Page
 
 ### Task 7: Attack scenarios, review and documents
 
-- [ ] **Step 1: Complete `registration.integration.test.mjs`** with every scenario in "What was tested" of the design, against real local Auth: another person registers first with their own password; registers after the code request; 30 pairs at the same moment; the owner stops after the code; two codes; a used, wrong and expired code; an invited customer registers, and the old invitation is then refused; a deactivated customer; known and unknown emails give the same answer.
-- [ ] **Step 2: Run everything:** all database suites, the frontend tests, the type check, and the development, staging, production and demo builds.
-- [ ] **Step 3: Run `/security-review`,** then one independent review of the whole branch. Fix critical and important findings test first.
-- [ ] **Step 4: Update** `supabase/README.md`, `DATABASE_DESIGN.md`, `DEPLOYMENT_READINESS.md`, `PROJECT_CONTEXT.md`, `README.md`, and add A1 to A10 to `ACCEPTANCE_CHECKLIST.md`. Commit.
+- [x] **Step 1: Complete `registration.integration.test.mjs`** with every scenario in "What was tested" of the design, against real local Auth: another person registers first with their own password; registers after the code request; 30 pairs at the same moment; the owner stops after the code; two codes; a used, wrong and expired code; an invited customer registers, and the old invitation is then refused; a deactivated customer; known and unknown emails give the same answer.
+- [x] **Step 2: Run everything:** all database suites, the frontend tests, the type check, and the development, staging, production and demo builds.
+- [x] **Step 3: Run `/security-review`,** then one independent review of the whole branch. Fix critical and important findings test first.
+- [x] **Step 4: Update** `supabase/README.md`, `DATABASE_DESIGN.md`, `DEPLOYMENT_READINESS.md`, `PROJECT_CONTEXT.md`, `README.md`, and add A1 to A10 to `ACCEPTANCE_CHECKLIST.md`. Commit.
+
+**Result of the reviews on 30 December 2026.** One security review and one independent review of the whole branch. Nothing critical. Fixed, with tests:
+
+- A link with login tokens in it logged the visitor in to the sender's account. This was already possible before this plan, but needed an invited account.
+- An account could be moved to another person's address if that person clicked Auth's standard email.
+- Activation repeated "could not be saved" after a lost answer, although the password was saved.
+- Leaving the page in the last moment of a login ended the session that the app had just stored.
+- The Admin message about a taken email pointed to a registration page that can be closed, a resend claimed too much, and the keyboard focus was lost after a wrong code.
+
+**Left open, minor:** on the activation page, the focus does not move to the new heading when the page changes.
 
 ## Manual acceptance on staging
 

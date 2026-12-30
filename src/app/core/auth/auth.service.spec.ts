@@ -518,12 +518,27 @@ describe('AuthService', () => {
       [{ code: 'weak_password' }, 'weak-password'],
       [{ code: 'validation_failed' }, 'too-long'],
       [{ code: 'unexpected_failure' }, 'unavailable'],
+      [new AuthApiError('Session ended', 403, 'session_not_found'), 'invalid-link'],
+      [new AuthSessionMissingError(), 'invalid-link'],
     ] as const)('keeps the app signed out when the password is refused', async (error, result) => {
       const auth = await verifiedCustomer();
       updateUser.mockResolvedValue({ error });
 
       await expect(auth.setPassword('new-password')).resolves.toBe(result);
       expect(setSession).not.toHaveBeenCalled();
+    });
+
+    it('continues when an earlier try was saved but its answer was lost', async () => {
+      const auth = await verifiedCustomer();
+      getActivationSession.mockResolvedValue({ data: { session: inviteeSession } });
+      updateUser.mockResolvedValueOnce({ error: new AuthRetryableFetchError('Offline', 0) });
+      await expect(auth.setPassword('new-password')).resolves.toBe('unavailable');
+
+      updateUser.mockResolvedValueOnce({
+        error: new AuthApiError('Same password', 422, 'same_password'),
+      });
+      await expect(auth.setPassword('new-password')).resolves.toBe('saved');
+      expect(setSession).toHaveBeenCalledWith(inviteeSession);
     });
 
     it('sets the password on the invited account even if another tab signs in', async () => {

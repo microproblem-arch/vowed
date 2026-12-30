@@ -36,7 +36,7 @@ export const ACCOUNT_CODE_TEXT = {
   invalidCode: 'Enter the 8 digits from the email.',
   missingName: 'Enter your name.',
   invalidName: 'Use a name of at most 120 characters.',
-  newCodeSent: 'We sent a new code. Earlier codes no longer work.',
+  newCodeSent: 'We asked for a new code. Use the one in the newest email.',
   waitForCode: (seconds: number) =>
     seconds > 0
       ? `We just sent a code to this address. You can ask for another in ${seconds} seconds.`

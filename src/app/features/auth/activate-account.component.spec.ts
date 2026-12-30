@@ -217,6 +217,15 @@ describe('ActivateAccountComponent', () => {
     expect(TestBed.inject(Router).url).toBe('/couple');
   });
 
+  it('offers a code when the invitation was replaced before the password was saved', async () => {
+    verifyInvitation.mockResolvedValue('verified');
+    setPassword.mockResolvedValue('invalid-link');
+    const { harness, view } = await open();
+    await submit(harness, view, 'correct horse 1');
+    expect(view.querySelector('h1')?.textContent).toContain('This link cannot be used');
+    expect(view.querySelector('a[href="/login/code"]')).toBeTruthy();
+  });
+
   it('reports a password Auth rejects as weak', async () => {
     verifyInvitation.mockResolvedValue('verified');
     setPassword.mockResolvedValue('weak-password');

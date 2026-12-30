@@ -236,6 +236,36 @@ The table shows the version before the fix. The database checks from the ended s
 | L5  | Deactivate a customer who is logged in elsewhere, and open another page there        | The login page                                                                             | Pass  |         |
 | L6  | On a phone, open **Menu** and tap **Log out**, then **Stay logged in**, then log out | **Log out** is at the end of the menu, and asks first                                      | Pass  |         |
 
+## Registration and codes
+
+For the project owner, on staging. **Not started:** the [release](DEPLOYMENT_READINESS.md#registration-and-codes-release-planned) waits for approval. The column **Local** shows what was tested on the developer's computer in Edge, at phone and computer size. Use email addresses that you own.
+
+**First round, with sign-up off.** Do [L1 to L6](#defect-logged-out) too.
+
+| #   | Do this                                                                 | Expected                                                                                          | Local | Staging |
+| --- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----- | ------- |
+| A6  | Reset a customer's password while they are logged in on a second device | The second device loses access at the next page                                                   | Pass  |         |
+| A7  | Reset the Admin password                                                | It asks to log in, and then the Admin portal works                                                | Pass  |         |
+| A8  | Invite a new customer and activate the account from the email           | It works as before, without a security check                                                      | Pass  |         |
+| A9  | Join an event as a guest, and send a photo and a wish                   | No account and no security check                                                                  | Pass  |         |
+| A10 | Open **/register** while sign-up is off                                 | It says that registration is not open yet, and offers WhatsApp. Login, codes and reset still work | Pass  |         |
+| A11 | Log in as a customer with **Email me a code**                           | The code arrives, and the Couple portal opens                                                     | Pass  |         |
+| A12 | Log in as Admin with **Email me a code**                                | No Admin portal. It asks for the password                                                         | Pass  |         |
+| A13 | Invite a customer, ignore the link, and use **Email me a code** instead | The customer chooses a password, and the account is active                                        | Pass  |         |
+| A14 | Log in with a wrong password, then with the right one                   | The second try works. A box to tick may appear                                                    | Pass  |         |
+
+**Second round, with sign-up on.** It needs separate approval. Switch sign-up off again afterwards.
+
+| #   | Do this                                                                               | Expected                                              | Local | Staging |
+| --- | ------------------------------------------------------------------------------------- | ----------------------------------------------------- | ----- | ------- |
+| A1  | Register with a new email on a phone, switching to the mail app for the code          | The booking form opens, and a booking can be sent     | Pass  |         |
+| A2  | As Admin, open that customer, then approve the booking and record an invented payment | "Registered on the website", and the event is created | Pass  |         |
+| A3  | Enter a wrong code, then ask for a new one and use the old one                        | Both are refused. The newest works                    | Pass  |         |
+| A4  | Close the page after the code, then register again with the same email                | It can be finished                                    | Pass  |         |
+| A5  | Register with the email of an existing customer                                       | The same account, with the same bookings              | Pass  |         |
+
+Switching between apps on a real phone (A1) cannot be tested on a computer. Real phones and Safari were not tested.
+
 ## After the test
 
 - [ ] Deactivate the test package and add-ons, so that nobody books them.

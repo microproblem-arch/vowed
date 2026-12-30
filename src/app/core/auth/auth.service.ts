@@ -4,6 +4,7 @@ import {
   isAuthApiError,
   isAuthRetryableFetchError,
   isAuthSessionMissingError,
+  type AuthError,
   type Session,
   type SupabaseClient,
 } from '@supabase/supabase-js';
@@ -55,7 +56,7 @@ type SignInResult =
 export type InvitationResult = 'verified' | 'invalid-link' | 'not-customer' | 'unavailable';
 /** 'saved-other-login' means that another account stays logged in in this browser. */
 export type PasswordResult =
-  'saved' | 'saved-other-login' | 'weak-password' | 'too-long' | 'unavailable';
+  'saved' | 'saved-other-login' | 'weak-password' | 'too-long' | 'invalid-link' | 'unavailable';
 
 /** 'other-login' means that the person did not agree to replace the account that is logged in. */
 export type AdoptResult = 'adopted' | 'other-login' | 'superseded' | 'failed';
@@ -246,7 +247,12 @@ export class AuthService {
       if (error?.code === 'validation_failed') {
         return 'too-long';
       }
-      if (error) {
+      if (error && isSessionRefused(error) && error.code !== 'same_password') {
+        // The invitation was sent again or the account changed, so its session has ended.
+        return 'invalid-link';
+      }
+      // An earlier try may have been saved although its answer was lost. Auth then says 'same_password'.
+      if (error && error.code !== 'same_password') {
         return 'unavailable';
       }
     } catch {
@@ -476,6 +482,15 @@ export class AuthService {
 }
 
 /** Ends a session that only a memory-only client holds. A failure is harmless: nothing keeps it. */
+/** Whether Auth refused the session itself, so that repeating the request cannot help. */
+export function isSessionRefused(error: AuthError): boolean {
+  const status = error.status ?? 0;
+  return (
+    isAuthSessionMissingError(error) ||
+    (isAuthApiError(error) && status >= 400 && status < 500 && status !== 429)
+  );
+}
+
 export function endSession(source: SupabaseClient): void {
   source.auth.signOut({ scope: 'local' }).catch(() => undefined);
 }

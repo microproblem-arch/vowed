@@ -52,7 +52,7 @@ export const CUSTOMER_ERROR_MESSAGES: Record<CustomerErrorKind, string> = {
   forbidden: 'This account does not have administrator access.',
   'not-found': 'This customer could not be found. Check the link or return to the customer list.',
   'email-exists':
-    'An account already uses this email address. If the customer is not in the list, ask them to finish registering on the website.',
+    'An account already uses this email address. If the customer is not in the list, ask them to log in with a code on the website.',
   'creation-failed': 'The customer account could not be created and nothing was saved. Try again.',
   'review-required':
     'Account creation could not be confirmed. An operator must review this request before anyone submits this customer again.',

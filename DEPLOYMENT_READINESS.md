@@ -89,6 +89,58 @@ The session checks called the database rules with the details of the real sessio
 
 **If something goes wrong,** stop and report it. [An emergency script](supabase/rollback/20261227_end_sessions_at_once.sql) exists and was tested locally. It brings the weaknesses back, so it is only run with the project owner's approval.
 
+## Registration and codes release (planned)
+
+**Not released, and not approved yet.** It contains Tasks 2 to 7 of the [registration plan](docs/superpowers/plans/2026-12-27-customer-accounts.md) and the fix for [lost logins](ACCEPTANCE_CHECKLIST.md#defect-logged-out). It goes to `vowed-staging` only. **Sign-up stays off.** Production, `dev`, `main` and the tag `stage-1-core-accepted` do not change.
+
+| Part           | Change                                                                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Database       | One migration, `20261230100000`. It adds a column and two functions, and booking then needs a verified email                               |
+| Edge Functions | `create-customer`: a clearer message when an email is taken                                                                                |
+| Website        | Login with a code, password reset, registration (shows that it is closed), the security check and the fix for lost logins                  |
+| Auth settings  | Four email templates, code length, confirmed emails, recent login for a new password, and the security check. Set by hand in the dashboard |
+
+### Needed from the project owner first
+
+1. Approval of this release.
+2. A Turnstile widget in your Cloudflare account, mode **Managed**, for the hostname `vowed-staging.pages.dev` only. Give the developer the **site key**, which is public. Paste the **secret key** yourself into the Supabase dashboard at step 7. Never send it, and never put it into Cloudflare Pages or the repository.
+
+### Steps
+
+The order matters. Each step is checked before the next one. **Stop and report at the first failure.**
+
+1. **Check the start:** project `ncrykbpjsjkurmjbkcuk`, exactly one pending migration, sign-up off, and the website of commit `3c1f6f4`. Read all Auth settings and write down the current values.
+2. **Back up** structure and data outside the repository, restore it into a temporary local database, and rehearse the migration there.
+3. **Count accounts that would be affected,** and list them for the project owner before going on: accounts with a password but an unverified email, who could no longer log in after step 5, and customers with an unverified email, who could no longer send a booking after step 4.
+4. **Database and function:** apply the migration, then deploy `create-customer`. The website that is live now keeps working with both.
+5. **Auth settings without the security check:** the templates for sign-up, magic link and password reset, all with [`code.html`](supabase/templates/code.html) and the subject `Your Vowed code`; the template for changing the email address with [`email-change.html`](supabase/templates/email-change.html) and the subject `Your email address at Vowed`; codes of 8 digits, valid for 1 hour; confirm email on; secure password change on; one email a minute. The website that is live now uses none of these emails. Without the templates, the new website would send a link instead of a code.
+6. **Website:** set the site key in [`environment.staging.ts`](src/environments/environment.staging.ts), build with `npm run build:staging`, and deploy. Log in once as Admin and once as a customer. Auth ignores the token while the check is off.
+7. **Switch the security check on** in the dashboard: Authentication, Attack Protection, provider Turnstile, with the secret key. Test at once with direct calls: **no token and a made-up token must both be refused.** If the made-up token is accepted, a test key was entered. Then log in as Admin.
+8. **Read the rate limits** in the dashboard and compare them with [the expected ones](supabase/README.md#security-check-and-rate-limits). Gmail also limits how many emails it sends.
+9. **Compare** tables, permissions and policies with those from before. Then the project owner does [the first round](ACCEPTANCE_CHECKLIST.md#registration-and-codes).
+
+### If something goes wrong
+
+| Problem                              | What to do                                                                                                                       |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Nobody can log in after step 7       | Switch the security check off in the dashboard. It works again at once                                                           |
+| The new website has a serious defect | **First switch the security check off,** because the previous website sends no token. Then restore the previous Pages deployment |
+| Someone cannot log in after step 5   | Check whether their email is verified. An Admin can resend the invitation. Report it before changing the setting                 |
+| The migration fails                  | It is applied completely or not at all. Report it                                                                                |
+| The migration has a defect later     | Correct it with a new migration. The added column and functions do not disturb the previous website                              |
+
+The checks of sessions and Admin access from the earlier release stay in place in every case.
+
+### Sign-up on staging, after separate approval
+
+Sign-up is a second decision, after the first round is accepted:
+
+1. Check that the email for changing an address has no link or code, and read the public Auth settings. Emails must have to be confirmed (`mailer_autoconfirm` is `false`), otherwise **do not switch sign-up on**.
+2. Switch sign-up on, and at once repeat the [planted password scenarios](supabase/README.md#registration) through direct calls, including simultaneous ones and a change of email address, with temporary email addresses. The local tests read codes from the local inbox, so a version for staging must still be written. **If a planted password works once, switch sign-up off and report it.**
+3. The project owner does [the second round](ACCEPTANCE_CHECKLIST.md#registration-and-codes). Then switch sign-up off again.
+
+**Before the public can register in production:** the approved email provider with a verified Dua Dara subdomain, a privacy notice approved by the client, the security check with its own production keys, and the authenticator app for Admins.
+
 ## Packages and service options release
 
 **Released to `vowed-staging` on 27 December 2026** from commit `6c3cf2e`, both the database and the website. **Accepted by the project owner on the same day.** P5 to P9 were checked by automated tests only, not by hand on staging. Four migrations, `20261227130000` to `20261227160000`, and the website. No function or Auth change.

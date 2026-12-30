@@ -230,7 +230,7 @@ test('a registered account gets one customer profile', async (t) => {
     });
     const body = await response.json();
     assert.deepEqual([response.status, body.code], [409, 'EMAIL_EXISTS']);
-    assert.match(body.message, /finish registering on the website/);
+    assert.match(body.message, /log in with a code on the website/);
     assert.deepEqual(await profilesOf(person.id), []);
     assert.equal((await complete(person.client)).error, null);
   });
@@ -475,6 +475,39 @@ test('Auth proves the email with a code', async (t) => {
     assert.equal(error?.code, 'reauthentication_needed');
     assert.equal(await passwordError(email, password), undefined);
   });
+
+  await t.test('an account cannot be moved to the email address of someone else', async () => {
+    const attacker = await existingUser('mover');
+    const target = emailFor('moved-to');
+    const client = newClient();
+    assert.equal((await client.auth.signInWithPassword(attacker)).error, null);
+    assert.equal((await client.auth.updateUser({ email: target })).error, null);
+    // Vowed has no email change. Its emails give nobody anything to confirm one with.
+    for (const address of [attacker.email, target]) {
+      const { html, code } = await readEmail(address);
+      assert.equal(code, undefined);
+      assert.doesNotMatch(html, /<a\s|\/verify|token|\d{8}/i);
+      assert.ok(!html.includes(attacker.email) && !html.includes(target));
+    }
+    assert.equal(await passwordError(target, attacker.password), 'invalid_credentials');
+  });
+
+  await t.test(
+    'a password planted after the request never works with the newest code',
+    async () => {
+      const email = emailFor('newest');
+      const planted = newPassword();
+      assert.equal((await askToRegister(email)).error, null);
+      const { id } = await readEmail(email);
+      await passEmailLimit(email);
+      assert.equal((await signUp(email, planted)).error, null);
+      // The owner uses the email that the attacker caused, without asking again.
+      const { code } = await readEmail(email, [id]);
+      const { error } = await newClient().auth.verifyOtp({ email, token: code, type: 'email' });
+      assert.equal(error, null);
+      assert.equal(await passwordError(email, planted), 'invalid_credentials');
+    },
+  );
 
   await t.test('a password planted between the request and the code never works', async () => {
     const email = emailFor('between');

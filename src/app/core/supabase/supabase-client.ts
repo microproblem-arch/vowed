@@ -26,7 +26,6 @@ export const CREATE_MEMORY_CLIENT = new InjectionToken<() => SupabaseClient>(
           storageKey: 'vowed-activation',
           persistSession: false,
           autoRefreshToken: false,
-          detectSessionInUrl: false,
         },
       }),
   },
@@ -41,15 +40,17 @@ export const CREATE_RETRY_CLIENT = new InjectionToken<() => SupabaseClient>(
   'Supabase retry client factory',
   {
     providedIn: 'root',
-    factory: () => () =>
-      connectToSupabase({ auth: { autoRefreshToken: false, detectSessionInUrl: false } }),
+    factory: () => () => connectToSupabase({ auth: { autoRefreshToken: false } }),
   },
 );
 
 function connectToSupabase(options?: SupabaseClientOptions<'public'>): SupabaseClient {
   const { url, publishableKey } = environment.supabase;
   const projectUrl = validateSupabaseConfig(url, publishableKey, environment.production);
-  return createClient(projectUrl.href, publishableKey, options);
+  // By default, the library logs in with tokens from the address. Anyone could then send a link that logs
+  // the visitor in to the sender's account. Vowed reads codes and invitations itself.
+  const auth = { detectSessionInUrl: false, ...options?.auth };
+  return createClient(projectUrl.href, publishableKey, { ...options, auth });
 }
 
 export function validateSupabaseConfig(

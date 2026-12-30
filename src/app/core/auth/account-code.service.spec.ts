@@ -373,17 +373,23 @@ describe('AccountCodeService', () => {
       expect(adoptSession).not.toHaveBeenCalled();
     });
 
-    it('do not end a session that the app is taking over', async () => {
+    // 'superseded' is what AuthService answers when the page was left while it stored the session.
+    it.each([
+      ['adopted', false],
+      ['superseded', false],
+      ['other-login', true],
+      ['failed', true],
+    ])('end a session only if the app did not take it over (%s)', async (adopted, ended) => {
       const { codes } = await verified('recover', profile('COUPLE'));
       const answer = later<string>();
       adoptSession.mockReturnValue(answer.promise);
       const result = codes.finish(password);
       await vi.waitFor(() => expect(adoptSession).toHaveBeenCalled());
       codes.reset();
-      answer.answer('adopted');
+      answer.answer(adopted);
 
       await expect(result).resolves.toBe('superseded');
-      expect(memory.signOut).not.toHaveBeenCalled();
+      expect(memory.signOut).toHaveBeenCalledTimes(ended ? 1 : 0);
     });
   });
 

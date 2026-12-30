@@ -326,6 +326,8 @@ export class AccountCodeComponent {
     if (this.submitting()) {
       return;
     }
+    // The browser drops the focus from a field that is disabled during the request.
+    const focused = this.host.nativeElement.querySelector<HTMLElement>(':focus');
     this.submitting.set(true);
     this.error.set('');
     this.notice.set('');
@@ -333,6 +335,10 @@ export class AccountCodeComponent {
       await request();
     } finally {
       this.submitting.set(false);
+      // A next step has its own heading in focus, and these fields are gone then.
+      if (!this.destroyRef.destroyed) {
+        afterNextRender(() => focused?.focus(), { injector: this.injector });
+      }
     }
   }
 

@@ -241,7 +241,7 @@ describe('AccountCodeComponent', () => {
     expect(codes.requestCode).toHaveBeenCalledTimes(2);
     expect(codes.requestCode).toHaveBeenLastCalledWith('login', email, 'token-2');
     expect(page.view.querySelector('.auth-notice')?.textContent).toContain(
-      'Earlier codes no longer',
+      'Use the one in the newest email',
     );
   });
 

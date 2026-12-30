@@ -1,4 +1,32 @@
-import { validateSupabaseConfig } from './supabase-client';
+import { TestBed } from '@angular/core/testing';
+import { onTestFinished, vi } from 'vitest';
+import { environment } from '../../../environments/environment';
+import { SUPABASE_CLIENT, validateSupabaseConfig } from './supabase-client';
+
+describe('SUPABASE_CLIENT', () => {
+  it('never logs in with tokens from the address, which anyone could send as a link', async () => {
+    const configured = environment.supabase;
+    environment.supabase = {
+      url: 'http://127.0.0.1:54321',
+      publishableKey: 'sb_publishable_test-fixture',
+    };
+    const request = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Not expected'));
+    onTestFinished(() => {
+      environment.supabase = configured;
+      request.mockRestore();
+      history.replaceState(null, '', location.pathname);
+    });
+    history.replaceState(
+      null,
+      '',
+      '#access_token=a.b.c&refresh_token=d&expires_in=3600&token_type=bearer',
+    );
+
+    const { data } = await TestBed.inject(SUPABASE_CLIENT).auth.getSession();
+    expect(data.session).toBeNull();
+    expect(request).not.toHaveBeenCalled();
+  });
+});
 
 describe('validateSupabaseConfig', () => {
   const localUrl = 'http://127.0.0.1:54321';

@@ -111,6 +111,9 @@ export class ActivateAccountComponent {
           this.form.reset();
           this.view.set('activated');
           break;
+        case 'invalid-link':
+          this.view.set('invalid-link');
+          break;
         case 'weak-password':
           this.error.set(WEAK_PASSWORD_MESSAGE);
           break;

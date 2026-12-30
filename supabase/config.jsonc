@@ -307,6 +307,11 @@
         "recovery": {
           "subject": "Your Vowed code",
           "content_path": "./supabase/templates/code.html"
+        },
+        // Vowed has no email change. Without a link or code, nobody can be tricked into confirming one.
+        "email_change": {
+          "subject": "Your email address at Vowed",
+          "content_path": "./supabase/templates/email-change.html"
         }
       },
 
