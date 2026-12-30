@@ -357,7 +357,7 @@ test('Auth proves the email with a code', async (t) => {
   // The app logs in with a recovery code, because asking for one leaves the invitation link working. A login
   // code, which someone can still request directly, replaces the link. Both codes activate the account.
   for (const [kind, type, linkSurvivesRequest] of [
-    ['login', 'email', false],
+    ['registration', 'email', false],
     ['recovery', 'recovery', true],
   ]) {
     await t.test(`an invited customer can activate with a ${kind} code`, async () => {
@@ -366,12 +366,8 @@ test('Auth proves the email with a code', async (t) => {
       const customer = { user_id: invited.user.id, full_name: 'Invited', role: 'COUPLE' };
       assert.equal((await trusted.from('mst_profile').insert(customer)).error, null);
       await passEmailLimit(email);
-      const askToLogIn = { email, options: { shouldCreateUser: false } };
-      const { error: refused } =
-        kind === 'login'
-          ? await newClient().auth.signInWithOtp(askToLogIn)
-          : await askToRecover(email);
-      assert.equal(refused, null);
+      const ask = kind === 'registration' ? askToRegister : askToRecover;
+      assert.equal((await ask(email)).error, null);
 
       const [{ link_works: linkWorks }] = await queryLocalDatabase(
         `select confirmation_token = '${invited.properties.hashed_token}' as link_works
@@ -383,11 +379,16 @@ test('Auth proves the email with a code', async (t) => {
       const client = newClient();
       assert.equal((await client.auth.verifyOtp({ email, token: code, type })).error, null);
       assert.equal((await client.auth.updateUser({ password: newPassword() })).error, null);
+      // The registration page does this too. The customer keeps the profile that the Admin created.
+      assert.equal(
+        (await client.rpc('complete_registration', { new_full_name: 'Replaced' })).error,
+        null,
+      );
       const { data: profile } = await client
         .from('mst_profile')
-        .select('invitation_status')
+        .select('full_name, invitation_status')
         .single();
-      assert.equal(profile.invitation_status, 'ACTIVATED');
+      assert.deepEqual(profile, { full_name: 'Invited', invitation_status: 'ACTIVATED' });
 
       const link = { token_hash: invited.properties.hashed_token, type: 'invite' };
       assert.equal((await newClient().auth.verifyOtp(link)).error?.code, 'otp_expired');
@@ -488,8 +489,68 @@ test('Auth proves the email with a code', async (t) => {
     assert.equal(await passwordError(email, planted), 'invalid_credentials');
   });
 
+  await t.test('a password planted on an invited address never works', async () => {
+    const email = emailFor('invited-planted');
+    const planted = newPassword();
+    const { data: invited } = await trusted.auth.admin.generateLink({ type: 'invite', email });
+    await passEmailLimit(email);
+    assert.equal((await signUp(email, planted)).error, null);
+    assert.equal(await passwordError(email, planted), 'invalid_credentials');
+
+    // The sign-up replaced the invitation link, so the customer uses a code.
+    const link = { token_hash: invited.properties.hashed_token, type: 'invite' };
+    assert.equal((await newClient().auth.verifyOtp(link)).error?.code, 'otp_expired');
+    const { id } = await readEmail(email);
+    await passEmailLimit(email);
+    assert.equal((await askToRecover(email)).error, null);
+    const { code } = await readEmail(email, [id]);
+    const { data } = await newClient().auth.verifyOtp({ email, token: code, type: 'recovery' });
+    assert.equal(data.user.id, invited.user.id);
+    assert.equal(await passwordError(email, planted), 'invalid_credentials');
+  });
+
+  await t.test('an owner who stops after the code can continue, and nobody else can', async () => {
+    const email = emailFor('stopped');
+    const planted = newPassword();
+    await signUp(email, planted);
+    const stopped = await ownerRegisters(email);
+    await signUp(email, planted);
+    assert.equal(await passwordError(email, planted), 'invalid_credentials');
+
+    await passEmailLimit(email);
+    const later = await ownerRegisters(email);
+    const own = newPassword();
+    assert.equal((await later.auth.updateUser({ password: own })).error, null);
+    assert.equal(await passwordError(email, own), undefined);
+    assert.equal(await passwordError(email, planted), 'invalid_credentials');
+    // Saving the password ends the session that was left open.
+    const refused = await stopped.rpc('complete_registration', { new_full_name: 'Stopped' });
+    assert.equal(refused.error?.code, '42501');
+  });
+
+  await t.test(
+    'a deactivated customer gets in neither with a password nor with a code',
+    async () => {
+      const { id, email, password } = await existingUser('deactivated');
+      const customer = { user_id: id, full_name: 'Deactivated', role: 'COUPLE' };
+      assert.equal((await trusted.from('mst_profile').insert(customer)).error, null);
+      // The code was sent just before the Admin deactivated the account.
+      assert.equal((await askToRecover(email)).error, null);
+      const { code } = await readEmail(email);
+      const ban = await trusted.auth.admin.updateUserById(id, { ban_duration: '1h' });
+      assert.equal(ban.error, null);
+      assert.equal(await passwordError(email, password), 'user_banned');
+      const { data, error } = await newClient().auth.verifyOtp({
+        email,
+        token: code,
+        type: 'recovery',
+      });
+      assert.deepEqual([error?.code, data.session], ['user_banned', null]);
+    },
+  );
+
   await t.test('a planted password never works when both register at the same moment', async () => {
-    const attempts = Array.from({ length: 8 }, async (_, attempt) => {
+    const attempts = Array.from({ length: 30 }, async (_, attempt) => {
       const email = emailFor(`race-${attempt}`);
       const planted = newPassword();
       const plant = () => signUp(email, planted);
