@@ -156,7 +156,8 @@ describe('AuthService', () => {
       .mockResolvedValueOnce({ error: { code: 'invalid_credentials' } })
       // Auth says this only for the right password, so the page must not repeat it.
       .mockResolvedValueOnce({ error: { code: 'email_not_confirmed' } })
-      .mockResolvedValueOnce({ error: { code: 'user_banned' } });
+      .mockResolvedValueOnce({ error: { code: 'user_banned' } })
+      .mockResolvedValueOnce({ error: { code: 'captcha_failed' } });
     getActivationSession.mockResolvedValue({ data: { session } });
     setSession.mockImplementation(async (saved: Session) => {
       emit('SIGNED_IN', saved);
@@ -177,6 +178,14 @@ describe('AuthService', () => {
     }
     await expect(auth.signIn('couple@example.test', 'fixture')).resolves.toEqual({
       status: 'deactivated',
+    });
+    await expect(auth.signIn('couple@example.test', 'fixture', 'human')).resolves.toEqual({
+      status: 'check-failed',
+    });
+    expect(signIn).toHaveBeenLastCalledWith({
+      email: 'couple@example.test',
+      password: 'fixture',
+      options: { captchaToken: 'human' },
     });
   });
 

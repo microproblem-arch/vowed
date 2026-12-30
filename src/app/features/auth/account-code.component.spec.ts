@@ -5,6 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { onTestFinished, vi } from 'vitest';
 import { AccountCodeService } from '../../core/auth/account-code.service';
 import { AuthService, type AuthState } from '../../core/auth/auth.service';
+import { LOAD_TURNSTILE, TURNSTILE_SITE_KEY } from '../../shared/ui/turnstile';
 import { SettingsService } from '../settings/settings.service';
 import { AccountCodeComponent } from './account-code.component';
 
@@ -23,6 +24,7 @@ describe('AccountCodeComponent', () => {
     reset: vi.fn(),
   };
   const cancelLogin = vi.fn();
+  const showCheck = vi.fn();
   const recheck = vi.fn();
   const other: AuthState = {
     status: 'authorized',
@@ -32,6 +34,11 @@ describe('AccountCodeComponent', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    let checks = 0;
+    showCheck.mockImplementation((_, options) => {
+      queueMicrotask(() => options.callback(`token-${++checks}`));
+      return 'widget';
+    });
     authState.set({ status: 'signed-out' });
     codes.registrationStatus.mockResolvedValue('open');
     codes.requestCode.mockResolvedValue('sent');
@@ -45,6 +52,8 @@ describe('AccountCodeComponent', () => {
     });
     TestBed.configureTestingModule({
       providers: [
+        { provide: TURNSTILE_SITE_KEY, useValue: 'site-key' },
+        { provide: LOAD_TURNSTILE, useValue: async () => ({ render: showCheck, remove: vi.fn() }) },
         provideRouter([
           page('login/code', 'login'),
           page('register', 'register'),
@@ -106,7 +115,7 @@ describe('AccountCodeComponent', () => {
   it('registers with a code, a name and a password, then opens the first booking', async () => {
     codes.checkCode.mockResolvedValue({ status: 'choose-password', needsName: true });
     const page = await openCodeStep('/register');
-    expect(codes.requestCode).toHaveBeenCalledWith('register', email);
+    expect(codes.requestCode).toHaveBeenCalledWith('register', email, 'token-1');
     expect(page.input('account-code')?.autocomplete).toBe('one-time-code');
     await page.submit({ 'account-code': '1234 5678' });
     expect(codes.checkCode).toHaveBeenCalledWith('1234 5678', null);
@@ -122,13 +131,13 @@ describe('AccountCodeComponent', () => {
   it('logs in an active customer without a password', async () => {
     codes.checkCode.mockResolvedValue({ status: 'signed-in' });
     await openPasswordStep('/login/code');
-    expect(codes.requestCode).toHaveBeenCalledWith('login', email);
+    expect(codes.requestCode).toHaveBeenCalledWith('login', email, 'token-1');
     expect(url()).toBe('/couple');
   });
 
   it('resets a password and opens the portal', async () => {
     const page = await openPasswordStep('/reset-password');
-    expect(codes.requestCode).toHaveBeenCalledWith('recover', email);
+    expect(codes.requestCode).toHaveBeenCalledWith('recover', email, 'token-1');
     expect(page.input('account-name')).toBeNull();
     await page.submit(newPassword);
     expect(codes.finish).toHaveBeenCalledWith(password, '', null);
@@ -230,9 +239,33 @@ describe('AccountCodeComponent', () => {
     page.button('Send a new code')!.click();
     await page.settle();
     expect(codes.requestCode).toHaveBeenCalledTimes(2);
+    expect(codes.requestCode).toHaveBeenLastCalledWith('login', email, 'token-2');
     expect(page.view.querySelector('.auth-notice')?.textContent).toContain(
       'Earlier codes no longer',
     );
+  });
+
+  it('sends no code without a passed security check, and none is needed for the code itself', async () => {
+    showCheck.mockImplementationOnce((_, options) => {
+      queueMicrotask(() => options['error-callback']());
+      return 'widget';
+    });
+    const page = await openCodeStep('/reset-password');
+    expect(codes.requestCode).not.toHaveBeenCalled();
+    expect(page.error()).toContain('check did not pass');
+
+    await page.submit({ 'account-email': email });
+    await page.submit({ 'account-code': '12345678' });
+    await page.submit(newPassword);
+    expect(url()).toBe('/couple');
+    expect(showCheck).toHaveBeenCalledTimes(2);
+  });
+
+  it('explains a security check that Auth refused', async () => {
+    codes.requestCode.mockResolvedValue('check-failed');
+    const page = await openCodeStep('/login/code');
+    expect(page.error()).toContain('check did not pass');
+    expect(page.input('account-email')?.value).toBe(email);
   });
 
   it('sends each step only once, also after a double tap', async () => {

@@ -354,8 +354,8 @@ test('Auth proves the email with a code', async (t) => {
     assert.equal(await check(third.code), 'otp_expired');
   });
 
-  // While registration is closed, Auth sends an invited customer no login code, so the app asks for a
-  // recovery code then. Unlike a login code, asking for one leaves the link working.
+  // The app logs in with a recovery code, because asking for one leaves the invitation link working. A login
+  // code, which someone can still request directly, replaces the link. Both codes activate the account.
   for (const [kind, type, linkSurvivesRequest] of [
     ['login', 'email', false],
     ['recovery', 'recovery', true],

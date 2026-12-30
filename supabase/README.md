@@ -182,7 +182,7 @@ Local invitations are delivered to Mailpit at `http://127.0.0.1:54324`. [Supabas
 
 ### Registration
 
-**Public sign-up is on in the local stack only, for development. It stays off on staging and in production,** and there is no registration page yet. Never run `supabase config push`, because it would switch sign-up on in the hosted project. The remaining work is in the [plan](../docs/superpowers/plans/2026-12-27-customer-accounts.md).
+**Public sign-up is on in the local stack only, for development. It stays off on staging and in production,** and the registration page shows that it is closed. Never run `supabase config push`, because it would switch sign-up on in the hosted project. The remaining work is in the [plan](../docs/superpowers/plans/2026-12-27-customer-accounts.md).
 
 `POST /rest/v1/rpc/complete_registration` with `{"new_full_name":"Aisyah Rahman"}` gives the signed-in account a customer profile. It returns `204`. It checks in this order:
 
@@ -216,13 +216,41 @@ Customers can log in with their password or a code. Admins need their password, 
 - The email has a code and no link, so an email scanner cannot use it up, and the person stays on the page that asked. The subject and preview do not show the code.
 - A wrong, used, replaced or expired code gives the same answer, `otp_expired`.
 - **What Auth still reveals.** The first request gives the same answer for every address. A **second recovery request within a minute** gives `over_email_send_rate_limit` only when the account exists, and `signUp` with a password gives `user_already_exists`. The page must show one message for all of these. Someone who calls Auth directly can still tell the difference. The security check for robots makes that harder, but does not remove it.
-- **While registration is open, a login code for an invited customer replaces the invitation link,** which then answers `otp_expired`. Anyone who knows the address can cause this. Asking for a recovery code leaves the link working until that code is used. While registration is closed, Auth sends an invited customer no login code (`signup_disabled`), so the app sends a recovery code instead. Either code activates the account, and an Admin can send a new invitation.
+- **While registration is open, a login code for an invited customer replaces the invitation link,** which then answers `otp_expired`. Anyone who knows the address can cause this. Asking for a recovery code leaves the link working until that code is used. While registration is closed, Auth sends an invited customer no login code at all (`signup_disabled`). So the app always logs in with a recovery code, and never cancels a link itself. Either code activates the account, and an Admin can send a new invitation.
 - **In the app,** [`AccountCodeService`](../src/app/core/auth/account-code.service.ts) handles login, registration and recovery. The session of a code stays in memory until the password and name are saved, so a login in another tab cannot redirect them. An interrupted step can be repeated. The service hides the revealing answers above, but only for people who use the page.
 - An email change and a repeated login still use Auth's standard emails, because the app has neither.
 - No code or password was found in the logs of the local Auth, gateway, database, API and functions after these tests.
 
 ```bash
 node --test supabase/tests/registration.integration.test.mjs
+```
+
+#### Security check and rate limits
+
+Auth refuses these requests with `400`, `captcha_failed`, unless they carry a token from [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) in `gotrue_meta_security.captcha_token`: login with a password (`/token`), `/signup`, `/otp`, `/recover` and `/resend`. No account or email results from a refused request.
+
+- **Not covered by the check:** checking a code (`/verify`), activating an invitation, renewing a session, saving a password, the Admin API with the secret key, and everything that guests do. Guest pages do not load Cloudflare's script.
+- **A token works once, for five minutes.** The app gets a new one directly before each request, also for every retry and resend.
+- **The local stack uses Cloudflare's public test keys.** The local test secret accepts **any** text as a token, so it must never be used in a hosted project. Staging must be tested with a made-up token, which has to be refused.
+- The site key is public and is set as `turnstileSiteKey` in the environment file. **The secret key belongs only in the Supabase dashboard.** With an empty site key, the app shows no check, and logging in fails if Auth requires one. So publish the website first, and switch the check on in Auth afterwards.
+- An API client such as Insomnia needs a token too. Locally, send `XXXX.DUMMY.TOKEN.XXXX`.
+
+Auth counts requests for each internet address, and then answers `429`. These are Supabase's defaults, which the app does not change:
+
+| Requests                                                           | Limit                                         |
+| ------------------------------------------------------------------ | --------------------------------------------- |
+| Codes, sign-ups and recovery together, also without a passed check | 30 in 5 minutes for each address              |
+| Checking a code                                                    | 30 in 5 minutes for each address              |
+| Login with a password and renewing a session                       | 150 in 5 minutes for each address, 30 at once |
+| Emails to one person                                               | One a minute                                  |
+| All emails of the project                                          | Set in the dashboard with the email provider  |
+
+- Checking a code has no security check, so the limit protects it: 360 guesses an hour from one address, against 100 million codes that work for an hour. Someone with many addresses gets more guesses, but the chance stays small.
+- People behind one shared connection, such as at a wedding venue, share a limit. Guests are not affected, because they do not use Auth.
+- The local stack does not know the address of a request, so these limits do not work there. They were confirmed on 30 December 2026 with a temporary copy of local Auth that did: the 31st request was refused, and another address still worked. Password logins were refused after 30 at once. Hosted limits are still to be read from the dashboard.
+
+```bash
+node --test supabase/tests/security-check.integration.test.mjs
 ```
 
 ### Deactivation and deletion

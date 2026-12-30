@@ -124,3 +124,8 @@ button:disabled {
     text-align: start;
   }
 }
+
+// The row takes no space while the check is invisible.
+app-human-check:not(:has(p)) {
+  position: absolute;
+}

@@ -11,6 +11,7 @@ import {
   linkedSignal,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -24,6 +25,7 @@ import {
 import { PORTAL_PATH_BY_ROLE } from '../../core/auth/portal-role';
 import { whatsappUrl } from '../../core/phone';
 import { injectWhatsappNumber } from '../settings/whatsapp-number';
+import { HUMAN_CHECK_MESSAGE, HumanCheckComponent } from '../../shared/ui/human-check.component';
 import { ACCOUNT_CODE_TEXT } from './account-code-text';
 import { AuthLayoutComponent } from './auth-layout.component';
 import { NewPasswordFieldsComponent } from './new-password-fields.component';
@@ -46,6 +48,7 @@ const FIRST_BOOKING = [...COUPLE_PORTAL, 'bookings', 'new'];
 @Component({
   imports: [
     AuthLayoutComponent,
+    HumanCheckComponent,
     NewPasswordFieldsComponent,
     NgTemplateOutlet,
     ReactiveFormsModule,
@@ -73,6 +76,7 @@ export class AccountCodeComponent {
   protected readonly nameControl = textControl(Validators.pattern(/\S/), Validators.required);
   protected readonly passwordForm = newPasswordForm();
 
+  private readonly humanCheck = viewChild(HumanCheckComponent);
   protected readonly submitting = signal(false);
   protected readonly error = signal('');
   protected readonly notice = signal('');
@@ -172,7 +176,14 @@ export class AccountCodeComponent {
     return this.submit(async () => {
       const email = this.emailControl.value;
       const isResend = this.step() === 'code';
-      const result = await this.codes.requestCode(this.purpose, email);
+      const check = await this.humanCheck()?.check();
+      if (check?.status !== 'passed') {
+        if (check && check.status !== 'left') {
+          this.error.set(HUMAN_CHECK_MESSAGE[check.status]);
+        }
+        return;
+      }
+      const result = await this.codes.requestCode(this.purpose, email, check.token);
       switch (result) {
         case 'sent':
           this.codeControl.reset();
@@ -185,6 +196,9 @@ export class AccountCodeComponent {
           break;
         case 'closed':
           this.step.set('closed');
+          break;
+        case 'check-failed':
+          this.error.set(HUMAN_CHECK_MESSAGE.failed);
           break;
         case 'unavailable':
           this.error.set(this.text.unavailable);

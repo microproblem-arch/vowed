@@ -7,4 +7,7 @@ export const environment = {
     url: 'https://ncrykbpjsjkurmjbkcuk.supabase.co',
     publishableKey: 'sb_publishable_BWtYuiBm64DxWEjQoGS-Tw_2a5j2SQ5',
   },
+  // The public Turnstile site key of staging. Empty shows no security check, so publish it before
+  // the check is switched on in Supabase. The secret key belongs only in the Supabase dashboard.
+  turnstileSiteKey: '',
 };

@@ -15,8 +15,10 @@ export type RegistrationStatus = 'open' | 'closed' | 'unavailable';
 /**
  * 'sent' is also the answer for an address without an account, which gets no email. 'superseded', here
  * and below, means that the page was left or another code was requested. Ignore such an answer.
+ * 'check-failed' means that Auth did not accept the security check.
  */
-export type CodeRequest = 'sent' | 'wait' | 'closed' | 'unavailable' | 'superseded';
+export type CodeRequest =
+  'sent' | 'wait' | 'closed' | 'check-failed' | 'unavailable' | 'superseded';
 export type CodeCheck =
   | { status: 'choose-password'; needsName: boolean }
   | {
@@ -97,7 +99,7 @@ export class AccountCodeService {
   async requestCode(
     purpose: CodePurpose,
     emailInput: string,
-    humanToken?: string,
+    captchaToken?: string,
   ): Promise<CodeRequest> {
     const email = normalizeEmail(emailInput);
     // Auth limits only addresses that have an account, so waiting here for every address keeps the
@@ -108,7 +110,7 @@ export class AccountCodeService {
 
     const flow = ++this.flow;
     this.requestTimes.set(email, Date.now());
-    const sent = await this.sendCode(purpose, email, humanToken);
+    const sent = await this.sendCode(purpose, email, captchaToken);
     if (typeof sent === 'string') {
       this.requestTimes.delete(email);
     }
@@ -297,21 +299,18 @@ export class AccountCodeService {
         if (status !== 'open') {
           return status;
         }
+        const { error } = await this.createMemoryClient().auth.signInWithOtp({
+          email,
+          options: { shouldCreateUser: true, captchaToken },
+        });
+        return refusedRequest(purpose, error) ?? { purpose, email, type: 'email' };
       }
 
-      const { auth } = this.createMemoryClient();
-      if (purpose !== 'recover') {
-        const { error } = await auth.signInWithOtp({
-          email,
-          options: { shouldCreateUser: purpose === 'register', captchaToken },
-        });
-        // While registration is closed, Auth sends an invited customer no login code. A recovery code
-        // proves the address just as well, and lets the customer activate the account.
-        if (purpose === 'register' || error?.code !== 'signup_disabled') {
-          return refusedRequest(purpose, error) ?? { purpose, email, type: 'email' };
-        }
-      }
-      const { error } = await auth.resetPasswordForEmail(email, { captchaToken });
+      // A login also uses a recovery code. A login code would cancel the link of an invited customer,
+      // and Auth sends them none while registration is closed.
+      const { error } = await this.createMemoryClient().auth.resetPasswordForEmail(email, {
+        captchaToken,
+      });
       return refusedRequest(purpose, error) ?? { purpose, email, type: 'recovery' };
     } catch {
       return 'unavailable';
@@ -391,18 +390,16 @@ export class AccountCodeService {
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
-/**
- * Auth's answers to a login or recovery request that show whether the address has an account. It
- * refuses repeated emails only for a known one.
- */
-const REVEALING_CODES = ['otp_disabled', 'over_email_send_rate_limit'];
-
 function refusedRequest(
   purpose: CodePurpose,
   error: AuthError | null,
-): 'closed' | 'wait' | 'unavailable' | null {
-  if (!error || (purpose !== 'register' && REVEALING_CODES.includes(error.code ?? ''))) {
+): Exclude<CodeRequest, 'sent' | 'superseded'> | null {
+  // Auth refuses repeated emails only for an address with an account, so that answer is not shown.
+  if (!error || (purpose !== 'register' && error.code === 'over_email_send_rate_limit')) {
     return null;
+  }
+  if (error.code === 'captcha_failed') {
+    return 'check-failed';
   }
   if (error.code === 'signup_disabled') {
     return 'closed';

@@ -246,12 +246,14 @@
       "web3": 30
     },
 
-    // Configure one of the supported captcha providers: `hcaptcha`, `turnstile`.
-    // "captcha": {
-    //   "enabled": true,
-    //   "provider": "hcaptcha",
-    //   "secret": ""
-    // },
+    // Auth refuses logins, sign-ups and requests for a code without a passed security check. This is
+    // Cloudflare's public test secret, which accepts any token, so it protects nothing outside this computer.
+    // The real secret belongs only in the Supabase dashboard. https://developers.cloudflare.com/turnstile/troubleshooting/testing/
+    "captcha": {
+      "enabled": true,
+      "provider": "turnstile",
+      "secret": "1x0000000000000000000000000000000AA"
+    },
 
     "email": {
       // Allow/disallow the email provider. When false, users can't sign up or sign in with email.

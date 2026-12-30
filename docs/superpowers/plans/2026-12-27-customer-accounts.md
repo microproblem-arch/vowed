@@ -10,7 +10,7 @@
 
 **Spec:** [Customer onboarding design](../specs/2026-12-27-customer-onboarding-design.md), sections 3, 8, 11 and 12.
 
-**Status: approved on 27 December 2026, with the [decisions](#decisions) at the end.** Task 1 is released to staging and [accepted](../../../ACCEPTANCE_CHECKLIST.md#ended-sessions-and-admin-access) on 30 December 2026. Tasks 2 to 5 are built locally only. Tasks 2 to 4 are accepted as verified locally. Task 5 waits for approval, so do not start Task 6 before that.
+**Status: approved on 27 December 2026, with the [decisions](#decisions) at the end.** Task 1 is released to staging and [accepted](../../../ACCEPTANCE_CHECKLIST.md#ended-sessions-and-admin-access) on 30 December 2026. Tasks 2 to 6 are built locally only. Tasks 2 to 5 are accepted as verified locally.
 
 ## Security findings
 
@@ -275,12 +275,12 @@ Added with the approval of Task 5:
 
 **Interfaces:** `environment.turnstileSiteKey: string`. Empty means that nothing is shown or loaded. `signIn(email, password, humanToken?)`.
 
-- [ ] **Step 1: Write failing specs:** nothing loads without a key; the token is passed on; a used token is replaced after every failed attempt; a blocked script shows "The security check could not load. Reload the page, or contact us on WhatsApp."
-- [ ] **Step 2: Implement** with the official script and explicit rendering, only on the pages for login, codes, registration and recovery. Use Cloudflare's published test keys locally, and check a pass and a refusal against local Auth.
-- [ ] **Step 3: Confirm** that inviting, activating, refreshing a session and guest pages work while the check is on in Auth.
-- [ ] **Step 4: Commit** `feat(auth): ask for a security check at login and registration`.
+- [x] **Step 1: Write failing specs:** nothing loads without a key; the token is passed on; a used token is replaced after every failed attempt; a blocked script shows "The security check could not load. Reload the page, or contact us on WhatsApp."
+- [x] **Step 2: Implement** with the official script and explicit rendering, only on the pages for login, codes, registration and recovery. Use Cloudflare's published test keys locally, and check a pass and a refusal against local Auth.
+- [x] **Step 3: Confirm** that inviting, activating, refreshing a session and guest pages work while the check is on in Auth.
+- [x] **Step 4: Commit** `feat(auth): ask for a security check at login and registration`.
 
-**Also in this task: abuse of invitations.** While registration is open, anyone who knows an invited address can cancel its invitation link by asking for a login code. While it is closed, they cannot: Auth refuses the login code, and asking for a recovery code leaves the link working until that code is used. The customer can always activate with a code. Check that the security check and the rate limits also cover these requests.
+**Also in this task: abuse of invitations.** While registration is open, anyone who knows an invited address can cancel its invitation link by asking for a login code. While it is closed, they cannot: Auth refuses the login code, and asking for a recovery code leaves the link working until that code is used. The customer can always activate with a code. Both the security check and the rate limits [cover these requests](../../../supabase/README.md#security-check-and-rate-limits), which makes them harder but not impossible.
 
 The secret key goes only into the Supabase dashboard, never into Cloudflare Pages or the repository. **Deploy the website before switching the check on in Auth,** otherwise nobody can log in.
 

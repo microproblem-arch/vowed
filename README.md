@@ -76,6 +76,8 @@ Angular CLI replaces [`environment.ts`](src/environments/environment.ts) with [`
 
 `npm run build` uses the base configuration. `npm run build:staging` builds for the hosted staging project with the values in [`environment.staging.ts`](src/environments/environment.staging.ts). See [staging deployment](DEPLOYMENT_READINESS.md). For another hosted environment, add a named Angular build configuration with its own file replacement. Set `production: true` in that file and supply an HTTPS project URL on a non-loopback host and a publishable key. Each target gets its settings at build time, so changing a target's URL or key requires rebuilding. The base configuration deliberately has empty values. A feature that requests the client in an unconfigured build receives a configuration error.
 
+`turnstileSiteKey` is the public key of the [security check](supabase/README.md#security-check-and-rate-limits) for logging in and registering. Development uses Cloudflare's test key, so it needs an internet connection. `npm run build:staging` refuses a test key.
+
 Feature services can obtain the shared SDK client with `inject(SUPABASE_CLIENT)` from [`src/app/core/supabase/supabase-client.ts`](src/app/core/supabase/supabase-client.ts). Angular creates the client on first injection. For real events, the guest pages load the invitation, join guests and send wishes through the [guest API](supabase/README.md#guests-and-wishes). Photos go through the [guest photo API](supabase/README.md#guest-photos). Everything on the sample events stays in the browser.
 
 ### Connectivity, tests, and builds

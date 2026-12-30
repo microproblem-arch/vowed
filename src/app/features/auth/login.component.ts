@@ -1,14 +1,15 @@
-import { Component, DestroyRef, inject, resource, signal } from '@angular/core';
+import { Component, DestroyRef, inject, resource, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AccountCodeService } from '../../core/auth/account-code.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { PORTAL_PATH_BY_ROLE, type PortalRole } from '../../core/auth/portal-role';
 import { DEMO_ACCESS } from '../../core/demo/demo-access';
+import { HUMAN_CHECK_MESSAGE, HumanCheckComponent } from '../../shared/ui/human-check.component';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { AuthLayoutComponent } from './auth-layout.component';
 
 @Component({
-  imports: [AuthLayoutComponent, IconComponent, RouterLink],
+  imports: [AuthLayoutComponent, HumanCheckComponent, IconComponent, RouterLink],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
 })
@@ -31,6 +32,9 @@ export class LoginComponent {
   protected readonly showPassword = signal(false);
   protected readonly error = signal(this.initialMessage());
 
+  /** Missing only in the demo. */
+  private readonly humanCheck = viewChild(HumanCheckComponent);
+
   constructor() {
     this.destroyRef.onDestroy(() => this.auth.cancelLogin());
   }
@@ -52,9 +56,23 @@ export class LoginComponent {
 
     this.submitting.set(true);
     this.error.set('');
+    // A failed security check says nothing about the password, so only "Log in" is needed again.
+    let keepPassword = false;
 
     try {
-      const result = await this.auth.signIn(emailInput.value.trim(), passwordInput.value);
+      const check = await this.humanCheck()?.check();
+      if (check?.status !== 'passed') {
+        keepPassword = true;
+        if (check && check.status !== 'left') {
+          this.error.set(HUMAN_CHECK_MESSAGE[check.status]);
+        }
+        return;
+      }
+      const result = await this.auth.signIn(
+        emailInput.value.trim(),
+        passwordInput.value,
+        check.token,
+      );
       if (this.destroyRef.destroyed) {
         return;
       }
@@ -66,6 +84,10 @@ export class LoginComponent {
           break;
         case 'invalid-credentials':
           this.error.set('Check your email and password and try again.');
+          break;
+        case 'check-failed':
+          keepPassword = true;
+          this.error.set(HUMAN_CHECK_MESSAGE.failed);
           break;
         case 'deactivated':
           this.error.set('This account is deactivated. Contact Vowed for help.');
@@ -82,7 +104,9 @@ export class LoginComponent {
           this.error.set('Unable to sign in. Please try again.');
       }
     } finally {
-      passwordInput.value = '';
+      if (!keepPassword) {
+        passwordInput.value = '';
+      }
       this.submitting.set(false);
     }
   }

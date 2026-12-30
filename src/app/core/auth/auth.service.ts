@@ -45,9 +45,13 @@ export type ReadyAuthState =
     };
 
 export type AuthState = ReadyAuthState | { status: 'checking' };
-/** 'superseded' means that the page was left or another login was started. */
+/**
+ * 'check-failed' means that Auth did not accept the security check. 'superseded' means that the page
+ * was left or another login was started.
+ */
 type SignInResult =
-  ReadyAuthState | { status: 'invalid-credentials' | 'deactivated' | 'superseded' };
+  | ReadyAuthState
+  | { status: 'invalid-credentials' | 'deactivated' | 'check-failed' | 'superseded' };
 export type InvitationResult = 'verified' | 'invalid-link' | 'not-customer' | 'unavailable';
 /** 'saved-other-login' means that another account stays logged in in this browser. */
 export type PasswordResult =
@@ -133,7 +137,7 @@ export class AuthService {
     return this.whenReady();
   }
 
-  async signIn(email: string, password: string): Promise<SignInResult> {
+  async signIn(email: string, password: string, captchaToken?: string): Promise<SignInResult> {
     if (!this.client) {
       return { status: 'unavailable' };
     }
@@ -142,10 +146,17 @@ export class AuthService {
     try {
       // The app takes over the session only if this login is still wanted when Auth answers.
       const source = this.createMemoryClient();
-      const { error } = await source.auth.signInWithPassword({ email, password });
+      const { error } = await source.auth.signInWithPassword({
+        email,
+        password,
+        options: { captchaToken },
+      });
       // Auth reveals an unconfirmed email only for the right password.
       if (error?.code === 'invalid_credentials' || error?.code === 'email_not_confirmed') {
         return { status: 'invalid-credentials' };
+      }
+      if (error?.code === 'captcha_failed') {
+        return { status: 'check-failed' };
       }
       if (error?.code === 'user_banned') {
         return { status: 'deactivated' };

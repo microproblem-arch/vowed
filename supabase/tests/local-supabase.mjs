@@ -7,8 +7,27 @@ import { promisify } from 'node:util';
 export const localUrl = 'http://127.0.0.1:54321';
 /** The local inbox. It receives every email that the local stack sends. */
 export const mailpitUrl = 'http://127.0.0.1:54324';
+/** The token of every Turnstile test key. A real secret refuses it. */
+export const testCaptchaToken = 'XXXX.DUMMY.TOKEN.XXXX';
+const PROTECTED_AUTH_PATHS = ['/signup', '/token', '/otp', '/recover', '/resend'];
+
+/** Sends a passed security check with every request that needs one, as the pages do. */
+function fetchWithSecurityCheck(input, init) {
+  const { pathname } = new URL(input.url ?? input);
+  if (!PROTECTED_AUTH_PATHS.some((path) => pathname === `/auth/v1${path}`) || !init?.body) {
+    return fetch(input, init);
+  }
+  const body = JSON.parse(init.body);
+  const security = { captcha_token: testCaptchaToken, ...body.gotrue_meta_security };
+  return fetch(input, {
+    ...init,
+    body: JSON.stringify({ ...body, gotrue_meta_security: security }),
+  });
+}
+
 export const clientOptions = {
   auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  global: { fetch: fetchWithSecurityCheck },
 };
 
 /** A random password that meets the Auth rules. Random characters alone sometimes have no number. */

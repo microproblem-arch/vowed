@@ -253,6 +253,9 @@
         </a>
       }
     }
+    @if (view() === 'email' || view() === 'code') {
+      <app-human-check />
+    }
     @if (view() === 'email') {
       <p>
         @if (purpose === 'register') {

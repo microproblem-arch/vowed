@@ -125,11 +125,6 @@ describe('AccountCodeService', () => {
         email: 'new@example.test',
         options: { shouldCreateUser: true, captchaToken: 'human' },
       });
-      await codes.requestCode('login', 'login@example.test');
-      expect(memory.signInWithOtp).toHaveBeenLastCalledWith({
-        email: 'login@example.test',
-        options: { shouldCreateUser: false, captchaToken: undefined },
-      });
       await codes.requestCode('recover', 'recover@example.test', 'human');
       expect(memory.resetPasswordForEmail).toHaveBeenCalledWith('recover@example.test', {
         captchaToken: 'human',
@@ -143,35 +138,44 @@ describe('AccountCodeService', () => {
       expect(memory.signInWithOtp).not.toHaveBeenCalled();
     });
 
-    it.each<[CodePurpose, string, number]>([
-      // Auth gives these answers only for an unknown address or only for a known one.
-      ['login', 'otp_disabled', 422],
-      ['login', 'over_email_send_rate_limit', 429],
-      ['recover', 'over_email_send_rate_limit', 429],
-    ])('does not show with %s whether the account exists (%s)', async (purpose, error, status) => {
-      memory.signInWithOtp.mockResolvedValue({ error: refusal(error, status) });
-      memory.resetPasswordForEmail.mockResolvedValue({ error: refusal(error, status) });
-      const codes = TestBed.inject(AccountCodeService);
-      await expect(codes.requestCode(purpose, email)).resolves.toBe('sent');
+    it.each<CodePurpose>(['login', 'recover'])(
+      'does not show with %s whether the account exists',
+      async (purpose) => {
+        const tooSoon = refusal('over_email_send_rate_limit', 429);
+        memory.resetPasswordForEmail.mockResolvedValue({ error: tooSoon });
+        const codes = TestBed.inject(AccountCodeService);
+        await expect(codes.requestCode(purpose, email)).resolves.toBe('sent');
 
-      memory.verifyOtp.mockResolvedValue({ data: {}, error: refusal('otp_expired', 403) });
-      await expect(codes.checkCode(code)).resolves.toEqual({ status: 'wrong-code' });
-    });
+        memory.verifyOtp.mockResolvedValue({ data: {}, error: refusal('otp_expired', 403) });
+        await expect(codes.checkCode(code)).resolves.toEqual({ status: 'wrong-code' });
+      },
+    );
 
-    it('sends an invited customer a recovery code while registration is closed', async () => {
-      // Auth refuses a login code for an address that is not confirmed yet, but only then.
-      memory.signInWithOtp.mockResolvedValue({ error: refusal('signup_disabled') });
+    it('logs in with a recovery code, which keeps the link of an invited customer', async () => {
       const { check } = await verified('login', profile('COUPLE', null));
-      expect(memory.resetPasswordForEmail).toHaveBeenCalledWith(email, {
-        captchaToken: undefined,
-      });
-      expect(memory.verifyOtp).toHaveBeenCalledWith({ email, token: code, type: 'recovery' });
+      expect(memory.signInWithOtp).not.toHaveBeenCalled();
+      // One request, because the token of a security check works only once.
+      expect(memory.resetPasswordForEmail).toHaveBeenCalledTimes(1);
       expect(check).toEqual({ status: 'choose-password', needsName: false });
     });
 
+    it.each<CodePurpose>(['login', 'register', 'recover'])(
+      'can be repeated at once after a refused security check (%s)',
+      async (purpose) => {
+        const error = refusal('captcha_failed', 400);
+        memory.signInWithOtp.mockResolvedValueOnce({ error });
+        memory.resetPasswordForEmail.mockResolvedValueOnce({ error });
+        const codes = TestBed.inject(AccountCodeService);
+        await expect(codes.requestCode(purpose, email, 'used')).resolves.toBe('check-failed');
+        await expect(codes.requestCode(purpose, email, 'fresh')).resolves.toBe('sent');
+      },
+    );
+
     it('uses only the address that was entered last', async () => {
       let answerFirst!: (answer: object) => void;
-      memory.signInWithOtp.mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)));
+      memory.resetPasswordForEmail.mockReturnValueOnce(
+        new Promise((resolve) => (answerFirst = resolve)),
+      );
       const codes = TestBed.inject(AccountCodeService);
       const first = codes.requestCode('login', 'first@example.test');
       await expect(codes.requestCode('login', email)).resolves.toBe('sent');
@@ -238,7 +242,7 @@ describe('AccountCodeService', () => {
     });
 
     it.each<[CodePurpose, string]>([
-      ['login', 'email'],
+      ['login', 'recovery'],
       ['register', 'email'],
       ['recover', 'recovery'],
     ])('checks a %s code as %s', async (purpose, type) => {

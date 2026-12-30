@@ -10,3 +10,11 @@ if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) || !key.startsWith('sb_publ
   console.error(`Set the staging project URL and its sb_publishable_ key in ${file}.`);
   process.exit(1);
 }
+
+const siteKey = source.match(/turnstileSiteKey: '([^']*)'/)?.[1];
+if (siteKey === undefined || (siteKey && !/^0x[\w-]+$/.test(siteKey))) {
+  console.error(
+    `Set the Turnstile site key in ${file}, or leave it empty. Test keys do not protect it.`,
+  );
+  process.exit(1);
+}

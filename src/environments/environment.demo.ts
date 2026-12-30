@@ -6,4 +6,5 @@ export const environment = {
     url: '',
     publishableKey: '',
   },
+  turnstileSiteKey: '',
 };
