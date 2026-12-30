@@ -1,0 +1,30 @@
+@use 'auth-page';
+
+.code-input {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.24em;
+  text-align: center;
+}
+
+.text-button {
+  align-self: center;
+  background: transparent;
+  border: 0;
+  color: var(--v-primary);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  min-block-size: 44px;
+  padding: 0 12px;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.auth-notice {
+  font-size: 13px;
+
+  &:empty {
+    display: none;
+  }
+}

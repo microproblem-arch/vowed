@@ -1,33 +1,33 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService, type ReadyAuthState } from '../../core/auth/auth.service';
 import {
-  matchingPasswordsValidator,
-  MINIMUM_PASSWORD_LENGTH,
+  newPasswordForm,
   passwordMessage,
-  passwordValidator,
+  WEAK_PASSWORD_MESSAGE,
 } from '../../core/auth/password-rules';
 import { PORTAL_PATH_BY_ROLE } from '../../core/auth/portal-role';
-import { IconComponent } from '../../shared/ui/icon.component';
+import { AuthLayoutComponent } from './auth-layout.component';
+import { NewPasswordFieldsComponent } from './new-password-fields.component';
 
 type View =
   'checking' | 'form' | 'signed-in' | 'activated' | 'invalid-link' | 'not-customer' | 'unavailable';
 
 @Component({
-  imports: [IconComponent, ReactiveFormsModule, RouterLink],
+  imports: [AuthLayoutComponent, NewPasswordFieldsComponent, ReactiveFormsModule, RouterLink],
   templateUrl: './activate-account.component.html',
   styleUrl: './activate-account.component.scss',
 })
 export class ActivateAccountComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
   private readonly tokenHash = this.query.get('token_hash') ?? '';
   // The token can be exchanged only once. After that, a retry only sets the password.
   private invitationVerified = false;
 
-  protected readonly minimumLength = MINIMUM_PASSWORD_LENGTH;
   protected readonly view = signal<View>('checking');
   protected readonly submitting = signal(false);
   /** The account that is already logged in in this browser, if it has a portal. */
@@ -37,17 +37,15 @@ export class ActivateAccountComponent {
       ? { name: state.profile.fullName, portal: `/${PORTAL_PATH_BY_ROLE[state.profile.role]}` }
       : null;
   });
-  protected readonly showPasswords = signal(false);
   protected readonly error = signal('');
-  protected readonly form = new FormGroup(
-    {
-      password: new FormControl('', { nonNullable: true, validators: passwordValidator }),
-      confirmation: new FormControl('', { nonNullable: true }),
-    },
-    { validators: matchingPasswordsValidator },
-  );
+  protected readonly form = newPasswordForm();
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.auth.cancelLogin();
+      this.form.reset();
+    });
+
     if (!this.tokenHash || this.query.get('type') !== 'invite') {
       this.view.set('invalid-link');
     } else {
@@ -76,27 +74,11 @@ export class ActivateAccountComponent {
     }
   }
 
-  protected passwordError(): string {
-    const control = this.form.controls.password;
-    return control.touched ? passwordMessage(control.errors) : '';
-  }
-
-  protected confirmationError(): string {
-    const control = this.form.controls.confirmation;
-    if (!control.touched) {
-      return '';
-    }
-    if (!control.value) {
-      return 'Re-enter your password.';
-    }
-    return this.form.hasError('mismatch') ? 'The passwords do not match.' : '';
-  }
-
   protected async activate(): Promise<void> {
     if (this.submitting()) {
       return;
     }
-    if (this.form.invalid || !this.form.controls.confirmation.value) {
+    if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
@@ -118,17 +100,19 @@ export class ActivateAccountComponent {
       }
 
       const result = await this.auth.setPassword(this.form.controls.password.value);
+      if (this.destroyRef.destroyed) {
+        return;
+      }
       switch (result) {
         case 'saved':
           await this.router.navigate(['/', PORTAL_PATH_BY_ROLE.COUPLE], { replaceUrl: true });
           break;
         case 'saved-other-login':
+          this.form.reset();
           this.view.set('activated');
           break;
         case 'weak-password':
-          this.error.set(
-            'This password does not meet the account requirements. Choose a longer one with letters and numbers.',
-          );
+          this.error.set(WEAK_PASSWORD_MESSAGE);
           break;
         case 'too-long':
           this.error.set(passwordMessage({ tooLong: true }));

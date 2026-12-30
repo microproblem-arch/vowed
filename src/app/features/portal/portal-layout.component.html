@@ -71,27 +71,39 @@
       }
     </nav>
 
-    <div class="portal-account">
+    <div class="portal-account" [class.is-open]="menuOpen()">
       <span class="portal-avatar" aria-hidden="true">{{ accountInitial() }}</span>
       <span class="portal-account-text">
         <strong>{{ accountName() }}</strong>
         <span>{{ isCouplePortal ? 'Couple account' : 'Admin account' }}</span>
       </span>
-      <button
-        class="portal-icon-button"
-        type="button"
-        [attr.aria-label]="signingOut() ? 'Logging out' : 'Log out'"
-        title="Log out"
-        [disabled]="signingOut()"
-        (click)="signOut()"
-      >
+      <button class="vw-btn vw-btn--line portal-logout" type="button" (click)="askToLogOut()">
         <app-icon name="logout" />
+        Log out
       </button>
     </div>
+  </aside>
+
+  <dialog #logoutDialog class="logout-dialog" aria-labelledby="logout-title">
+    <h2 id="logout-title">Log out of Vowed?</h2>
+    <p>Anything on this page that is not saved will be lost.</p>
     @if (logoutError()) {
       <p class="portal-error" role="alert">{{ logoutError() }}</p>
     }
-  </aside>
+    <div class="logout-actions">
+      <button class="vw-btn vw-btn--line" type="button" (click)="logoutDialog.close()">
+        Stay logged in
+      </button>
+      <button
+        class="vw-btn vw-btn--primary"
+        type="button"
+        [disabled]="signingOut()"
+        (click)="signOut()"
+      >
+        {{ signingOut() ? 'Logging out…' : 'Log out' }}
+      </button>
+    </div>
+  </dialog>
 
   <div class="portal-body">
     <header class="portal-topbar vw-chrome">

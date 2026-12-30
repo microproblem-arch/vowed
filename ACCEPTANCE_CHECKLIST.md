@@ -225,15 +225,16 @@ Tested locally in Edge with two independent browser contexts, an Admin and a cus
 
 The table shows the version before the fix. The database checks from the ended sessions release are not the cause, and are unchanged. **Until the fix is on staging,** use two different browsers or two browser profiles for two accounts.
 
-**After the fix**, tested locally in Edge with the real Auth service. Steps L1 to L5 are for the project owner after the release:
+**After the fix**, tested locally in Edge with the real Auth service. Steps L1 to L6 are for the project owner after the release:
 
-| #   | Do this                                                                          | Expected                                                                                   | Local | Staging |
-| --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ----- | ------- |
-| L1  | Log in as Admin and as a customer in two different browsers, and switch 20 times | Both stay logged in                                                                        | Pass  |         |
-| L2  | Log in as Admin, then as a customer in a second tab of the same browser          | The first tab says that another account is logged in. The customer stays logged in         | Pass  |         |
-| L3  | Turn off the connection for 20 seconds in a portal, switch away and back         | **Connection problem** with **Try again**. With the connection back, the same page returns | Pass  |         |
-| L4  | Open an activation link again after activating                                   | **You are already logged in**, with a link to the portal. Nobody is logged out             | Pass  |         |
-| L5  | Deactivate a customer who is logged in elsewhere, and open another page there    | The login page                                                                             | Pass  |         |
+| #   | Do this                                                                              | Expected                                                                                   | Local | Staging |
+| --- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ----- | ------- |
+| L1  | Log in as Admin and as a customer in two different browsers, and switch 20 times     | Both stay logged in                                                                        | Pass  |         |
+| L2  | Log in as Admin, then as a customer in a second tab of the same browser              | The first tab says that another account is logged in. The customer stays logged in         | Pass  |         |
+| L3  | Turn off the connection for 20 seconds in a portal, switch away and back             | **Connection problem** with **Try again**. With the connection back, the same page returns | Pass  |         |
+| L4  | Open an activation link again after activating                                       | **You are already logged in**, with a link to the portal. Nobody is logged out             | Pass  |         |
+| L5  | Deactivate a customer who is logged in elsewhere, and open another page there        | The login page                                                                             | Pass  |         |
+| L6  | On a phone, open **Menu** and tap **Log out**, then **Stay logged in**, then log out | **Log out** is at the end of the menu, and asks first                                      | Pass  |         |
 
 ## After the test
 

@@ -1,4 +1,10 @@
-import { FormGroup, type ValidationErrors, type ValidatorFn } from '@angular/forms';
+import {
+  FormControl,
+  FormGroup,
+  type ValidationErrors,
+  type ValidatorFn,
+  Validators,
+} from '@angular/forms';
 
 // Mirrors minimum_password_length and password_requirements in supabase/config.jsonc. Auth stays the
 // authority and reports a weak password if a hosted project is configured more strictly.
@@ -6,7 +12,7 @@ export const MINIMUM_PASSWORD_LENGTH = 10;
 // Supabase Auth rejects passwords longer than 72 bytes of UTF-8.
 export const MAXIMUM_PASSWORD_BYTES = 72;
 
-export const passwordValidator: ValidatorFn = (control) => {
+const passwordValidator: ValidatorFn = (control) => {
   const password = String(control.value ?? '');
   if (!password) {
     return { required: true };
@@ -23,10 +29,25 @@ export const passwordValidator: ValidatorFn = (control) => {
     : null;
 };
 
-export const matchingPasswordsValidator: ValidatorFn = (group) => {
+const matchingPasswordsValidator: ValidatorFn = (group) => {
   const { password, confirmation } = (group as FormGroup).getRawValue();
   return confirmation && password !== confirmation ? { mismatch: true } : null;
 };
+
+/** A new password, typed twice. */
+export const newPasswordForm = () =>
+  new FormGroup(
+    {
+      password: new FormControl('', { nonNullable: true, validators: passwordValidator }),
+      confirmation: new FormControl('', { nonNullable: true, validators: Validators.required }),
+    },
+    { validators: matchingPasswordsValidator },
+  );
+export type NewPasswordForm = ReturnType<typeof newPasswordForm>;
+
+/** For a password that passed the rules here and was still refused by Auth. */
+export const WEAK_PASSWORD_MESSAGE =
+  'This password does not meet the account requirements. Choose a longer one with letters and numbers.';
 
 export function passwordMessage(errors: ValidationErrors | null): string {
   if (errors?.['required']) {

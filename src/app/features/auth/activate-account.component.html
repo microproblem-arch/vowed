@@ -1,176 +1,114 @@
-<div class="vowed-surface auth-layout">
-  <img class="auth-photo" src="/images/vowed/venue.webp" alt="" />
-  <a class="home-link" routerLink="/"><app-icon name="back" />Back to Vowed website</a>
-
-  <main class="auth-card" aria-labelledby="activate-title">
-    <div class="auth-head">
-      <a class="vowed-wordmark" routerLink="/">Vowed</a>
-      <svg
-        class="flourish"
-        aria-hidden="true"
-        width="120"
-        height="12"
-        viewBox="0 0 140 14"
-        fill="none"
-        stroke="#C7A66D"
-        stroke-width="1"
-      >
-        <path d="M0 7h56M84 7h56" />
-        <path d="M70 1l6 6-6 6-6-6z" />
-      </svg>
-    </div>
-    <div class="activate-body">
-      @switch (view()) {
-        @case ('checking') {
-          <h1 id="activate-title">Activate your account</h1>
-          <p role="status">Checking your invitation…</p>
-        }
-        @case ('signed-in') {
-          <h1 id="activate-title">You are already logged in</h1>
-          <p>
-            @if (currentAccount(); as account) {
-              {{ account.name }} is already logged in to Vowed in this browser.
-            } @else {
-              An account is already logged in to Vowed in this browser.
-            }
-            If you have already activated this invitation, you do not need the link again.
-          </p>
+<app-auth-layout>
+  <div class="auth-step">
+    @switch (view()) {
+      @case ('checking') {
+        <h1 id="auth-title">Activate your account</h1>
+        <p role="status">Checking your invitation…</p>
+      }
+      @case ('signed-in') {
+        <h1 id="auth-title">You are already logged in</h1>
+        <p>
           @if (currentAccount(); as account) {
-            <a
-              class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block"
-              [routerLink]="account.portal"
-              replaceUrl
-            >
-              Go to my portal
-            </a>
+            {{ account.name }} is already logged in to Vowed in this browser.
+          } @else {
+            An account is already logged in to Vowed in this browser.
           }
-          <button
-            class="vw-btn vw-btn--line vw-btn--lg vw-btn--block"
-            type="button"
-            (click)="view.set('form')"
-          >
-            Use this invitation
-          </button>
-        }
-        @case ('activated') {
-          <h1 id="activate-title">Your account is active</h1>
-          <p>
-            Your password is saved.
-            @if (currentAccount(); as account) {
-              {{ account.name }} is still logged in in this browser.
-            } @else {
-              Another account is still logged in in this browser.
-            }
-            A browser keeps one Vowed login at a time.
-          </p>
-          <a class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block" routerLink="/login" replaceUrl>
-            Log in to the new account
-          </a>
-          @if (currentAccount(); as account) {
-            <a
-              class="vw-btn vw-btn--line vw-btn--lg vw-btn--block"
-              [routerLink]="account.portal"
-              replaceUrl
-            >
-              Stay logged in as {{ account.name }}
-            </a>
-          }
-        }
-        @case ('invalid-link') {
-          <h1 id="activate-title">This link cannot be used</h1>
-          <p>
-            The invitation link is incomplete, has expired, or has already been used. Ask Vowed to
-            send you a new invitation.
-          </p>
-          <p>Already set your password? <a routerLink="/login">Log in</a></p>
-        }
-        @case ('not-customer') {
-          <h1 id="activate-title">This link cannot be used</h1>
-          <p>
-            This invitation is not for a Vowed customer account. Contact Vowed if you think this is
-            a mistake.
-          </p>
-        }
-        @case ('unavailable') {
-          <h1 id="activate-title">Activate your account</h1>
-          <p>Account activation is unavailable right now.</p>
-          <button
+          If you have already activated this invitation, you do not need the link again.
+        </p>
+        @if (currentAccount(); as account) {
+          <a
             class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block"
-            type="button"
-            (click)="retry()"
+            [routerLink]="account.portal"
+            replaceUrl
           >
-            Try again
-          </button>
+            Go to my portal
+          </a>
         }
-        @default {
-          <h1 id="activate-title">Set your password</h1>
-          <p id="activate-help">
-            Choose a password for your Vowed account. You will use it with your email address to log
-            in.
-          </p>
-
-          <form
-            novalidate
-            aria-describedby="activate-help"
-            [formGroup]="form"
-            [attr.aria-busy]="submitting()"
-            (ngSubmit)="activate()"
+        <button
+          class="vw-btn vw-btn--line vw-btn--lg vw-btn--block"
+          type="button"
+          (click)="view.set('form')"
+        >
+          Use this invitation
+        </button>
+      }
+      @case ('activated') {
+        <h1 id="auth-title">Your account is active</h1>
+        <p>
+          Your password is saved.
+          @if (currentAccount(); as account) {
+            {{ account.name }} is still logged in in this browser.
+          } @else {
+            Another account is still logged in in this browser.
+          }
+          A browser keeps one Vowed login at a time.
+        </p>
+        <a class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block" routerLink="/login" replaceUrl>
+          Log in to the new account
+        </a>
+        @if (currentAccount(); as account) {
+          <a
+            class="vw-btn vw-btn--line vw-btn--lg vw-btn--block"
+            [routerLink]="account.portal"
+            replaceUrl
           >
-            <fieldset [disabled]="submitting()">
-              <label for="activate-password">Password</label>
-              <p id="activate-password-hint" class="field-hint">
-                At least {{ minimumLength }} characters, with a letter and a number.
-              </p>
-              <input
-                id="activate-password"
-                class="vw-input"
-                formControlName="password"
-                autocomplete="new-password"
-                [type]="showPasswords() ? 'text' : 'password'"
-                [attr.aria-invalid]="passwordError() ? true : null"
-                [attr.aria-describedby]="
-                  passwordError()
-                    ? 'activate-password-hint activate-password-error'
-                    : 'activate-password-hint'
-                "
-              />
-              @if (passwordError()) {
-                <p id="activate-password-error" class="field-error">{{ passwordError() }}</p>
-              }
-
-              <label for="activate-confirmation">Confirm password</label>
-              <input
-                id="activate-confirmation"
-                class="vw-input"
-                formControlName="confirmation"
-                autocomplete="new-password"
-                [type]="showPasswords() ? 'text' : 'password'"
-                [attr.aria-invalid]="confirmationError() ? true : null"
-                [attr.aria-describedby]="confirmationError() ? 'activate-confirmation-error' : null"
-              />
-              @if (confirmationError()) {
-                <p id="activate-confirmation-error" class="field-error">
-                  {{ confirmationError() }}
-                </p>
-              }
-
-              <label class="show-passwords">
-                <input
-                  type="checkbox"
-                  [checked]="showPasswords()"
-                  (change)="showPasswords.set(!showPasswords())"
-                />
-                Show passwords
-              </label>
-
-              <button class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block" type="submit">
-                {{ submitting() ? 'Activating account…' : 'Activate account' }}
-              </button>
-            </fieldset>
-            <p class="auth-status" role="alert">{{ error() }}</p>
-          </form>
+            Stay logged in as {{ account.name }}
+          </a>
         }
       }
-    </div>
-  </main>
-</div>
+      @case ('invalid-link') {
+        <h1 id="auth-title">This link cannot be used</h1>
+        <p>
+          The invitation link is incomplete, has expired, has already been used, or was replaced by
+          a code. You can still activate your account with a code, sent to the email address that
+          was invited.
+        </p>
+        <a class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block" routerLink="/login/code">
+          Email me a code
+        </a>
+        <p>Already set your password? <a routerLink="/login">Log in</a></p>
+      }
+      @case ('not-customer') {
+        <h1 id="auth-title">This link cannot be used</h1>
+        <p>
+          This invitation is not for a Vowed customer account. Contact Vowed if you think this is a
+          mistake.
+        </p>
+      }
+      @case ('unavailable') {
+        <h1 id="auth-title">Activate your account</h1>
+        <p>Account activation is unavailable right now.</p>
+        <button
+          class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block"
+          type="button"
+          (click)="retry()"
+        >
+          Try again
+        </button>
+      }
+      @default {
+        <h1 id="auth-title">Set your password</h1>
+        <p id="activate-help">
+          Choose a password for your Vowed account. You will use it with your email address to log
+          in.
+        </p>
+
+        <form
+          novalidate
+          aria-describedby="activate-help"
+          [formGroup]="form"
+          [attr.aria-busy]="submitting()"
+          (ngSubmit)="activate()"
+        >
+          <fieldset [disabled]="submitting()">
+            <app-new-password-fields [form]="form" />
+            <button class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block" type="submit">
+              {{ submitting() ? 'Activating account…' : 'Activate account' }}
+            </button>
+          </fieldset>
+          <p class="auth-status" role="alert">{{ error() }}</p>
+        </form>
+      }
+    }
+  </div>
+</app-auth-layout>

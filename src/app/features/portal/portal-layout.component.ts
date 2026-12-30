@@ -1,5 +1,14 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   ActivatedRoute,
@@ -83,6 +92,7 @@ export class PortalLayoutComponent {
   protected readonly accountInitial = computed(() => this.accountName().trim().charAt(0) || '·');
   protected readonly signingOut = signal(false);
   protected readonly logoutError = signal('');
+  private readonly logoutDialog = viewChild.required<ElementRef<HTMLDialogElement>>('logoutDialog');
   /** The navigation menu on phones; from tablet width the sidebar is always shown. */
   protected readonly menuOpen = signal(false);
 
@@ -103,6 +113,13 @@ export class PortalLayoutComponent {
         takeUntilDestroyed(),
       )
       .subscribe(() => void this.auth.recheck());
+
+    effect(() => {
+      if (!this.isVerified()) {
+        // An open dialog would block the notice that replaces the page.
+        this.logoutDialog().nativeElement.close();
+      }
+    });
 
     effect(() => {
       const state = this.auth.state();
@@ -139,6 +156,11 @@ export class PortalLayoutComponent {
       this.menuOpen.set(false);
       toggle.focus();
     }
+  }
+
+  protected askToLogOut(): void {
+    this.logoutError.set('');
+    this.logoutDialog().nativeElement.showModal();
   }
 
   protected async signOut(): Promise<void> {

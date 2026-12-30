@@ -1,5 +1,20 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { type CanMatchFn, type Route, Routes } from '@angular/router';
+import type { CodePurpose } from './core/auth/account-code.service';
 import { PORTAL_PATH_BY_ROLE, SESSION_CHECK_PATH } from './core/auth/portal-role';
+import { DEMO_ACCESS } from './core/demo/demo-access';
+
+/** The demo has no accounts and no Supabase connection. */
+const hasAccounts: CanMatchFn = () => !inject(DEMO_ACCESS, { optional: true });
+
+const codePage = (path: string, title: string, purpose: CodePurpose): Route => ({
+  path,
+  title,
+  data: { purpose },
+  canMatch: [hasAccounts],
+  loadComponent: () =>
+    import('./features/auth/account-code.component').then((m) => m.AccountCodeComponent),
+});
 
 export const routes: Routes = [
   {
@@ -16,6 +31,9 @@ export const routes: Routes = [
     title: 'Vowed | Log in',
     loadComponent: () => import('./features/auth/login.component').then((m) => m.LoginComponent),
   },
+  codePage('login/code', 'Vowed | Log in with a code', 'login'),
+  codePage('register', 'Vowed | Create an account', 'register'),
+  codePage('reset-password', 'Vowed | Reset password', 'recover'),
   {
     path: 'activate-account',
     title: 'Vowed | Activate account',

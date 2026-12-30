@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   AuthApiError,
@@ -7,7 +8,7 @@ import {
 import { onTestFinished, vi } from 'vitest';
 import { CREATE_MEMORY_CLIENT, SUPABASE_CLIENT } from '../supabase/supabase-client';
 import { AccountCodeService, type CodePurpose } from './account-code.service';
-import { AuthService } from './auth.service';
+import { AuthService, type AuthState } from './auth.service';
 
 const email = 'aina@example.test';
 const code = '12345678';
@@ -27,6 +28,8 @@ describe('AccountCodeService', () => {
   const readProfile = vi.fn();
   const completeRegistration = vi.fn();
   const completeInApp = vi.fn();
+  const getAppSession = vi.fn();
+  const authState = signal<AuthState>({ status: 'signed-out' });
   const adoptSession = vi.fn();
   const recheck = vi.fn();
   const signOut = vi.fn();
@@ -64,8 +67,20 @@ describe('AccountCodeService', () => {
             rpc: completeRegistration,
           }),
         },
-        { provide: SUPABASE_CLIENT, useValue: { rpc: completeInApp } },
-        { provide: AuthService, useValue: { adoptSession, recheck, signOut } },
+        {
+          provide: SUPABASE_CLIENT,
+          useValue: {
+            auth: { getSession: getAppSession },
+            rpc: (name: string, input: object) => ({
+              setHeader: (_: string, authorization: string) =>
+                completeInApp(name, input, authorization),
+            }),
+          },
+        },
+        {
+          provide: AuthService,
+          useValue: { state: authState, adoptSession, recheck, signOut },
+        },
       ],
     });
   });
@@ -131,7 +146,6 @@ describe('AccountCodeService', () => {
     it.each<[CodePurpose, string, number]>([
       // Auth gives these answers only for an unknown address or only for a known one.
       ['login', 'otp_disabled', 422],
-      ['login', 'signup_disabled', 422],
       ['login', 'over_email_send_rate_limit', 429],
       ['recover', 'over_email_send_rate_limit', 429],
     ])('does not show with %s whether the account exists (%s)', async (purpose, error, status) => {
@@ -142,6 +156,42 @@ describe('AccountCodeService', () => {
 
       memory.verifyOtp.mockResolvedValue({ data: {}, error: refusal('otp_expired', 403) });
       await expect(codes.checkCode(code)).resolves.toEqual({ status: 'wrong-code' });
+    });
+
+    it('sends an invited customer a recovery code while registration is closed', async () => {
+      // Auth refuses a login code for an address that is not confirmed yet, but only then.
+      memory.signInWithOtp.mockResolvedValue({ error: refusal('signup_disabled') });
+      const { check } = await verified('login', profile('COUPLE', null));
+      expect(memory.resetPasswordForEmail).toHaveBeenCalledWith(email, {
+        captchaToken: undefined,
+      });
+      expect(memory.verifyOtp).toHaveBeenCalledWith({ email, token: code, type: 'recovery' });
+      expect(check).toEqual({ status: 'choose-password', needsName: false });
+    });
+
+    it('uses only the address that was entered last', async () => {
+      let answerFirst!: (answer: object) => void;
+      memory.signInWithOtp.mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)));
+      const codes = TestBed.inject(AccountCodeService);
+      const first = codes.requestCode('login', 'first@example.test');
+      await expect(codes.requestCode('login', email)).resolves.toBe('sent');
+      answerFirst({ error: null });
+      await expect(first).resolves.toBe('superseded');
+
+      await codes.checkCode(code);
+      expect(memory.verifyOtp).toHaveBeenCalledWith(expect.objectContaining({ email }));
+    });
+
+    it('tells how long to wait for another code', async () => {
+      vi.useFakeTimers();
+      onTestFinished(() => void vi.useRealTimers());
+      const codes = TestBed.inject(AccountCodeService);
+      expect(codes.secondsUntilNextCode(email)).toBe(0);
+      await codes.requestCode('login', email);
+      vi.advanceTimersByTime(15_500);
+      expect(codes.secondsUntilNextCode(` ${email.toUpperCase()} `)).toBe(45);
+      vi.advanceTimersByTime(45_000);
+      expect(codes.secondsUntilNextCode(email)).toBe(0);
     });
 
     it.each<[string, object, string]>([
@@ -214,11 +264,11 @@ describe('AccountCodeService', () => {
     });
 
     it.each<CodePurpose>(['login', 'register'])(
-      'logs in an activated customer (%s) and replaces an earlier login',
+      'logs in an activated customer (%s)',
       async (purpose) => {
         const { check } = await verified(purpose, profile('COUPLE'));
         expect(check).toEqual({ status: 'signed-in' });
-        expect(adoptSession).toHaveBeenCalledWith(expect.anything(), { replaceLogin: true });
+        expect(adoptSession).toHaveBeenCalledWith(expect.anything(), null);
       },
     );
 
@@ -259,6 +309,97 @@ describe('AccountCodeService', () => {
       await expect(codes.checkCode(code)).resolves.toEqual({ status: 'unavailable' });
       await expect(codes.checkCode(code)).resolves.toEqual({ status: 'signed-in' });
       expect(memory.verifyOtp).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('answers that arrive too late', () => {
+    const later = <T>() => {
+      let answer!: (value: T) => void;
+      return {
+        promise: new Promise<T>((resolve) => (answer = resolve)),
+        answer: (v: T) => answer(v),
+      };
+    };
+
+    it.each(['code', 'profile'])('log nobody in after the page was left (%s)', async (step) => {
+      const answer = later<object>();
+      readProfile.mockResolvedValue(profile('COUPLE'));
+      (step === 'code' ? memory.verifyOtp : readProfile).mockReturnValueOnce(answer.promise);
+      const codes = TestBed.inject(AccountCodeService);
+      await codes.requestCode('login', email);
+      const check = codes.checkCode(code);
+      await vi.waitFor(() =>
+        expect(step === 'code' ? memory.verifyOtp : readProfile).toHaveBeenCalled(),
+      );
+      codes.reset();
+      answer.answer(
+        step === 'code'
+          ? { data: { session: { user: { id: 'code-user' } } }, error: null }
+          : profile('COUPLE'),
+      );
+
+      await expect(check).resolves.toEqual({ status: 'superseded' });
+      expect(memory.signOut).toHaveBeenCalledWith({ scope: 'local' });
+      expect(adoptSession).not.toHaveBeenCalled();
+    });
+
+    it.each(['password', 'name'])('do not finish an abandoned page (%s)', async (step) => {
+      const { codes } = await verified('register', noProfile);
+      const answer = later<object>();
+      const mock = step === 'password' ? memory.updateUser : completeRegistration;
+      mock.mockReturnValueOnce(answer.promise);
+      const result = codes.finish(password, 'Aina');
+      await vi.waitFor(() => expect(mock).toHaveBeenCalled());
+      codes.reset();
+      answer.answer({ error: null });
+
+      await expect(result).resolves.toBe('superseded');
+      expect(adoptSession).not.toHaveBeenCalled();
+    });
+
+    it('log nobody in when the page was left while the new password was saved', async () => {
+      const { codes } = await verified('recover', profile('COUPLE'));
+      const answer = later<object>();
+      memory.updateUser.mockReturnValueOnce(answer.promise);
+      const result = codes.finish(password);
+      codes.reset();
+      answer.answer({ error: null });
+
+      await expect(result).resolves.toBe('superseded');
+      expect(adoptSession).not.toHaveBeenCalled();
+    });
+
+    it('do not end a session that the app is taking over', async () => {
+      const { codes } = await verified('recover', profile('COUPLE'));
+      const answer = later<string>();
+      adoptSession.mockReturnValue(answer.promise);
+      const result = codes.finish(password);
+      await vi.waitFor(() => expect(adoptSession).toHaveBeenCalled());
+      codes.reset();
+      answer.answer('adopted');
+
+      await expect(result).resolves.toBe('superseded');
+      expect(memory.signOut).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('while another account is logged in', () => {
+    it('keeps that login until the person agrees, without a new code', async () => {
+      adoptSession.mockImplementation(async (_, agreed) =>
+        agreed === 'other-user' ? 'adopted' : 'other-login',
+      );
+      const { codes, check } = await verified('login', profile('COUPLE'));
+      expect(check).toEqual({ status: 'other-login' });
+      await expect(codes.checkCode(code, 'other-user')).resolves.toEqual({ status: 'signed-in' });
+      expect(memory.verifyOtp).toHaveBeenCalledTimes(1);
+    });
+
+    it('saves the new password only once', async () => {
+      adoptSession.mockResolvedValueOnce('other-login');
+      const { codes } = await verified('recover', profile('COUPLE'));
+      await expect(codes.finish(password)).resolves.toBe('other-login');
+      await expect(codes.finish(password, '', 'other-user')).resolves.toBe('signed-in');
+      expect(memory.updateUser).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -362,13 +503,34 @@ describe('AccountCodeService', () => {
   });
 
   describe('completing the name of an account that is logged in', () => {
+    beforeEach(() => {
+      authState.set({ status: 'no-profile', userId: 'new-user' });
+      getAppSession.mockResolvedValue({
+        data: { session: { access_token: 'new-token', user: { id: 'new-user' } } },
+        error: null,
+      });
+    });
+
+    it('never names another account that logged in meanwhile', async () => {
+      getAppSession.mockResolvedValue({
+        data: { session: { access_token: 'other-token', user: { id: 'other-user' } } },
+        error: null,
+      });
+      const codes = TestBed.inject(AccountCodeService);
+      await expect(codes.completeName('Aina')).resolves.toBe('other-login');
+      expect(completeInApp).not.toHaveBeenCalled();
+      expect(recheck).toHaveBeenCalled();
+    });
+
     it('saves the name and checks the login again', async () => {
       completeInApp.mockResolvedValue({ error: null });
       const codes = TestBed.inject(AccountCodeService);
       await expect(codes.completeName('Aina')).resolves.toBe('saved');
-      expect(completeInApp).toHaveBeenCalledWith('complete_registration', {
-        new_full_name: 'Aina',
-      });
+      expect(completeInApp).toHaveBeenCalledWith(
+        'complete_registration',
+        { new_full_name: 'Aina' },
+        'Bearer new-token',
+      );
       expect(recheck).toHaveBeenCalled();
     });
 

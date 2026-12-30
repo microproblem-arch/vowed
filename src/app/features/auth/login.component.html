@@ -1,26 +1,7 @@
-<div class="vowed-surface auth-layout">
-  <img class="auth-photo" src="/images/vowed/venue.webp" alt="" />
-  <a class="home-link" routerLink="/"><app-icon name="back" />Back to Vowed website</a>
-
-  <main class="auth-card" aria-labelledby="login-title">
-    <div class="auth-head">
-      <a class="vowed-wordmark" routerLink="/">Vowed</a>
-      <svg
-        class="flourish"
-        aria-hidden="true"
-        width="120"
-        height="12"
-        viewBox="0 0 140 14"
-        fill="none"
-        stroke="#C7A66D"
-        stroke-width="1"
-      >
-        <path d="M0 7h56M84 7h56" />
-        <path d="M70 1l6 6-6 6-6-6z" />
-      </svg>
-      <h1 id="login-title">Welcome back</h1>
-      <p id="login-help">Log in to manage your wedding events.</p>
-    </div>
+<app-auth-layout>
+  <div class="auth-step">
+    <h1 id="auth-title">Welcome back</h1>
+    <p id="login-help">Log in to manage your wedding.</p>
 
     @if (demoAccess) {
       <div class="demo-choices">
@@ -52,14 +33,14 @@
         [attr.aria-busy]="submitting()"
       >
         <label class="vw-field" for="login-email">
-          Email
+          Email address
           <input
             #emailInput
             id="login-email"
             class="vw-input"
             type="email"
             autocomplete="username"
-            placeholder="name@example.com"
+            placeholder="you@example.com"
             required
           />
         </label>
@@ -85,6 +66,7 @@
               <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" />
             </button>
           </div>
+          <a class="forgot-link" routerLink="/reset-password">Forgot password?</a>
         </div>
 
         <button
@@ -96,8 +78,20 @@
         </button>
         <p class="auth-status" role="alert">{{ error() }}</p>
       </form>
-    }
 
-    <p class="auth-note">No public sign-up. Couple accounts are created by Dua Dara.</p>
-  </main>
-</div>
+      <p class="or-divider"><span>or</span></p>
+      <a class="vw-btn vw-btn--line vw-btn--lg vw-btn--block" routerLink="/login/code">
+        Email me a code
+      </a>
+
+      @switch (registration()) {
+        @case ('open') {
+          <p>New to Vowed? <a routerLink="/register">Create an account</a></p>
+        }
+        @case ('closed') {
+          <p class="auth-note">Dua Dara creates the accounts of new couples.</p>
+        }
+      }
+    }
+  </div>
+</app-auth-layout>

@@ -1,28 +1,39 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, resource, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AccountCodeService } from '../../core/auth/account-code.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { PORTAL_PATH_BY_ROLE, type PortalRole } from '../../core/auth/portal-role';
 import { DEMO_ACCESS } from '../../core/demo/demo-access';
 import { IconComponent } from '../../shared/ui/icon.component';
-
-const REGISTRATION_NOT_FINISHED =
-  'Your registration is not finished, so there is no portal yet. Contact Vowed for help.';
+import { AuthLayoutComponent } from './auth-layout.component';
 
 @Component({
-  imports: [IconComponent, RouterLink],
+  imports: [AuthLayoutComponent, IconComponent, RouterLink],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
 })
 export class LoginComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
 
   /** Present only in the client demo build, which signs in without a password. */
   protected readonly demoAccess = inject(DEMO_ACCESS, { optional: true });
+  private readonly registrationStatus = this.demoAccess
+    ? null
+    : inject(AccountCodeService).registrationStatus();
+  /** Undefined until Auth answered. Not shown in the demo, which has no accounts. */
+  protected readonly registration = resource({
+    loader: async () => (await this.registrationStatus) ?? undefined,
+  }).value;
   protected readonly submitting = signal(false);
   protected readonly showPassword = signal(false);
   protected readonly error = signal(this.initialMessage());
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.auth.cancelLogin());
+  }
 
   protected async enterDemo(role: PortalRole): Promise<void> {
     this.demoAccess?.enter(role);
@@ -44,6 +55,9 @@ export class LoginComponent {
 
     try {
       const result = await this.auth.signIn(emailInput.value.trim(), passwordInput.value);
+      if (this.destroyRef.destroyed) {
+        return;
+      }
       switch (result.status) {
         case 'authorized':
           await this.router.navigate(['/', PORTAL_PATH_BY_ROLE[result.profile.role]], {
@@ -60,7 +74,9 @@ export class LoginComponent {
           this.error.set('This account does not have portal access.');
           break;
         case 'no-profile':
-          this.error.set(REGISTRATION_NOT_FINISHED);
+          await this.router.navigate(['/register'], { replaceUrl: true });
+          break;
+        case 'superseded':
           break;
         default:
           this.error.set('Unable to sign in. Please try again.');
@@ -78,8 +94,6 @@ export class LoginComponent {
     switch (this.query.get('access')) {
       case 'denied':
         return 'Access to that portal was denied. Sign in with an authorized account.';
-      case 'no-profile':
-        return REGISTRATION_NOT_FINISHED;
       case 'ended':
         return 'You are no longer logged in. Log in again to continue.';
       default:

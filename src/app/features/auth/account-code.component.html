@@ -1,0 +1,270 @@
+<app-auth-layout>
+  <div class="auth-step">
+    @switch (view()) {
+      @case ('checking') {
+        <h1 id="auth-title" tabindex="-1">{{ purposeText.title }}</h1>
+        <p role="status">Please wait…</p>
+      }
+      @case ('closed') {
+        <h1 id="auth-title" tabindex="-1">Registration is not open yet</h1>
+        <p>Dua Dara creates the accounts of new couples for now. Ask us on WhatsApp.</p>
+        @if (whatsappLink(); as link) {
+          <a
+            class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block"
+            target="_blank"
+            rel="noopener"
+            [href]="link"
+          >
+            Ask on WhatsApp
+          </a>
+        }
+        <p>Were you invited, or do you have an account? <a routerLink="/login">Log in</a></p>
+      }
+      @case ('unavailable') {
+        <h1 id="auth-title" tabindex="-1">Connection problem</h1>
+        <p>{{ text.unavailable }}</p>
+        <button
+          class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block"
+          type="button"
+          (click)="checkRegistration()"
+        >
+          Try again
+        </button>
+      }
+      @case ('other-login') {
+        <h1 id="auth-title" tabindex="-1">You are already logged in</h1>
+        <ng-container [ngTemplateOutlet]="feedback" />
+        @if (currentLogin(); as login) {
+          @if (login.portal) {
+            <p>
+              {{ login.name }} is logged in to Vowed in this browser. A browser keeps one Vowed
+              login at a time.
+            </p>
+            <a
+              class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block"
+              [routerLink]="login.portal"
+              replaceUrl
+            >
+              Go to my portal
+            </a>
+          } @else {
+            <p>An account whose registration is not finished is logged in in this browser.</p>
+            <a
+              class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block"
+              routerLink="/register"
+              replaceUrl
+            >
+              Finish that registration
+            </a>
+          }
+          <button
+            class="vw-btn vw-btn--line vw-btn--lg vw-btn--block"
+            type="button"
+            (click)="useAnotherAccount()"
+          >
+            Use another account
+          </button>
+          <p>
+            {{ login.name ?? 'That account' }} stays logged in until you finish with the other
+            account.
+          </p>
+        }
+      }
+      @case ('name') {
+        <h1 id="auth-title" tabindex="-1">Finish your registration</h1>
+        <p>Your email address and password are saved. Only your name is missing.</p>
+        <form
+          novalidate
+          [attr.aria-busy]="submitting()"
+          (submit)="$event.preventDefault(); completeName()"
+        >
+          <fieldset [disabled]="submitting()">
+            <div class="vw-field">
+              <label for="account-name">Your full name</label>
+              <input
+                id="account-name"
+                class="vw-input"
+                autocomplete="name"
+                maxlength="120"
+                [formControl]="nameControl"
+                [attr.aria-invalid]="nameControl.touched && nameControl.invalid ? true : null"
+                [attr.aria-describedby]="
+                  nameControl.touched && nameControl.invalid ? 'account-name-error' : null
+                "
+              />
+              @if (nameControl.touched && nameControl.invalid) {
+                <p id="account-name-error" class="field-error">{{ text.missingName }}</p>
+              }
+            </div>
+            <button class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block" type="submit">
+              {{ submitting() ? 'Saving…' : 'Finish registration' }}
+            </button>
+          </fieldset>
+        </form>
+        <ng-container [ngTemplateOutlet]="feedback" />
+        <button
+          class="text-button"
+          type="button"
+          [disabled]="submitting()"
+          (click)="useAnotherAccount()"
+        >
+          Use another account
+        </button>
+      }
+      @case ('email') {
+        <h1 id="auth-title" tabindex="-1">{{ purposeText.title }}</h1>
+        <p>{{ purposeText.intro }}</p>
+        <form
+          novalidate
+          [attr.aria-busy]="submitting()"
+          (submit)="$event.preventDefault(); requestCode()"
+        >
+          <fieldset [disabled]="submitting()">
+            <div class="vw-field">
+              <label for="account-email">Email address</label>
+              <input
+                id="account-email"
+                class="vw-input"
+                type="email"
+                autocomplete="username"
+                placeholder="you@example.com"
+                [formControl]="emailControl"
+                [attr.aria-invalid]="emailControl.touched && emailControl.invalid ? true : null"
+                [attr.aria-describedby]="
+                  emailControl.touched && emailControl.invalid ? 'account-email-error' : null
+                "
+              />
+              @if (emailControl.touched && emailControl.invalid) {
+                <p id="account-email-error" class="field-error">{{ text.invalidEmail }}</p>
+              }
+            </div>
+            <button class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block" type="submit">
+              {{ submitting() ? 'Sending…' : 'Send code' }}
+            </button>
+          </fieldset>
+        </form>
+        <ng-container [ngTemplateOutlet]="feedback" />
+      }
+      @case ('code') {
+        <h1 id="auth-title" tabindex="-1">Enter your code</h1>
+        <p>
+          If <strong>{{ emailControl.value }}</strong> can be used here, an email with a code of 8
+          digits is on its way. It works for one hour.
+        </p>
+        <form
+          novalidate
+          [attr.aria-busy]="submitting()"
+          (submit)="$event.preventDefault(); checkCode()"
+        >
+          <fieldset [disabled]="submitting()">
+            <div class="vw-field">
+              <label for="account-code">Code</label>
+              <input
+                id="account-code"
+                class="vw-input code-input"
+                autocomplete="one-time-code"
+                inputmode="numeric"
+                maxlength="16"
+                [formControl]="codeControl"
+                [attr.aria-invalid]="codeControl.touched && codeControl.invalid ? true : null"
+                [attr.aria-describedby]="
+                  codeControl.touched && codeControl.invalid ? 'account-code-error' : null
+                "
+              />
+              @if (codeControl.touched && codeControl.invalid) {
+                <p id="account-code-error" class="field-error">{{ text.invalidCode }}</p>
+              }
+            </div>
+            <button class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block" type="submit">
+              {{ submitting() ? 'Please wait…' : 'Continue' }}
+            </button>
+          </fieldset>
+        </form>
+        <ng-container [ngTemplateOutlet]="feedback" />
+        <p class="field-hint">
+          No email after a few minutes? Check the address and your spam folder.
+        </p>
+        <button
+          class="vw-btn vw-btn--line vw-btn--block"
+          type="button"
+          [disabled]="submitting() || resendIn() > 0"
+          (click)="requestCode()"
+        >
+          {{ resendIn() > 0 ? 'Send a new code in ' + resendIn() + ' s' : 'Send a new code' }}
+        </button>
+        <button class="text-button" type="button" [disabled]="submitting()" (click)="startAgain()">
+          Use another email address
+        </button>
+      }
+      @case ('password') {
+        <h1 id="auth-title" tabindex="-1">{{ purposeText.choosePassword }}</h1>
+        <p>{{ purposeText.choosePasswordIntro }}</p>
+        <form
+          novalidate
+          [attr.aria-busy]="submitting()"
+          (submit)="$event.preventDefault(); finish()"
+        >
+          <fieldset [disabled]="submitting()">
+            <!-- Tells a password manager which account the new password belongs to. -->
+            <input
+              class="vw-visually-hidden"
+              type="email"
+              autocomplete="username"
+              readonly
+              tabindex="-1"
+              aria-hidden="true"
+              [value]="emailControl.value"
+            />
+            @if (needsName()) {
+              <div class="vw-field">
+                <label for="account-name">Your full name</label>
+                <input
+                  id="account-name"
+                  class="vw-input"
+                  autocomplete="name"
+                  maxlength="120"
+                  [formControl]="nameControl"
+                  [attr.aria-invalid]="nameControl.touched && nameControl.invalid ? true : null"
+                  [attr.aria-describedby]="
+                    nameControl.touched && nameControl.invalid ? 'account-name-error' : null
+                  "
+                />
+                @if (nameControl.touched && nameControl.invalid) {
+                  <p id="account-name-error" class="field-error">{{ text.missingName }}</p>
+                }
+              </div>
+            }
+            <app-new-password-fields [form]="passwordForm" />
+            <button class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block" type="submit">
+              {{ submitting() ? 'Saving…' : purposeText.finish }}
+            </button>
+          </fieldset>
+        </form>
+        <ng-container [ngTemplateOutlet]="feedback" />
+        <button class="text-button" type="button" [disabled]="submitting()" (click)="startAgain()">
+          Cancel
+        </button>
+      }
+      @case ('use-login') {
+        <h1 id="auth-title" tabindex="-1">{{ purposeText.useLoginTitle }}</h1>
+        <p>{{ purposeText.useLogin }}</p>
+        <a class="vw-btn vw-btn--primary vw-btn--lg vw-btn--block" routerLink="/login" replaceUrl>
+          Log in
+        </a>
+      }
+    }
+    @if (view() === 'email') {
+      <p>
+        @if (purpose === 'register') {
+          Already have an account?
+        }
+        <a routerLink="/login">{{ purpose === 'register' ? 'Log in' : 'Back to log in' }}</a>
+      </p>
+    }
+  </div>
+</app-auth-layout>
+
+<ng-template #feedback>
+  <p class="auth-status" role="alert">{{ error() }}</p>
+  <p class="auth-notice" role="status">{{ notice() }}</p>
+</ng-template>

@@ -1,79 +1,7 @@
-// Shared layout for login and account activation: a glass card over the venue photograph.
+// Shared content styles of the login, code and activation pages, inside AuthLayoutComponent.
 
-.auth-layout {
-  align-items: center;
-  background: var(--v-primary);
-  display: flex;
-  justify-content: center;
-  min-block-size: 100vh;
-  min-block-size: 100dvh;
-  overflow: hidden;
-  padding: 96px 16px 40px;
-  position: relative;
-}
-
-.auth-photo {
-  block-size: 100%;
-  inline-size: 100%;
-  inset: 0;
-  object-fit: cover;
-  position: absolute;
-}
-
-.auth-layout::before {
-  background: rgb(48 59 45 / 0.35);
-  content: '';
-  inset: 0;
-  position: absolute;
-  z-index: 1;
-}
-
-.home-link {
-  align-items: center;
-  background: var(--v-glass);
-  border-radius: var(--v-radius-pill);
-  color: var(--v-text);
-  display: flex;
-  font-size: 14px;
-  font-weight: 600;
-  gap: 8px;
-  inset-block-start: 24px;
-  inset-inline-start: clamp(16px, 3vw, 32px);
-  min-block-size: 44px;
-  padding: 0 16px;
-  position: absolute;
-  text-decoration: none;
-  z-index: 2;
-}
-
-.auth-card {
-  backdrop-filter: blur(10px);
-  background: var(--v-glass);
-  border: 1px solid rgb(255 255 255 / 0.85);
-  border-radius: 28px;
-  box-shadow: 0 24px 60px rgb(34 35 32 / 0.3);
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  inline-size: 100%;
-  max-inline-size: 440px;
-  padding: clamp(28px, 5vw, 40px) clamp(22px, 5vw, 36px);
-  position: relative;
-  z-index: 2;
-}
-
-.auth-head {
-  text-align: center;
-
-  .vowed-wordmark {
-    font-size: 34px;
-    font-weight: 600;
-  }
-}
-
-.flourish {
+:host {
   display: block;
-  margin: 4px auto 0;
 }
 
 h1 {
@@ -166,7 +94,7 @@ fieldset {
   text-align: center;
 }
 
-a:not(.vw-btn, .home-link, .vowed-wordmark) {
+a:not(.vw-btn) {
   color: var(--v-primary);
   font-weight: 600;
   text-underline-offset: 0.2em;
@@ -174,4 +102,25 @@ a:not(.vw-btn, .home-link, .vowed-wordmark) {
 
 button:disabled {
   cursor: wait;
+}
+
+.auth-step {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: center;
+
+  h1 {
+    outline: none;
+    overflow-wrap: anywhere;
+  }
+
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  form {
+    text-align: start;
+  }
 }

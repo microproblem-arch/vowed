@@ -10,7 +10,7 @@
 
 **Spec:** [Customer onboarding design](../specs/2026-12-27-customer-onboarding-design.md), sections 3, 8, 11 and 12.
 
-**Status: approved on 27 December 2026, with the [decisions](#decisions) at the end.** Task 1 is released to staging and [accepted](../../../ACCEPTANCE_CHECKLIST.md#ended-sessions-and-admin-access) on 30 December 2026. Tasks 2 to 4 are built locally, and Task 4 waits for review. **Do not start Task 5 before that.** The findings below describe staging before that release.
+**Status: approved on 27 December 2026, with the [decisions](#decisions) at the end.** Task 1 is released to staging and [accepted](../../../ACCEPTANCE_CHECKLIST.md#ended-sessions-and-admin-access) on 30 December 2026. Tasks 2 to 5 are built locally only. Tasks 2 to 4 are accepted as verified locally. Task 5 waits for approval, so do not start Task 6 before that.
 
 ## Security findings
 
@@ -231,7 +231,7 @@ Rules:
 - Registration with a profile that has `activated_at`: a couple is signed in without a new password, and an Admin gets `use-login` and the session is ended. Otherwise the password is asked, and the name only when there is no profile.
 - Recovery always asks for a new password. An Admin then gets `use-login`, because Task 1 needs a login with the password.
 - `finish` remembers that the password was saved, so a retry only repeats `complete_registration`. An ended session gives `start-again`.
-- The guard and the login page send `no-profile` to `/register`, where only the name is asked. If the database refuses it, the person is signed out. **Until Task 5 adds that page,** they show on the login page that the registration is not finished.
+- The guard and the login page send `no-profile` to `/register`, where only the name is asked. If the database refuses it, the person is signed out. Task 5 added that page.
 - The login page gives the usual "Check your email and password" for `email_not_confirmed`.
 
 - [x] **Step 1: Write failing specs** for every rule, including: no code is checked before a request succeeded; the app session does not change until the end; a failed second step can be repeated.
@@ -257,10 +257,17 @@ Rules:
 - Focus moves to the heading of each new step, and errors are announced.
 - The login page gets "Forgot your password?", and "Create an account" only while registration is open. The demo build shows neither.
 
-- [ ] **Step 1: Write failing component specs** for each step, the closed state, a wrong code, a resend, an existing session, an Admin, and the retry after a failed profile.
-- [ ] **Step 2: Implement** with the shared auth styles and tokens. Text stays in one file, so part 4 can add Malay.
-- [ ] **Step 3: Check in Edge** at 390 and 1280 pixels, with only a keyboard, reading codes from Mailpit: register, send a booking, log out, reset, log in.
-- [ ] **Step 4: Commit** `feat(auth): register and reset a password with a code`.
+Added with the approval of Task 5:
+
+- **Late answers never change the account.** `AccountCodeService` drops the answer of a request whose page was left or that was replaced by a newer one (`superseded`), and ends its session. `AuthService.signIn` now gets its session in memory first, and saves it only if the login is still wanted. `cancelLogin` is called when a login, code or activation page is left.
+- **Another login is replaced only after the person agreed to replace exactly that account.** If another account logs in halfway, the page asks again, and then continues without a new code.
+- **An invited customer can recover while registration is closed.** Auth then refuses a login code without sending an email, so `requestCode('login')` sends a recovery code instead. The page for an unusable invitation link offers "Email me a code".
+- **Log out** has a label, is at the end of the opened menu on phones, and asks for confirmation.
+
+- [x] **Step 1: Write component specs** for each step, the closed state, a wrong code, a resend, an existing session, an Admin, and the retry after a failed profile.
+- [x] **Step 2: Implement** with the shared auth styles and tokens. Text of the code pages stays in `account-code-text.ts` and the template, so part 4 can add Malay.
+- [x] **Step 3: Check in Edge** at 320, 390 and 1280 pixels, reading codes from Mailpit: register, log out, log in, recover, continue an interrupted registration, and activate an invited customer while registration is closed. Sending a booking after registering was not repeated in the browser. A database test covers it.
+- [x] **Step 4: Commit** `feat(auth): register and reset a password with a code`.
 
 ### Task 6: Check for robots
 
@@ -269,9 +276,11 @@ Rules:
 **Interfaces:** `environment.turnstileSiteKey: string`. Empty means that nothing is shown or loaded. `signIn(email, password, humanToken?)`.
 
 - [ ] **Step 1: Write failing specs:** nothing loads without a key; the token is passed on; a used token is replaced after every failed attempt; a blocked script shows "The security check could not load. Reload the page, or contact us on WhatsApp."
-- [ ] **Step 2: Implement** with the official script and explicit rendering, only on these three pages. Use Cloudflare's published test keys locally, and check a pass and a refusal against local Auth.
+- [ ] **Step 2: Implement** with the official script and explicit rendering, only on the pages for login, codes, registration and recovery. Use Cloudflare's published test keys locally, and check a pass and a refusal against local Auth.
 - [ ] **Step 3: Confirm** that inviting, activating, refreshing a session and guest pages work while the check is on in Auth.
 - [ ] **Step 4: Commit** `feat(auth): ask for a security check at login and registration`.
+
+**Also in this task: abuse of invitations.** While registration is open, anyone who knows an invited address can cancel its invitation link by asking for a login code. While it is closed, they cannot: Auth refuses the login code, and asking for a recovery code leaves the link working until that code is used. The customer can always activate with a code. Check that the security check and the rate limits also cover these requests.
 
 The secret key goes only into the Supabase dashboard, never into Cloudflare Pages or the repository. **Deploy the website before switching the check on in Auth,** otherwise nobody can log in.
 

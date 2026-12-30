@@ -22,6 +22,7 @@ describe('ActivateAccountComponent', () => {
   const verifyInvitation = vi.fn<(tokenHash: string) => Promise<InvitationResult>>();
   const setPassword = vi.fn<(password: string) => Promise<PasswordResult>>();
   const signOut = vi.fn<() => Promise<boolean>>();
+  const cancelLogin = vi.fn();
   const recheck = vi.fn<() => Promise<ReadyAuthState>>();
 
   beforeEach(() => {
@@ -35,6 +36,7 @@ describe('ActivateAccountComponent', () => {
         provideRouter([
           { path: 'activate-account', component: ActivateAccountComponent },
           { path: 'couple', component: CouplePortalStub },
+          { path: 'login', children: [] },
         ]),
         {
           provide: AuthService,
@@ -43,6 +45,7 @@ describe('ActivateAccountComponent', () => {
             whenReady: () => Promise.resolve(authState()),
             verifyInvitation,
             setPassword,
+            cancelLogin,
             signOut,
             recheck,
           },
@@ -64,8 +67,8 @@ describe('ActivateAccountComponent', () => {
     confirmation = password,
   ): Promise<void> {
     for (const [id, value] of [
-      ['#activate-password', password],
-      ['#activate-confirmation', confirmation],
+      ['#new-password', password],
+      ['#password-confirmation', confirmation],
     ]) {
       const input = view.querySelector<HTMLInputElement>(id)!;
       input.value = value;
@@ -106,9 +109,23 @@ describe('ActivateAccountComponent', () => {
 
     await submit(harness, view, 'correct horse 1');
 
-    expect(view.textContent).toContain('has expired, or has already been used');
+    expect(view.textContent).toContain('has already been used, or was replaced by a code');
+    expect(view.querySelector('a[href="/login/code"]')?.textContent).toContain('Email me a code');
     expect(view.querySelector('form')).toBeNull();
     expect(setPassword).not.toHaveBeenCalled();
+  });
+
+  it('forgets the invitation when the page is left, and does not navigate afterwards', async () => {
+    let answer!: (result: PasswordResult) => void;
+    verifyInvitation.mockResolvedValue('verified');
+    setPassword.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { harness, view } = await open();
+    await submit(harness, view, 'correct horse 1');
+    await harness.navigateByUrl('/login');
+    expect(cancelLogin).toHaveBeenCalled();
+    answer('saved');
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/login');
   });
 
   it('refuses an invitation for an account that is not a customer', async () => {
@@ -134,8 +151,8 @@ describe('ActivateAccountComponent', () => {
 
     await submit(harness, view, password, confirmation);
 
-    expect(view.querySelector('#activate-password-error')?.textContent).toContain(message);
-    expect(view.querySelector('#activate-password')?.getAttribute('aria-invalid')).toBe('true');
+    expect(view.querySelector('#new-password-error')?.textContent).toContain(message);
+    expect(view.querySelector('#new-password')?.getAttribute('aria-invalid')).toBe('true');
     expect(verifyInvitation).not.toHaveBeenCalled();
   });
 
@@ -144,7 +161,7 @@ describe('ActivateAccountComponent', () => {
 
     await submit(harness, view, 'correct horse 1', 'correct horses 1');
 
-    expect(view.querySelector('#activate-confirmation-error')?.textContent).toContain(
+    expect(view.querySelector('#password-confirmation-error')?.textContent).toContain(
       'The passwords do not match.',
     );
     expect(verifyInvitation).not.toHaveBeenCalled();
@@ -156,12 +173,12 @@ describe('ActivateAccountComponent', () => {
 
     toggle.click();
     await harness.fixture.whenStable();
-    expect(view.querySelector('#activate-password')?.getAttribute('type')).toBe('text');
-    expect(view.querySelector('#activate-confirmation')?.getAttribute('type')).toBe('text');
+    expect(view.querySelector('#new-password')?.getAttribute('type')).toBe('text');
+    expect(view.querySelector('#password-confirmation')?.getAttribute('type')).toBe('text');
 
     toggle.click();
     await harness.fixture.whenStable();
-    expect(view.querySelector('#activate-password')?.getAttribute('type')).toBe('password');
+    expect(view.querySelector('#new-password')?.getAttribute('type')).toBe('password');
   });
 
   it('sends one activation request when submitted twice', async () => {

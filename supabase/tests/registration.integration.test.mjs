@@ -354,34 +354,45 @@ test('Auth proves the email with a code', async (t) => {
     assert.equal(await check(third.code), 'otp_expired');
   });
 
-  await t.test(
-    'an invited customer can activate with a code, which replaces the link',
-    async () => {
-      const email = emailFor('invited');
+  // While registration is closed, Auth sends an invited customer no login code, so the app asks for a
+  // recovery code then. Unlike a login code, asking for one leaves the link working.
+  for (const [kind, type, linkSurvivesRequest] of [
+    ['login', 'email', false],
+    ['recovery', 'recovery', true],
+  ]) {
+    await t.test(`an invited customer can activate with a ${kind} code`, async () => {
+      const email = emailFor(`invited-${kind}`);
       const { data: invited } = await trusted.auth.admin.generateLink({ type: 'invite', email });
       const customer = { user_id: invited.user.id, full_name: 'Invited', role: 'COUPLE' };
       assert.equal((await trusted.from('mst_profile').insert(customer)).error, null);
       await passEmailLimit(email);
-      const client = newClient();
       const askToLogIn = { email, options: { shouldCreateUser: false } };
-      assert.equal((await client.auth.signInWithOtp(askToLogIn)).error, null);
+      const { error: refused } =
+        kind === 'login'
+          ? await newClient().auth.signInWithOtp(askToLogIn)
+          : await askToRecover(email);
+      assert.equal(refused, null);
 
-      const link = { token_hash: invited.properties.hashed_token, type: 'invite' };
-      assert.equal((await newClient().auth.verifyOtp(link)).error?.code, 'otp_expired');
+      const [{ link_works: linkWorks }] = await queryLocalDatabase(
+        `select confirmation_token = '${invited.properties.hashed_token}' as link_works
+         from auth.users where email = '${email}'`,
+      );
+      assert.equal(linkWorks, linkSurvivesRequest);
 
       const { code } = await readEmail(email);
-      assert.equal(
-        (await client.auth.verifyOtp({ email, token: code, type: 'email' })).error,
-        null,
-      );
+      const client = newClient();
+      assert.equal((await client.auth.verifyOtp({ email, token: code, type })).error, null);
       assert.equal((await client.auth.updateUser({ password: newPassword() })).error, null);
       const { data: profile } = await client
         .from('mst_profile')
         .select('invitation_status')
         .single();
       assert.equal(profile.invitation_status, 'ACTIVATED');
-    },
-  );
+
+      const link = { token_hash: invited.properties.hashed_token, type: 'invite' };
+      assert.equal((await newClient().auth.verifyOtp(link)).error?.code, 'otp_expired');
+    });
+  }
 
   await t.test('the first answer does not show whether an email has an account', async () => {
     const known = await existingUser('listed');

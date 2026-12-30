@@ -4,6 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
 import { routes } from './app.routes';
+import { AccountCodeService } from './core/auth/account-code.service';
 import { AuthService, type ReadyAuthState } from './core/auth/auth.service';
 import type { PortalRole } from './core/auth/portal-role';
 import { AddonService } from './features/addons/addon.service';
@@ -16,6 +17,14 @@ import { GUEST_API, GuestProblem } from './features/guest/guest-api';
 import { PackageService } from './features/packages/package.service';
 import { OwnBookingService } from './features/payments/own-booking.service';
 import { SettingsService } from './features/settings/settings.service';
+
+// jsdom does not implement these methods.
+HTMLDialogElement.prototype.showModal = function () {
+  this.setAttribute('open', '');
+};
+HTMLDialogElement.prototype.close = function () {
+  this.removeAttribute('open');
+};
 
 describe('Vowed application routes', () => {
   let authState: WritableSignal<ReadyAuthState>;
@@ -36,11 +45,16 @@ describe('Vowed application routes', () => {
       providers: [
         provideRouter(routes),
         {
+          provide: AccountCodeService,
+          useValue: { registrationStatus: async () => 'closed', reset: vi.fn() },
+        },
+        {
           provide: AuthService,
           useValue: {
             state: authState.asReadonly(),
             whenReady: () => Promise.resolve(authState()),
             signOut,
+            cancelLogin: vi.fn(),
             recheck,
           },
         },
@@ -369,12 +383,12 @@ describe('Vowed application routes', () => {
     );
   });
 
-  it('explains an unfinished registration and opens no portal', async () => {
-    authState.set({ status: 'no-profile' });
+  it('opens no portal for an unfinished registration, but lets the customer finish it', async () => {
+    authState.set({ status: 'no-profile', userId: 'new-user' });
     const harness = await RouterTestingHarness.create('/couple/dashboard');
-    expect(TestBed.inject(Router).url).toBe('/login?access=no-profile');
-    expect(harness.routeNativeElement?.querySelector('[role="alert"]')?.textContent).toContain(
-      'registration is not finished',
+    expect(TestBed.inject(Router).url).toBe('/register');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe(
+      'Finish your registration',
     );
   });
 
@@ -454,6 +468,17 @@ describe('Vowed application routes', () => {
       expect(signOut).not.toHaveBeenCalled();
     });
 
+    it('closes the logout question when the page is hidden, because it would block the notice', async () => {
+      authState.set(admin);
+      const harness = await RouterTestingHarness.create('/admin/packages');
+      const view = harness.fixture.nativeElement as HTMLElement;
+      view.querySelector<HTMLButtonElement>('.portal-logout')!.click();
+      expect(view.querySelector('dialog')!.hasAttribute('open')).toBe(true);
+      authState.set({ status: 'unavailable' });
+      await harness.fixture.whenStable();
+      expect(view.querySelector('dialog')!.hasAttribute('open')).toBe(false);
+    });
+
     it('asks to log in again when the session ended', async () => {
       authState.set(admin);
       const harness = await RouterTestingHarness.create('/admin/packages');
@@ -482,9 +507,19 @@ describe('Vowed application routes', () => {
       return false;
     });
     const harness = await RouterTestingHarness.create('/admin/bookings');
-    harness.routeNativeElement
-      ?.querySelector<HTMLButtonElement>('button[aria-label="Log out"]')
-      ?.click();
+    const button = (selector: string) =>
+      harness.routeNativeElement!.querySelector<HTMLButtonElement>(selector)!;
+    expect(button('.portal-logout').textContent?.trim()).toBe('Log out');
+    button('.portal-logout').click();
+    // One tap only asks, so an accidental tap logs nobody out.
+    expect(button('dialog').hasAttribute('open')).toBe(true);
+    expect(signOut).not.toHaveBeenCalled();
+    button('dialog .vw-btn--line').click();
+    expect(button('dialog').hasAttribute('open')).toBe(false);
+    expect(signOut).not.toHaveBeenCalled();
+
+    button('.portal-logout').click();
+    button('dialog .vw-btn--primary').click();
 
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/login?logout=unconfirmed'));
     expect(harness.routeNativeElement?.querySelector('[role="alert"]')?.textContent).toContain(

@@ -1,4 +1,3 @@
-// Login and account activation share one page layout.
 @use 'auth-page';
 
 .demo-choices {
@@ -14,4 +13,24 @@
   margin: 0 0 4px;
   padding: 12px 14px;
   text-align: center;
+}
+
+.forgot-link {
+  align-self: flex-end;
+  font-size: 13px;
+  padding-block: 6px;
+}
+
+.or-divider {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+
+  &::before,
+  &::after {
+    background: var(--v-hairline);
+    block-size: 1px;
+    content: '';
+    flex: 1;
+  }
 }

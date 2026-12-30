@@ -70,6 +70,7 @@ describe('AuthService', () => {
     }
     getSession.mockResolvedValue({ data: { session: null }, error: null });
     setSession.mockResolvedValue({ error: null });
+    activationSignOut.mockResolvedValue({ error: null });
     TestBed.configureTestingModule({
       providers: [
         {
@@ -80,7 +81,6 @@ describe('AuthService', () => {
                 emit = callback;
                 return { data: { subscription: { unsubscribe: vi.fn() } } };
               },
-              signInWithPassword: signIn,
               signOut,
               getSession,
               setSession,
@@ -93,6 +93,7 @@ describe('AuthService', () => {
           provide: CREATE_MEMORY_CLIENT,
           useValue: () => ({
             auth: {
+              signInWithPassword: signIn,
               verifyOtp,
               updateUser,
               getUser,
@@ -142,7 +143,7 @@ describe('AuthService', () => {
     const auth = TestBed.inject(AuthService);
     emit('INITIAL_SESSION', session);
 
-    await expect(auth.whenReady()).resolves.toEqual({ status });
+    await expect(auth.whenReady()).resolves.toMatchObject({ status });
   });
 
   it('waits for the role from Supabase after sign-in and maps invalid credentials', async () => {
@@ -151,14 +152,16 @@ describe('AuthService', () => {
       error: null,
     });
     signIn
-      .mockImplementationOnce(async () => {
-        emit('SIGNED_IN', session);
-        return { error: null };
-      })
+      .mockResolvedValueOnce({ error: null })
       .mockResolvedValueOnce({ error: { code: 'invalid_credentials' } })
       // Auth says this only for the right password, so the page must not repeat it.
       .mockResolvedValueOnce({ error: { code: 'email_not_confirmed' } })
       .mockResolvedValueOnce({ error: { code: 'user_banned' } });
+    getActivationSession.mockResolvedValue({ data: { session } });
+    setSession.mockImplementation(async (saved: Session) => {
+      emit('SIGNED_IN', saved);
+      return { error: null };
+    });
     const auth = TestBed.inject(AuthService);
     emit('INITIAL_SESSION', null);
 
@@ -174,6 +177,57 @@ describe('AuthService', () => {
     }
     await expect(auth.signIn('couple@example.test', 'fixture')).resolves.toEqual({
       status: 'deactivated',
+    });
+  });
+
+  describe('a login that is still running', () => {
+    const answered = { error: null };
+
+    beforeEach(() => {
+      getActivationSession.mockResolvedValue({ data: { session } });
+      fetchProfile.mockResolvedValue(adminProfile);
+      setSession.mockImplementation(async (saved: Session) => {
+        emit('SIGNED_IN', saved);
+        return { error: null };
+      });
+    });
+
+    it('is dropped when the page is left', async () => {
+      let answer!: (response: typeof answered) => void;
+      signIn.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      const auth = TestBed.inject(AuthService);
+      emit('INITIAL_SESSION', null);
+      const result = auth.signIn('admin@example.test', 'fixture');
+      auth.cancelLogin();
+      answer(answered);
+
+      await expect(result).resolves.toEqual({ status: 'superseded' });
+      expect(setSession).not.toHaveBeenCalled();
+      expect(activationSignOut).toHaveBeenCalledWith({ scope: 'local' });
+      await expect(auth.whenReady()).resolves.toEqual({ status: 'signed-out' });
+    });
+
+    it('never replaces a login that was started later', async () => {
+      let finishFirst!: () => void;
+      setSession.mockImplementationOnce(async (saved: Session) => {
+        await new Promise<void>((resolve) => (finishFirst = resolve));
+        emit('SIGNED_IN', saved);
+        return { error: null };
+      });
+      signIn.mockResolvedValue(answered);
+      getActivationSession
+        .mockResolvedValueOnce({ data: { session } })
+        .mockResolvedValueOnce({ data: { session: otherSession } });
+      const auth = TestBed.inject(AuthService);
+      emit('INITIAL_SESSION', null);
+      const first = auth.signIn('first@example.test', 'fixture');
+      await vi.waitFor(() => expect(finishFirst).toBeDefined());
+      const second = auth.signIn('second@example.test', 'fixture');
+      finishFirst();
+
+      await expect(first).resolves.toEqual({ status: 'superseded' });
+      await expect(second).resolves.toMatchObject({ userId: 'other-user' });
+      expect(setSession).toHaveBeenLastCalledWith(otherSession);
     });
   });
 
@@ -349,8 +403,14 @@ describe('AuthService', () => {
       expect(signOut).not.toHaveBeenCalled();
     });
 
-    it('does not log out another account from an outdated page', async () => {
+    it.each([
+      ['page', adminProfile],
+      ['registration page', { data: null, error: null }],
+    ])('does not log out another account from an outdated %s', async (_, profile) => {
       const auth = await signedIn();
+      fetchProfile.mockResolvedValueOnce(profile);
+      getUser.mockResolvedValue({ data: {}, error: null });
+      await auth.recheck();
       getSession.mockResolvedValue(stored(otherSession));
 
       await expect(auth.signOut()).resolves.toBe(false);
@@ -472,6 +532,30 @@ describe('AuthService', () => {
     });
   });
 
+  it('forgets an invitation when its page is left', async () => {
+    fetchProfile.mockResolvedValue({ data: { full_name: 'Aina', role: 'COUPLE' }, error: null });
+    verifyOtp.mockResolvedValue({ data: { session }, error: null });
+    const auth = TestBed.inject(AuthService);
+    await expect(auth.verifyInvitation('token-fixture')).resolves.toBe('verified');
+    auth.cancelLogin();
+
+    expect(activationSignOut).toHaveBeenCalledWith({ scope: 'local' });
+    await expect(auth.setPassword('new-password')).resolves.toBe('unavailable');
+    expect(updateUser).not.toHaveBeenCalled();
+  });
+
+  it('forgets an invitation that is answered after its page was left', async () => {
+    fetchProfile.mockResolvedValue({ data: { full_name: 'Aina', role: 'COUPLE' }, error: null });
+    verifyOtp.mockResolvedValue({ data: { session }, error: null });
+    const auth = TestBed.inject(AuthService);
+    const result = auth.verifyInvitation('token-fixture');
+    auth.cancelLogin();
+
+    await expect(result).resolves.toBe('unavailable');
+    expect(activationSignOut).toHaveBeenCalledWith({ scope: 'local' });
+    await expect(auth.setPassword('new-password')).resolves.toBe('unavailable');
+  });
+
   describe('taking over the session of a code', () => {
     const codeSession = { access_token: 'code-token', user: { id: 'code-user' } } as Session;
     const source = () =>
@@ -484,20 +568,31 @@ describe('AuthService', () => {
       getSession.mockResolvedValue({ data: { session: otherSession }, error: null });
     });
 
-    it('replaces another login only when the person asked to log in', async () => {
+    it('replaces only the login that the person agreed to replace', async () => {
       const auth = TestBed.inject(AuthService);
-      await expect(auth.adoptSession(source(), { replaceLogin: false })).resolves.toBe(
-        'other-login',
-      );
+      for (const agreed of [null, 'earlier-user']) {
+        await expect(auth.adoptSession(source(), agreed)).resolves.toBe('other-login');
+      }
       expect(setSession).not.toHaveBeenCalled();
-      await expect(auth.adoptSession(source(), { replaceLogin: true })).resolves.toBe('adopted');
+      // The code was used, so its session is kept for another try.
+      expect(activationSignOut).not.toHaveBeenCalled();
+
+      await expect(auth.adoptSession(source(), 'other-user')).resolves.toBe('adopted');
       expect(setSession).toHaveBeenCalledWith(codeSession);
+    });
+
+    it('replaces no login that cannot be read', async () => {
+      const error = new AuthRetryableFetchError('offline', 0);
+      getSession.mockResolvedValue({ data: { session: null }, error });
+      const auth = TestBed.inject(AuthService);
+      await expect(auth.adoptSession(source(), null)).resolves.toBe('failed');
+      expect(setSession).not.toHaveBeenCalled();
     });
 
     it('reports a login that could not be completed', async () => {
       setSession.mockResolvedValue({ error: new AuthRetryableFetchError('offline', 0) });
       const auth = TestBed.inject(AuthService);
-      await expect(auth.adoptSession(source(), { replaceLogin: true })).resolves.toBe('failed');
+      await expect(auth.adoptSession(source(), 'other-user')).resolves.toBe('failed');
     });
   });
 

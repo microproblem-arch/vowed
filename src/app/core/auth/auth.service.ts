@@ -36,7 +36,7 @@ import type { PortalRole } from './portal-role';
 export type ReadyAuthState =
   | { status: 'signed-out' }
   | { status: 'denied' }
-  | { status: 'no-profile' }
+  | { status: 'no-profile'; userId: string }
   | { status: 'unavailable' }
   | {
       status: 'authorized';
@@ -45,11 +45,16 @@ export type ReadyAuthState =
     };
 
 export type AuthState = ReadyAuthState | { status: 'checking' };
-type SignInResult = ReadyAuthState | { status: 'invalid-credentials' | 'deactivated' };
+/** 'superseded' means that the page was left or another login was started. */
+type SignInResult =
+  ReadyAuthState | { status: 'invalid-credentials' | 'deactivated' | 'superseded' };
 export type InvitationResult = 'verified' | 'invalid-link' | 'not-customer' | 'unavailable';
 /** 'saved-other-login' means that another account stays logged in in this browser. */
 export type PasswordResult =
   'saved' | 'saved-other-login' | 'weak-password' | 'too-long' | 'unavailable';
+
+/** 'other-login' means that the person did not agree to replace the account that is logged in. */
+export type AdoptResult = 'adopted' | 'other-login' | 'superseded' | 'failed';
 
 /** A session to verify, the one that the browser has stored now, or null after a logout. */
 type SessionCheck = Session | 'stored' | null;
@@ -66,6 +71,9 @@ export class AuthService {
   private readonly createMemoryClient = inject(CREATE_MEMORY_CLIENT);
   // The invited customer's session while their password is being set.
   private activation: SupabaseClient | null = null;
+  private latestLogin = 0;
+  /** Logins are saved one after another, so a slow one cannot overwrite a later one. */
+  private saving: Promise<unknown> = Promise.resolve();
   private readonly createRetryClient = inject(CREATE_RETRY_CLIENT);
   private readonly checks = new Subject<SessionCheck>();
   private readonly states = this.checks.pipe(
@@ -130,8 +138,11 @@ export class AuthService {
       return { status: 'unavailable' };
     }
 
+    const isLatest = this.startLogin();
     try {
-      const { error } = await this.client.auth.signInWithPassword({ email, password });
+      // The app takes over the session only if this login is still wanted when Auth answers.
+      const source = this.createMemoryClient();
+      const { error } = await source.auth.signInWithPassword({ email, password });
       // Auth reveals an unconfirmed email only for the right password.
       if (error?.code === 'invalid_credentials' || error?.code === 'email_not_confirmed') {
         return { status: 'invalid-credentials' };
@@ -139,9 +150,27 @@ export class AuthService {
       if (error?.code === 'user_banned') {
         return { status: 'deactivated' };
       }
-      return error ? { status: 'unavailable' } : await this.whenReady();
+      if (error) {
+        return { status: 'unavailable' };
+      }
+
+      const saved = await this.saveLogin(source, isLatest);
+      if (saved === 'failed') {
+        endSession(source);
+        return { status: 'unavailable' };
+      }
+      return saved === 'superseded' ? { status: 'superseded' } : await this.whenReady();
     } catch {
       return { status: 'unavailable' };
+    }
+  }
+
+  /** Drops a login or invitation that is not finished. Call it when its page is left. */
+  cancelLogin(): void {
+    this.latestLogin++;
+    if (this.activation) {
+      endSession(this.activation);
+      this.activation = null;
     }
   }
 
@@ -155,6 +184,7 @@ export class AuthService {
       return 'unavailable';
     }
     this.activation = null;
+    const isLatest = this.startLogin();
 
     try {
       const activation = this.createMemoryClient();
@@ -172,6 +202,10 @@ export class AuthService {
       }
 
       const state = await this.fetchProfile(data.session);
+      if (!isLatest()) {
+        endSession(activation);
+        return 'unavailable';
+      }
       if (state.status === 'authorized' && state.profile.role === 'COUPLE') {
         this.activation = activation;
         return 'verified';
@@ -191,8 +225,10 @@ export class AuthService {
       return 'unavailable';
     }
 
+    const activation = this.activation;
+    const isLatest = this.startLogin();
     try {
-      const { error } = await this.activation.auth.updateUser({ password });
+      const { error } = await activation.auth.updateUser({ password });
       if (error?.code === 'weak_password') {
         return 'weak-password';
       }
@@ -206,11 +242,14 @@ export class AuthService {
       return 'unavailable';
     }
 
-    const activation = this.activation;
     this.activation = null;
     // If this fails, the password is still saved, and the portal guard asks the customer to log in.
-    const adopted = await this.adoptSession(activation, { replaceLogin: false });
-    return adopted === 'other-login' ? 'saved-other-login' : 'saved';
+    const adopted = await this.takeOver(activation, null, isLatest);
+    if (adopted !== 'other-login') {
+      return 'saved';
+    }
+    endSession(activation);
+    return 'saved-other-login';
   }
 
   async signOut(): Promise<boolean> {
@@ -221,7 +260,7 @@ export class AuthService {
     try {
       const state = this.state();
       const { data } = await this.client.auth.getSession();
-      if (state.status === 'authorized' && data.session && data.session.user.id !== state.userId) {
+      if ('userId' in state && data.session && data.session.user.id !== state.userId) {
         // Another account logged in meanwhile. This page may not end that account's session.
         void this.recheck();
         return false;
@@ -235,34 +274,63 @@ export class AuthService {
   }
 
   /**
-   * Signs the app in with the session of a memory-only client. Without `replaceLogin`, another
-   * account that is logged in in this browser stays logged in, and the new session is ended.
+   * Signs the app in with the session of a memory-only client. Another account that is logged in in
+   * this browser is replaced only if the person agreed to replace exactly that account.
    */
-  async adoptSession(
+  adoptSession(source: SupabaseClient, replaceableUserId: string | null): Promise<AdoptResult> {
+    return this.takeOver(source, replaceableUserId, this.startLogin());
+  }
+
+  private startLogin(): () => boolean {
+    const login = ++this.latestLogin;
+    return () => login === this.latestLogin;
+  }
+
+  private async takeOver(
     source: SupabaseClient,
-    { replaceLogin }: { replaceLogin: boolean },
-  ): Promise<'adopted' | 'other-login' | 'failed'> {
+    replaceableUserId: string | null,
+    isLatest: () => boolean,
+  ): Promise<AdoptResult> {
     if (!this.client) {
       return 'failed';
     }
 
     try {
       const { data } = await source.auth.getSession();
-      if (!data.session) {
+      const { data: current, error } = await this.client.auth.getSession();
+      if (!data.session || isAuthRetryableFetchError(error)) {
         return 'failed';
       }
-      if (!replaceLogin) {
-        const { data: current } = await this.client.auth.getSession();
-        if (current.session && current.session.user.id !== data.session.user.id) {
-          await source.auth.signOut({ scope: 'local' });
-          return 'other-login';
-        }
-      }
-      const { error } = await this.client.auth.setSession(data.session);
-      return error ? 'failed' : 'adopted';
+      const currentUserId = current.session?.user.id;
+      const isOtherLogin =
+        currentUserId !== undefined &&
+        currentUserId !== data.session.user.id &&
+        currentUserId !== replaceableUserId;
+      return isOtherLogin ? 'other-login' : await this.saveLogin(source, isLatest);
     } catch {
       return 'failed';
     }
+  }
+
+  private async saveLogin(
+    source: SupabaseClient,
+    isLatest: () => boolean,
+  ): Promise<'adopted' | 'superseded' | 'failed'> {
+    const save = this.saving.then(async () => {
+      if (!isLatest()) {
+        endSession(source);
+        return false;
+      }
+      const { data } = await source.auth.getSession();
+      const result = data.session && (await this.client?.auth.setSession(data.session));
+      return !!result && !result.error;
+    });
+    this.saving = save.catch(() => undefined);
+    const saved = await save;
+    if (!isLatest()) {
+      return 'superseded';
+    }
+    return saved ? 'adopted' : 'failed';
   }
 
   private connect(): SupabaseClient | null {
@@ -327,7 +395,7 @@ export class AuthService {
       case 'ended':
         return this.removeEndedSession(session);
       case 'active':
-        return { status: 'no-profile' };
+        return state;
       default:
         return { status: 'unavailable' };
     }
@@ -380,7 +448,7 @@ export class AuthService {
         return { status: 'unavailable' };
       }
       if (!data) {
-        return { status: 'no-profile' };
+        return { status: 'no-profile', userId: session.user.id };
       }
       if (data.role !== 'ADMIN' && data.role !== 'COUPLE') {
         return { status: 'denied' };
@@ -394,4 +462,9 @@ export class AuthService {
       return { status: 'unavailable' };
     }
   }
+}
+
+/** Ends a session that only a memory-only client holds. A failure is harmless: nothing keeps it. */
+export function endSession(source: SupabaseClient): void {
+  source.auth.signOut({ scope: 'local' }).catch(() => undefined);
 }

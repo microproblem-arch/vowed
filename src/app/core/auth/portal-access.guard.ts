@@ -28,6 +28,8 @@ export function portalAccessDestination(
   if (state.status === 'signed-out') {
     return router.createUrlTree(['/login']);
   }
-  const access = state.status === 'no-profile' ? 'no-profile' : 'denied';
-  return router.createUrlTree(['/login'], { queryParams: { access } });
+  if (state.status === 'no-profile') {
+    return router.createUrlTree(['/register']);
+  }
+  return router.createUrlTree(['/login'], { queryParams: { access: 'denied' } });
 }

@@ -67,6 +67,10 @@ export class DemoAuthService implements AuthApi, DemoAccess {
     return 'failed';
   }
 
+  cancelLogin(): void {
+    // Entering the demo takes no time, so there is nothing to cancel.
+  }
+
   async signOut(): Promise<boolean> {
     this.role.set(null);
     storeRole(null);
